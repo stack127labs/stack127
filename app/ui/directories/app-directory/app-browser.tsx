@@ -43,7 +43,7 @@ function MainJobNote({ app }: { app: DirectoryAppCard }) {
 
 function Cell({ value, title = value }: { value: string | undefined; title?: string }) {
   if (!value || value === "—") return <DirectoryListUnknown>—</DirectoryListUnknown>;
-  return <span className={styles.cell} title={title}>{value}</span>;
+  return <span title={title}>{value}</span>;
 }
 
 function AppCard({ app, category, jobLabels, job, levels, onSelect }: {

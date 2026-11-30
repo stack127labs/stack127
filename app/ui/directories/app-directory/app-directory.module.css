@@ -153,11 +153,3 @@
   white-space: nowrap;
 }
 
-/* List cells hold short sentences: cut them to one short line, full text on hover. */
-.cell {
-  display: inline-block;
-  max-width: 18ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  vertical-align: bottom;
-}
