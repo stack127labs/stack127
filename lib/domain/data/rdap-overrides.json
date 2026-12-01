@@ -149,14 +149,6 @@
       "notFoundStatus": 404,
       "verifiedAt": "2026-10-14"
     },
-    "pr": {
-      "url": "https://rdap.identitydigital.services/rdap/",
-      "operator": "Identity Digital",
-      "verifiedWith": "nic.pr",
-      "notFoundWith": "stack127-check-a7f8c9e2d4b6.pr",
-      "notFoundStatus": 404,
-      "verifiedAt": "2026-10-14"
-    },
     "sb": {
       "url": "https://rdap.nic.sb/",
       "operator": "Solomon Telekom Company Limited",
