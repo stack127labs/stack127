@@ -125,11 +125,6 @@ export async function listAdNetworks(query = ""): Promise<AdNetworkListRow[]> {
     network.name.toLowerCase().includes(needle) || network.slug.toLowerCase().includes(needle));
 }
 
-/** Networks with a database row but no published page. Public lists skip them until publication. */
-export const listUnpublishedAdNetworkSlugs = unstable_cache(async (): Promise<string[]> =>
-  (await queryAdNetworkReport<{ slug: string }>(`select hidden.slug ${hiddenNetworks} order by hidden.slug`)).rows.map(row => row.slug),
-["stack127-ad-networks-unpublished"], { revalidate: false, tags: [AD_NETWORKS_TAG] });
-
 export async function getAdNetwork(slug: string): Promise<AdNetworkListRow | null> {
   return (await cachedAdNetworks()).find(network => network.slug === slug) ?? null;
 }

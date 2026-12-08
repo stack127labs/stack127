@@ -180,10 +180,10 @@ test('share links round trip only the new contract and preserve invalid choices 
   assert.deepEqual(recommend(scenarios[1].input),recommend(scenarios[1].input));
 });
 
-function pageModule(query,list,unpublished=async()=>[]){
+function pageModule(query,list){
   const exports={},imports={
     'server-only':{},'next/cache':{unstable_cache:(fn,keys,options)=>{assert.equal(options.revalidate,false);assert.ok(options.tags.includes('stack127-ad-networks'));return fn;}},
-    '../ad-networks':{queryAdNetworkReport:query,listAdNetworks:list,listUnpublishedAdNetworkSlugs:unpublished,PUBLISHED_AD_NETWORK_IDS:'select 1'},'../ad-network-niches.ts':{adNetworkNiches},'../cache-tags':{AD_NETWORKS_TAG:'stack127-ad-networks'},'../../app/ui/ad-networks/network-logo-src':{networkLogo:()=>null},'./profiles.ts':{adNetworkProfiles},'./engine.ts':{recommendAdNetworks},
+    '../ad-networks':{queryAdNetworkReport:query,listAdNetworks:list,PUBLISHED_AD_NETWORK_IDS:'select 1'},'../ad-network-niches.ts':{adNetworkNiches},'../cache-tags':{AD_NETWORKS_TAG:'stack127-ad-networks'},'../../app/ui/ad-networks/network-logo-src':{networkLogo:()=>null},'./profiles.ts':{adNetworkProfiles},'./engine.ts':{recommendAdNetworks},
   };
   const code=ts.transpileModule(fs.readFileSync(new URL('../../../lib/ad-network-requirements/page-data.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
   vm.runInNewContext(code,{exports,require(name){assert.ok(name in imports,name);return imports[name];}});return exports;
@@ -197,9 +197,9 @@ test('static page data throws on missing DB brands or failed peer loading',async
   const missing=pageModule(async()=>({rows:[]}),async()=>[]);await assert.rejects(missing.loadRequirementsPageData(),/Missing ad network/);
   const failed=pageModule(async()=>{throw Error('database unavailable');},async()=>[]);await assert.rejects(failed.loadRequirementsPageData(),/database unavailable/);
 });
-test('a network whose directory page is unpublished is left out of names and recommendations',async()=>{
+test('a network whose directory page is unpublished, or whose row is not migrated yet, is left out',async()=>{
   const hidden=adNetworkProfiles.find(p=>p.lane==='main'&&p.slug!=='monumetric').slug;
-  const mod=pageModule(async()=>({rows:[]}),async()=>adNetworkProfiles.filter(p=>p.slug!==hidden).map(p=>({slug:p.slug,name:p.slug})),async()=>[hidden]);
+  const mod=pageModule(async()=>({rows:[]}),async()=>adNetworkProfiles.filter(p=>p.slug!==hidden).map(p=>({slug:p.slug,name:p.slug})));
   const data=await mod.loadRequirementsPageData();
   assert.equal(data.networks.length,adNetworkProfiles.length-1);
   assert.ok(!data.networks.some(n=>n.slug===hidden));

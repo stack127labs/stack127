@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { PUBLISHED_AD_NETWORK_IDS, listAdNetworks, listUnpublishedAdNetworkSlugs, queryAdNetworkReport } from "../ad-networks";
+import { PUBLISHED_AD_NETWORK_IDS, listAdNetworks, queryAdNetworkReport } from "../ad-networks";
 import { adNetworkNiches } from "../ad-network-niches.ts";
 import { AD_NETWORKS_TAG } from "../cache-tags";
 import { networkLogo } from "../../app/ui/ad-networks/network-logo-src";
@@ -23,12 +23,13 @@ const loadPeers = unstable_cache(async (): Promise<RequirementsPageData["peers"]
 }, ["ad-network-recommendation-peers-v1"], { revalidate: false, tags: [AD_NETWORKS_TAG] });
 
 export async function loadRequirementsPageData(): Promise<RequirementsPageData> {
-  const [list, unpublished, peers] = await Promise.all([listAdNetworks(), listUnpublishedAdNetworkSlugs(), loadPeers()]);
-  // The list holds only networks whose directory page is published. A profile waits for its page.
+  const [list, peers] = await Promise.all([listAdNetworks(), loadPeers()]);
+  // The list holds only networks whose directory page is published. A profile waits for its page,
+  // and for its network row: a release builds against the old database before its migration runs.
+  if (!list.length) throw new Error("Missing ad network: no published networks");
   const bySlug = new Map(list.map(network => [network.slug, network]));
   const networks = slugs.flatMap(slug => {
     const network = bySlug.get(slug);
-    if (!network && !unpublished.includes(slug)) throw new Error(`Missing ad network: ${slug}`);
     return network ? [{ slug, name: network.name, logo: networkLogo(slug), directoryHref: `/ad-networks/${slug}` }] : [];
   });
   const profiles = adNetworkProfiles.filter(profile => bySlug.has(profile.slug));
