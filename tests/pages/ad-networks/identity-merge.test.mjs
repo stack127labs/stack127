@@ -14,7 +14,7 @@ test('legacy Snigel manager maps only to Publisher Collective; seller lines keep
   const dir=mkdtempSync(join(tmpdir(),'ad-network-merge-'));const db=openLocalDatabase(join(dir,'test.sqlite'));
   try {
     const networks=loadLocalNetworks(db);
-    assert.equal(networks.length,44);assert.equal(networks.some(n=>n.slug==='snigel'),false);
+    assert.equal(networks.length,45);assert.equal(networks.some(n=>n.slug==='snigel'),false);
     assert.ok(networks.find(n=>n.slug==='publisher-collective').ad_system_domains.includes('snigelweb.com'));
     const match=(text,discoverySources=[])=>matchNetworks({parsed:parseAdsTxt(text),networks,fetchEvidence:{},discoverySources});
     assert.deepEqual(match('MANAGERDOMAIN=snigelweb.com').confirmed.map(n=>n.slug),['publisher-collective']);
@@ -48,7 +48,7 @@ test('opening an older store retires Snigel atomically and subsequent opens neve
       select id,1,'confirmed','primary_or_exclusive_manager','{}','2025-01-01','2026-01-01','2025-01-01','2026-01-01' from ad_networks where slug in ('snigel','publisher-collective');
       update schema_meta set value='old' where key='identity_catalog_version';`);
     db.close();db=openLocalDatabase(path);
-    assert.equal(db.prepare('select count(*) n from ad_networks').get().n,44);
+    assert.equal(db.prepare('select count(*) n from ad_networks').get().n,45);
     assert.equal(db.prepare('select count(*) n from relationships').get().n,1);
     const evidence=JSON.parse(db.prepare('select last_check_evidence from publishers').get().last_check_evidence);
     assert.deepEqual(evidence.confirmed_networks,['publisher-collective']);assert.deepEqual(evidence.manager_domains,['snigelweb.com']);

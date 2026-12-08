@@ -180,22 +180,30 @@ test('share links round trip only the new contract and preserve invalid choices 
   assert.deepEqual(recommend(scenarios[1].input),recommend(scenarios[1].input));
 });
 
-function pageModule(query,list){
+function pageModule(query,list,unpublished=async()=>[]){
   const exports={},imports={
     'server-only':{},'next/cache':{unstable_cache:(fn,keys,options)=>{assert.equal(options.revalidate,false);assert.ok(options.tags.includes('stack127-ad-networks'));return fn;}},
-    '../ad-networks':{queryAdNetworkReport:query,listAdNetworks:list},'../ad-network-niches.ts':{adNetworkNiches},'../cache-tags':{AD_NETWORKS_TAG:'stack127-ad-networks'},'../../app/ui/ad-networks/network-logo-src':{networkLogo:()=>null},'./profiles.ts':{adNetworkProfiles},'./engine.ts':{recommendAdNetworks},
+    '../ad-networks':{queryAdNetworkReport:query,listAdNetworks:list,listUnpublishedAdNetworkSlugs:unpublished,PUBLISHED_AD_NETWORK_IDS:'select 1'},'../ad-network-niches.ts':{adNetworkNiches},'../cache-tags':{AD_NETWORKS_TAG:'stack127-ad-networks'},'../../app/ui/ad-networks/network-logo-src':{networkLogo:()=>null},'./profiles.ts':{adNetworkProfiles},'./engine.ts':{recommendAdNetworks},
   };
   const code=ts.transpileModule(fs.readFileSync(new URL('../../../lib/ad-network-requirements/page-data.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
   vm.runInNewContext(code,{exports,require(name){assert.ok(name in imports,name);return imports[name];}});return exports;
 }
-test('static page data uses one bounded confirmed-peer query and all 44 DB names, including legacy',async()=>{
+test('static page data uses one bounded confirmed-peer query and all 45 DB names, including legacy',async()=>{
   let queries=0;
-  const mod=pageModule(async(sql,args)=>{queries++;assert.match(sql,/r.status='confirmed'/);assert.match(sql,/group by p.niche,n.slug/);assert.equal(args[0].length,20);assert.equal(args[1].length,44);return {rows:[{niche:'food',slug:'monumetric',count:20},{niche:'tech',slug:'ethicalads',count:4}]};},async()=>adNetworkProfiles.map(p=>({slug:p.slug,name:`DB ${p.slug}`})));
-  const data=await mod.loadRequirementsPageData();assert.equal(queries,1);assert.equal(data.networks.length,44);assert.equal(data.networks.find(n=>n.slug==='pubnation').name,'DB pubnation');assert.equal(data.peers.food.monumetric,20);assert.equal(data.defaultResult.main.find(c=>c.slug==='monumetric').detail.peers,20);
+  const mod=pageModule(async(sql,args)=>{queries++;assert.match(sql,/r.status='confirmed'/);assert.match(sql,/group by p.niche,n.slug/);assert.equal(args[0].length,20);assert.equal(args[1].length,45);return {rows:[{niche:'food',slug:'monumetric',count:20},{niche:'tech',slug:'ethicalads',count:4}]};},async()=>adNetworkProfiles.map(p=>({slug:p.slug,name:`DB ${p.slug}`})));
+  const data=await mod.loadRequirementsPageData();assert.equal(queries,1);assert.equal(data.networks.length,45);assert.equal(data.networks.find(n=>n.slug==='pubnation').name,'DB pubnation');assert.equal(data.peers.food.monumetric,20);assert.equal(data.defaultResult.main.find(c=>c.slug==='monumetric').detail.peers,20);
 });
 test('static page data throws on missing DB brands or failed peer loading',async()=>{
   const missing=pageModule(async()=>({rows:[]}),async()=>[]);await assert.rejects(missing.loadRequirementsPageData(),/Missing ad network/);
   const failed=pageModule(async()=>{throw Error('database unavailable');},async()=>[]);await assert.rejects(failed.loadRequirementsPageData(),/database unavailable/);
+});
+test('a network whose directory page is unpublished is left out of names and recommendations',async()=>{
+  const hidden=adNetworkProfiles.find(p=>p.lane==='main'&&p.slug!=='monumetric').slug;
+  const mod=pageModule(async()=>({rows:[]}),async()=>adNetworkProfiles.filter(p=>p.slug!==hidden).map(p=>({slug:p.slug,name:p.slug})),async()=>[hidden]);
+  const data=await mod.loadRequirementsPageData();
+  assert.equal(data.networks.length,adNetworkProfiles.length-1);
+  assert.ok(!data.networks.some(n=>n.slug===hidden));
+  assert.ok(!JSON.stringify(data.defaultResult).includes(`"${hidden}"`));
 });
 
 test('numeric inputs accept pasted thousands separators without weakening bounds or precision',()=>{

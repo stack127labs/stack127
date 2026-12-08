@@ -36,6 +36,7 @@ export const adNetworkProfiles: AdNetworkProfile[] = [
   profile("playwire", "main", 3, "form", "medium", [pv(100_000, 500_000, "soft")], { strong: ["gaming", "education", "entertainment", "travel"], geography: "tier1" }),
   profile("freestar", "main", 3, "contact", "medium", [pv(300_000, 1_000_000)], { strong: ["sports", "news", "personal-finance", "automotive", "gaming", "entertainment"] }),
   profile("publift", "main", 3, "contact", "high", [revenue(2000.01, 4000, "hard"), pv(500_000, 1_000_000, "soft")], { strong: ["gaming"], geography: "tier1" }),
+  profile("dokira", "main", 3, "form", "low", [pv(500_000, 1_000_000, "soft")], { geography: "tier1" }),
   profile("publisher-collective", "main", 3, "contact", "high", [pv(300_000, 1_000_000), revenue(9000, 15_000)], { strong: core }),
   profile("snack-media", "main", 3, "contact", "medium", [pv(250_000, 1_000_000)], { strong: ["sports", "entertainment"], specialist: true }),
   profile("venatus", "main", 3, "contact", "low", [pv(250_000, 1_000_000)], { strong: ["gaming", "sports", "entertainment"], specialist: true }),

@@ -4,6 +4,7 @@ import { RotateCcw } from "@/app/ui/icons";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { adNetworkNiches } from "@/lib/ad-network-niches";
 import { recommendAdNetworks, recommendationShareParams, validateRecommendationInput } from "@/lib/ad-network-requirements/engine";
+import { adNetworkProfiles } from "@/lib/ad-network-requirements/profiles";
 import type { InputErrorCode, InputKey, RecommendationInput, RecommendationResult, RequirementsPageData } from "@/lib/ad-network-requirements/types";
 import { UiButton, UiChoiceGroup, UiComboBox, UiDisclosure, UiQuantityInput, UiSelect, UiShareAction, UiTextField, uiSetSummary } from "@/app/ui/controls";
 import { UiActionRow, UiResultLead, UiStatus, UiStatusWord } from "@/app/ui/display";
@@ -84,11 +85,14 @@ function firstError(errors: FieldErrors) {
   return FIELD_ORDER.find((key) => errors[key]) ?? null;
 }
 
-function run(raw: Raw, peers: RequirementsPageData["peers"]): { ok: true; shown: Shown } | { ok: false; errors: FieldErrors } {
+function run(raw: Raw, data: RequirementsPageData): { ok: true; shown: Shown } | { ok: false; errors: FieldErrors } {
   const validated = validateRecommendationInput(raw);
   if (!validated.ok) return { ok: false, errors: validated.errors };
   const input = validated.input;
-  const result = recommendAdNetworks(input, input.niche === "other" ? null : peers[input.niche]);
+  // The server lists only networks whose directory page is published; recommend only those.
+  const published = new Set(data.networks.map((network) => network.slug));
+  const profiles = adNetworkProfiles.filter((profile) => published.has(profile.slug));
+  const result = recommendAdNetworks(input, input.niche === "other" ? null : data.peers[input.niche], profiles);
   return { ok: true, shown: { input, result, shareRaw: { ...raw }, run: Date.now() } };
 }
 
@@ -120,7 +124,7 @@ export function AdNetworkRequirementsChecker({ data, initialRaw }: { data: Requi
     if (!example.ok) throw new Error("The ad network example must validate.");
     const exampleShown: Shown = { input: example.input, result: data.defaultResult, shareRaw: { ...EXAMPLE }, run: 0 };
     if (!initialRaw) return { exampleShown, raw: { ...EXAMPLE }, shown: exampleShown, errors: {} as FieldErrors, example: true, stale: false };
-    const outcome = run(initialRaw, data.peers);
+    const outcome = run(initialRaw, data);
     if (outcome.ok) return { exampleShown, raw: initialRaw, shown: outcome.shown, errors: {} as FieldErrors, example: false, stale: false };
     return { exampleShown, raw: initialRaw, shown: exampleShown, errors: outcome.errors, example: true, stale: true };
   });
@@ -160,7 +164,7 @@ export function AdNetworkRequirementsChecker({ data, initialRaw }: { data: Requi
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
-    const outcome = run(raw, data.peers);
+    const outcome = run(raw, data);
     if (!outcome.ok) {
       setErrors(outcome.errors);
       setIsStale(true);

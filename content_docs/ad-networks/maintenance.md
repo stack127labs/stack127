@@ -88,7 +88,7 @@ The exact inventory and URLs live in [`phase2-sources.mjs`](../../scripts/ad-net
 
 ## Recurring sources
 
-The exact URLs and stable source keys are in [`scripts/ad-networks/sources.mjs`](../../scripts/ad-networks/sources.mjs). The manifest has 39 official `sellers.json` feeds, the official EthicalAds publisher list, and the Majestic Million CSV. As of 2026-09-28, 28 seller feeds and the EthicalAds list are enabled. Majestic remains in the manifest but is excluded by default until the smaller, higher-signal queue is processed. The 11 paused feeds remain in the manifest so they can be reviewed without losing their known endpoints. Networks without a verified public feed stay in the identity catalog and can still be found through broader domain discovery and first-party checks.
+The exact URLs and stable source keys are in [`scripts/ad-networks/sources.mjs`](../../scripts/ad-networks/sources.mjs). The manifest has 40 official `sellers.json` feeds, the official EthicalAds publisher list, and the Majestic Million CSV. As of 2026-12-08, 28 seller feeds and the EthicalAds list are enabled. Dokira's feed was added that day; its `robots.txt` allows all paths. Majestic remains in the manifest but is excluded by default until the smaller, higher-signal queue is processed. The 12 paused feeds (the 11 below and Outbrain) remain in the manifest so they can be reviewed without losing their known endpoints. Networks without a verified public feed stay in the identity catalog and can still be found through broader domain discovery and first-party checks.
 
 | Source | Refresh | Use | Terms and access |
 | --- | --- | --- | --- |
@@ -289,7 +289,7 @@ Valid misses now keep a bounded `last_absence` record beside the original confir
 
 ### Network identity maintenance
 
-`manager_domains`, `ad_system_domains`, `program_signatures`, and `identity_reviewed_at` are seeded into the local `ad_networks` table from [`network-identities.mjs`](../../scripts/ad-networks/network-identities.mjs). The same 45 definitions are represented by the Supabase migrations. A catalog version change requeues previously checked local publishers once, so new rules can classify stored evidence. These identity sources define matching rules and are not publisher membership evidence.
+`manager_domains`, `ad_system_domains`, `program_signatures`, and `identity_reviewed_at` are seeded into the local `ad_networks` table from [`network-identities.mjs`](../../scripts/ad-networks/network-identities.mjs). The same 45 definitions are represented by the Supabase migrations: the October 1 seed without Snigel, plus Dokira in `20261208120000_add_dokira_ad_network.sql`. A catalog version change requeues previously checked local publishers once, so new rules can classify stored evidence. These identity sources define matching rules and are not publisher membership evidence.
 
 | Network | Accepted manager domain | Identity source |
 | --- | --- | --- |
@@ -338,6 +338,22 @@ Valid misses now keep a bounded `last_absence` record beside the original confir
 | PubFuture | `pubfuture.com` | [Official publisher platform](https://pubfuture.com/) |
 | Geniee SSP | `genieegroup.com`, `genieesspv.jp` | [Official publisher service](https://en.geniee.co.jp/services/publishers/) |
 | Publir | `publir.com` | [Official company page](https://subscriptions.publir.com/about-us) |
+| Dokira | `dokira.com` | [Official seller file](https://dokira.com/sellers.json) and [publisher program](https://dokira.com/publishers) |
+
+#### Dokira (added 2026-12-08)
+
+Dokira is run by ReVantage GmbH in Vienna. Its seller file listed 49 publishers on 2026-12-08. Publishers add `dokira.com, <id>, DIRECT` and `MANAGERDOMAIN=dokira.com`; the manager line confirms the site.
+
+Only `dokira.com` identifies Dokira. Some sites still carry `revantage.io, 1, DIRECT` with `managerdomain=revbid.net` (`# RevBid + ReVantage`). Neither domain is an alias:
+
+- `revantage.io` is ReVantage's supply-side platform (SSP). Its [seller file](https://revantage.io/sellers.json) lists 37 sellers, mostly other companies such as PubFuture, Dexerto, Onetag and Improve Digital. Seller `1` is ReVantage's own seat, and Dokira is a separate entry.
+- `revbid.net` is RevBid, a separate network run by RevMedia GmbH. Its [seller file](https://revbid.net/sellers.json) lists 6,428 publishers; only 7 of Dokira's 49 sites appear there.
+
+Counting either domain would claim RevBid and SSP sites for Dokira. A Dokira site that still uses only the RevBid lines stays unmatched; its manager domain is kept in the check evidence.
+
+The first check of Dokira's 49 feed sites, in a separate SQLite file on 2026-12-08, confirmed 29 for Dokira. Of the other 20, 3 use `managerdomain=revbid.net`, 1 more has only a `revantage.io` line, 3 have no ads.txt, 1 failed temporarily, and 12 have no Dokira line.
+
+Adding Dokira did not change the catalog version, so existing checked sites are not all requeued. Seeding adds the missing identity on the next open. Dokira's feed sites are queued by discovery; other sites pick up the rule at their normal recheck.
 
 When a network changes its identity:
 
@@ -383,6 +399,8 @@ Applied syncs write reviewed publisher and relationship rows, capture successful
 Migrations `20261016032034` and `20261016032558` extend this coverage to verification-method changes, retained manager evidence, manager/ad-system identity changes, source attribution, and report source fingerprints. The `ad_networks:all` fingerprint includes public network/site/relationship values plus history snapshots and movement events. A cache worker can therefore detect a report change while a rebuild is running, rather than treating the shared report source as deleted.
 
 All library caches use `AD_NETWORKS_TAG` (`stack127-ad-networks`) with no expiry timer. `targetsForEvents` invalidates that tag, lists the directory, **every network page**, the niches index, every niche route, stats, the checker, and both APIs, and purges `ad-networks-catalog` at the edge. All network paths are included because rank, overlap and shares depend on other networks too. The identity roster covers existing networks; a new network's registry page event covers its new path.
+
+Public reads show a network only when its page `ad-networks/<slug>` is published. `lib/ad-networks.ts` reads networks, relationships and events through filtered subqueries that leave out unpublished network ids (`<> all`, which keeps the query plans unchanged), so an unpublished network has no card, link, filter option, ranking, site membership or count anywhere. Site totals leave out its sites too. The requirements checker skips its profile, and the data API views in `stack127_data` apply the same rule. Collectors and syncs still read every network. Publishing the registry row queues a `page` event for `ad-networks/<slug>`; `targetsForEvents` treats a network page event like an `ad_networks` event, so the tag and every list refresh with no code change. Stats and niche page events don't.
 
 In the legacy page host, the worker calls `/api/cache/revalidate`, verifies origin pages and real parameterized API lookups through `/api/cache/refresh`, purges the edge tags, then warms the verified responses. API verification compares against uncached source loaders, including the control metadata. In Cloudflare static hosting, the existing frontend refresh workflow rebuilds published pages and refreshes the same OVH API caches before acknowledging captured events. Unpublished niche routes stay 404 until separately published; data gates do not grant publication.
 
