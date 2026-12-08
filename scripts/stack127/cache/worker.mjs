@@ -79,6 +79,38 @@ const eventColumns = events => [events.map(event => event.id), events.map(event 
 export const isAdNetworkCopyEvent = event => event.entity_type === "ad_networks"
   || (["page", "directory"].includes(event.entity_type) && /^ad-networks(?:\/|$)/.test(event.slug));
 
+// A frontend build waits until no edit arrived for 3 minutes, at most 15. A job
+// that writes for several minutes (the hourly ad-network check) would otherwise
+// change content under a build started after its first write.
+export const frontendQuiet = [180, 900];
+
+// Shared by the OVH worker and the hourly GitHub backup dispatcher. The caller
+// holds the worker lease. Heading counts refresh only when a build will start,
+// so they land before it reads content and never under a running build.
+// deadline (epoch ms) must fall well inside the caller's lease. Every GitHub
+// request is cut off at it, and no write or dispatch starts after it.
+export async function dispatchSettledFrontend(client, { repo, token, fetchImplementation = fetch, needsCounts, refreshCounts = refreshCopyCounts, deadline = Infinity, now = Date.now }) {
+  const bounded = (url, init = {}) => {
+    const remaining = deadline - now();
+    if (remaining <= 0) throw new Error("Frontend dispatch ran past its lease deadline.");
+    const limit = AbortSignal.timeout(Math.min(20_000, remaining));
+    return fetchImplementation(url, { ...init, signal: init.signal ? AbortSignal.any([init.signal, limit]) : limit });
+  };
+  const { rows: [queueState] } = await client.query(`select coalesce(
+      max(created_at) <= now() - $1::int * interval '1 second'
+      or min(first_queued_at) <= now() - $2::int * interval '1 second', true) as quiet
+    from public.stack127_revalidation_events where next_attempt_at <= now()`, frontendQuiet);
+  if (queueState?.quiet === false) return { dispatched: false, active: false, settling: true };
+  if (needsCounts === undefined) {
+    const { rows } = await client.query(`select exists(select 1 from public.stack127_revalidation_events
+      where next_attempt_at <= now() and (entity_type = 'ad_networks' or (entity_type in ('page', 'directory')
+        and (slug = 'ad-networks' or slug like 'ad-networks/%')))) as needs_counts`);
+    needsCounts = rows[0]?.needs_counts === true;
+  }
+  return await dispatchFrontendRefresh({ repo, token, fetchImplementation: Number.isFinite(deadline) ? bounded : fetchImplementation, deadline, now,
+    beforeDispatch: async () => { if (needsCounts) await refreshCounts(client, { apply: true }); } });
+}
+
 export async function runCacheWorker(client, {
   env = process.env, fetchImplementation = fetch, now = Date.now, log = console,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
@@ -385,8 +417,10 @@ export async function runCacheWorker(client, {
                 and (slug = 'ad-networks' or slug like 'ad-networks/%')))
             order by first_queued_at, id`);
           dispatchEvents = [...new Map([...events, ...copyEvents].map(event => [event.id, event])).values()];
-          if (dispatchEvents.some(isAdNetworkCopyEvent)) await refreshCounts(client, { apply: true });
-          const result = await dispatchFrontendRefresh({ repo: settings.frontendRepo, token: settings.frontendToken, fetchImplementation: budgetFetch });
+          const result = await dispatchSettledFrontend(client, {
+            repo: settings.frontendRepo, token: settings.frontendToken, fetchImplementation: budgetFetch,
+            refreshCounts, needsCounts: dispatchEvents.some(isAdNetworkCopyEvent), deadline, now,
+          });
           keepDispatchLease = result.dispatched || result.active === true;
           log.log(JSON.stringify({ hosting: "cloudflare", ...result, acknowledged: 0 }));
         } catch (error) {

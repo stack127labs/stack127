@@ -38,6 +38,54 @@ test("dispatch coalesces a queued, running, or approval-waiting refresh", async 
   }
 });
 
+test("only a jobless queued run stuck for hours stops blocking dispatch", async () => {
+  const now = () => Date.parse("2026-12-08T10:00:00Z");
+  const old = "2026-12-07T19:14:03Z";
+  for (const [status, created, jobs, dispatched] of [
+    ["queued", old, 0, true], ["queued", old, 1, false], ["queued", "2026-12-08T08:00:00Z", 0, false],
+    ["queued", undefined, 0, false], ["in_progress", old, 0, false], ["waiting", old, 0, false]]) {
+    const calls = [];
+    const result = await dispatchFrontendRefresh({ token: "scoped-token", now, fetchImplementation: async (url, init) => {
+      calls.push({ url, init });
+      if (init.method === "POST") return new Response(null, { status: 204 });
+      if (url.includes("/actions/runs/7/jobs")) return json({ total_count: jobs, jobs: [] });
+      const listed = new URL(url).searchParams.get("status") === status;
+      return json({ total_count: listed ? 1 : 0, workflow_runs: listed ? [{ id: 7, status, created_at: created }] : [] });
+    } });
+    assert.equal(result.dispatched, dispatched, `${status} ${created} ${jobs}`);
+    assert.equal(calls.filter(call => call.init.method === "POST").length, dispatched ? 1 : 0);
+  }
+});
+
+test("dispatch makes no write or dispatch once its lease deadline has passed", async () => {
+  let clock = 0;
+  let prepared = 0;
+  const posts = [];
+  await assert.rejects(dispatchFrontendRefresh({ token: "scoped-token", now: () => clock, deadline: 150,
+    beforeDispatch: async () => { prepared++; },
+    fetchImplementation: async (url, init) => {
+      if (init.method === "POST") { posts.push(url); return new Response(null, { status: 204 }); }
+      clock = 152; // slow GitHub answers used up the lease
+      return json({ total_count: 0, workflow_runs: [] });
+    } }), /lease deadline/);
+  assert.equal(prepared, 0);
+  assert.equal(posts.length, 0);
+});
+
+test("dispatch runs its preparation only when a build will start", async () => {
+  for (const active of [true, false]) {
+    let prepared = 0;
+    const order = [];
+    await dispatchFrontendRefresh({ token: "scoped-token", beforeDispatch: async () => { prepared++; order.push("prepare"); },
+      fetchImplementation: async (url, init) => {
+        if (init.method === "POST") { order.push("dispatch"); return new Response(null, { status: 204 }); }
+        return json({ total_count: active ? 1 : 0, workflow_runs: active ? [{ id: 1 }] : [] });
+      } });
+    assert.equal(prepared, active ? 0 : 1);
+    assert.deepEqual(order, active ? [] : ["prepare", "dispatch"]);
+  }
+});
+
 test("dispatch targets main once with the separate frontend token", async () => {
   const calls = [];
   const result = await dispatchFrontendRefresh({ token: "frontend-only", fetchImplementation: async (url, init) => {
