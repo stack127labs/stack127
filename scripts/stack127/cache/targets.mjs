@@ -7,6 +7,9 @@ import { launchDirectoryPageSlugs } from "../../launch-directories/page-slugs.mj
 const clean = (value) => String(value ?? "").replace(/^\/+|\/+$/g, "").toLowerCase();
 const pageTag = (path) => `page:${clean(path).replaceAll("/", ":") || "home"}`;
 
+/** A network page, not the stats or niche reports. */
+const adNetworkPageSlug = (slug) => /^ad-networks\/[^/]+$/.test(slug) && slug !== "ad-networks/stats" && slug !== "ad-networks/niches";
+
 export function targetsForEvents(events, catalogSlugs = [], toolSlugs = []) {
   const paths = new Set();
   const nextTags = new Set();
@@ -16,6 +19,24 @@ export function targetsForEvents(events, catalogSlugs = [], toolSlugs = []) {
     paths.add(path);
     edgeTags.add(pageTag(path));
     if (warm && !path.startsWith("/api/")) warmPaths.add(path);
+  };
+  // Every list, ranking, count and network page reads the whole catalog of published networks.
+  const addAdNetworkCatalog = () => {
+    nextTags.add(AD_NETWORKS_TAG);
+    edgeTags.add("ad-networks-catalog");
+    addPage("/ad-networks");
+    addPage("/ad-networks/stats");
+    addPage("/ad-networks/niches");
+    addPage("/ad-network-checker");
+    addPage("/ad-network-requirements-checker");
+    addPage("/api/ad-networks/sites", false);
+    addPage("/api/ad-networks/site", false);
+    for (const niche of adNetworkNiches) addPage(`/ad-networks/niches/${niche.slug}`);
+    // Rankings, overlap and shares on every network page depend on the whole catalog.
+    // New DB identities also receive their own registry page event from the report trigger.
+    for (const network of networkIdentities) addPage(`/ad-networks/${network.slug}`);
+    // The homepage card shows network and site counts.
+    addPage("/");
   };
 
   for (const event of events) {
@@ -53,6 +74,8 @@ export function targetsForEvents(events, catalogSlugs = [], toolSlugs = []) {
         addPage("/api/ad-networks/sites", false);
         addPage("/api/ad-networks/site", false);
       }
+      // Publishing or unpublishing a network page adds it to, or removes it from, every public list.
+      if (adNetworkPageSlug(slug)) addAdNetworkCatalog();
       if (slug.startsWith("self-host-apps/categories/")) {
         addPage("/self-host-apps");
         edgeTags.add("self-host-catalog");
@@ -114,21 +137,8 @@ export function targetsForEvents(events, catalogSlugs = [], toolSlugs = []) {
       // Refresh both the old and new category when a section moves.
       for (const group of feeGroups) addPage(groupPath(group.name));
     } else if (event.entity_type === "ad_networks") {
-      nextTags.add(AD_NETWORKS_TAG);
-      edgeTags.add("ad-networks-catalog");
-      addPage("/ad-networks");
-      addPage("/ad-networks/stats");
-      addPage("/ad-networks/niches");
-      addPage("/ad-network-checker");
-      addPage("/api/ad-networks/sites", false);
-      addPage("/api/ad-networks/site", false);
-      for (const niche of adNetworkNiches) addPage(`/ad-networks/niches/${niche.slug}`);
-      // Rankings, overlap and shares on every network page depend on the whole catalog.
-      // New DB identities also receive their own registry page event from the report trigger.
-      for (const network of networkIdentities) addPage(`/ad-networks/${network.slug}`);
+      addAdNetworkCatalog();
       if (slug && slug !== "all") addPage(`/ad-networks/${slug}`);
-      // The homepage card shows network and site counts.
-      addPage("/");
     } else if (event.entity_type === "launch_directories") {
       nextTags.add(LAUNCH_DIRECTORIES_TAG);
       nextTags.add(`${PAGE_REGISTRY_TAG}:launch-directories`);

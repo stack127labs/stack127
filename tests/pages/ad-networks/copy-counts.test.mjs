@@ -121,6 +121,10 @@ test('metrics are obtained in one statement with distinct listed publishers and 
   assert.match(sql, /status in \('confirmed', 'stale'\)/);
   assert.match(sql, /select distinct publisher_id from listed/);
   assert.match(sql, /from public.ad_networks n left join listed/);
+  // Totals follow publication; per-network counts keep unpublished drafts.
+  assert.match(sql, /select distinct publisher_id from listed where ad_network_id <> all\(array\(/);
+  assert.match(sql, /select count\(\*\)::int from network_counts where published\) as network_count/);
+  assert.match(sql, /jsonb_object_agg\(slug, count\) from network_counts\)/);
 });
 
 test('refresh defaults to read-only preview; apply locks in publisher order and same-bucket runs never update', async () => {

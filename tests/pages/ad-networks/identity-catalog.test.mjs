@@ -27,7 +27,7 @@ test('a recreated retired identity and lost signatures are repaired even if the 
     db.close();db=openLocalDatabase(path);assertLocalCatalog(db);
     const row=db.prepare('select * from relationships where publisher_id=1').get();
     assert.equal(db.prepare('select count(*) n from relationships').get().n,1);
-    assert.equal(db.prepare('select count(*) n from ad_networks').get().n,44);
+    assert.equal(db.prepare('select count(*) n from ad_networks').get().n,45);
     assert.equal(row.first_confirmed_at,'2024-01-01');assert.equal(row.last_confirmed_at,'2026-10-16T09:00:00Z');
     assert.equal(row.created_at,'2024-01-01');assert.equal(row.updated_at,'2026-10-16T09:00:00Z');
     assert.equal(JSON.parse(row.evidence).identity_merge.previous_relationships.length,2);
@@ -46,7 +46,7 @@ test('source and target guards reject a reverted catalog and accept JSONB key/do
     const jsonb=rows.map(row=>({...row,manager_domains:[...row.manager_domains].reverse(),
       ad_system_domains:[...row.ad_system_domains].reverse(),program_signatures:row.program_signatures.map(signature=>Object.fromEntries(Object.entries(signature).reverse()))}));
     assertTargetCatalog(jsonb);
-    assert.throws(()=>assertTargetCatalog([...rows,{...rows[0],slug:'snigel'}]),/expected 44|unexpected identity snigel/);
+    assert.throws(()=>assertTargetCatalog([...rows,{...rows[0],slug:'snigel'}]),/expected 45|unexpected identity snigel/);
     assert.throws(()=>assertTargetCatalog(rows.map(row=>row.slug==='she-media'?{...row,program_signatures:[]}:row)),/she-media.program_signatures/);
     db.prepare("update schema_meta set value='2026-09-28.2' where key='identity_catalog_version'").run();
     assert.throws(()=>assertLocalCatalog(db),/version/);
@@ -63,6 +63,6 @@ test('released seeding code refuses a catalog downgrade without altering newer i
     assert.throws(()=>openLocalDatabase(path),/Refusing to downgrade/);
     db=new DatabaseSync(path,{readOnly:true});
     assert.equal(db.prepare("select value from schema_meta where key='identity_catalog_version'").get().value,'9999-12-31.1');
-    assert.equal(db.prepare('select count(*) n from ad_networks').get().n,44);
+    assert.equal(db.prepare('select count(*) n from ad_networks').get().n,45);
   }finally{db.close();rmSync(directory,{recursive:true,force:true});}
 });

@@ -1,6 +1,6 @@
 import { getPool } from "./db";
 import { getAdNetworkNiche } from "./ad-network-niches";
-import { adNetworkSiteResponse, defaultAdNetworkSitesQuery, loadAdNetworkSites, loadAdNetworkCheckerSite } from "./ad-networks";
+import { PUBLISHED_AD_NETWORK_IDS, adNetworkSiteResponse, defaultAdNetworkSitesQuery, loadAdNetworkSites, loadAdNetworkCheckerSite } from "./ad-networks";
 
 /** Reports have their own sources; they are never network identity slugs. */
 export function adNetworkPageKind(path: string) {
@@ -24,13 +24,13 @@ export async function getAdNetworkApiVerification(path: string): Promise<{ reque
   if (!visible) return { requestPath: checker ? `${path}?domain=stack127.com` : path, expected: null };
 
   // Inspect a recently changed site rather than whichever domain sorts first.
-  // Table requests use a published network, matching the handler's visibility rules.
+  // Both use a published network: public reads hide relationships to unpublished networks.
   const sample = (await getPool().query<{domain:string;network:string}>(`
     select p.normalized_domain as domain,n.slug as network
     from public.ad_network_publishers p join public.ad_network_publisher_relationships r on r.publisher_id=p.id
     join public.ad_networks n on n.id=r.ad_network_id
     where r.status in (${checker ? "'confirmed','stale','ended'" : "'confirmed','stale'"})
-      ${checker ? "" : "and exists(select 1 from public.stack127_pages page where page.slug='ad-networks/'||n.slug and page.is_published)"}
+      and n.id in (${PUBLISHED_AD_NETWORK_IDS})
     order by greatest(p.updated_at,r.updated_at,n.updated_at) desc,p.normalized_domain,n.slug limit 1`)).rows[0];
   if (checker) {
     const domain=sample?.domain??"stack127.com";

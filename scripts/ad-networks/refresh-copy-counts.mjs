@@ -125,19 +125,24 @@ export function renderCopyCounts(pages, metrics) {
 
 // All populations share one statement snapshot. Networks include zero-site rows;
 // the root/stats and classified populations count publishers once, across networks.
+// Totals match the public pages: a network counts, and lends its sites to the site and niche
+// totals, only once its page ad-networks/<slug> is published. Per-network counts keep every
+// network so copy for an unpublished network can be prepared before its page goes live.
+const hiddenNetworkIds = `array(select hidden.id from public.ad_networks hidden where not exists(
+      select 1 from public.stack127_pages page where page.slug = 'ad-networks/' || hidden.slug and page.is_published))`;
 export async function readCopyCountMetrics(client) {
   const { rows } = await client.query(`with listed as materialized (
       select ad_network_id, publisher_id from public.ad_network_publisher_relationships
       where status in ('confirmed', 'stale')
     ), population as materialized (
       select p.id, p.niche from public.ad_network_publishers p
-      join (select distinct publisher_id from listed) l on l.publisher_id = p.id
+      join (select distinct publisher_id from listed where ad_network_id <> all(${hiddenNetworkIds})) l on l.publisher_id = p.id
     ), network_counts as (
-      select n.slug, count(l.publisher_id)::int as count from public.ad_networks n
-      left join listed l on l.ad_network_id = n.id group by n.id, n.slug
+      select n.slug, n.id <> all(${hiddenNetworkIds}) as published, count(l.publisher_id)::int as count
+      from public.ad_networks n left join listed l on l.ad_network_id = n.id group by n.id, n.slug
     ), niche_counts as (
       select niche, count(*)::int as count from population where niche is not null group by niche
-    ) select (select count(*)::int from network_counts) as network_count,
+    ) select (select count(*)::int from network_counts where published) as network_count,
       (select count(*)::int from population) as listed,
       (select count(*)::int from population where niche is not null) as classified,
       coalesce((select jsonb_object_agg(slug, count) from network_counts), '{}'::jsonb) as networks,

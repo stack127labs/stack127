@@ -39,6 +39,7 @@ const sellerFeeds = [
   ["revcontent", "https://assets.revcontent.com/sellers/master/sellers.json"],
   ["buysellads-carbon-ads", "https://cdn4.buysellads.com/sellers.json"],
   ["sparteo", "https://sparteo.com/sellers.json"],
+  ["dokira", "https://dokira.com/sellers.json"],
 ];
 
 // Checked 2026-09-25. These hosts need permission or a working robots policy
@@ -66,7 +67,7 @@ export const sources = [
     cadence: "weekly",
     extraction: "sellers[].domain for PUBLISHER or BOTH records",
     use: "candidate_domain_only",
-    robotsReviewedAt: slug === "google-adsense" ? "2026-09-28" : "2026-09-25",
+    robotsReviewedAt: { "google-adsense": "2026-09-28", dokira: "2026-12-08" }[slug] ?? "2026-09-25",
     skipRobotsCheck: slug === "google-adsense",
     robotsNote: slug === "google-adsense"
       ? "Official machine-readable seller file; its separate robots endpoint times out"

@@ -12,7 +12,8 @@ import {
 } from "../../../scripts/ad-networks/fetch-policy.mjs";
 import { matchNetworks, needsHomepage } from "../../../scripts/ad-networks/matcher.mjs";
 import { createLocalDiscoveryStore } from "../../../scripts/ad-networks/local-discovery-store.mjs";
-import { openLocalDatabase } from "../../../scripts/ad-networks/local-db.mjs";
+import { loadLocalNetworks, openLocalDatabase } from "../../../scripts/ad-networks/local-db.mjs";
+import { sources } from "../../../scripts/ad-networks/sources.mjs";
 import {
   claimLocalPublishers,
   releaseLocalLease,
@@ -321,11 +322,48 @@ test("local identity catalog includes the expanded network roster and acquired a
   const directory = mkdtempSync(join(tmpdir(), "stack127-ad-network-identities-test-"));
   const database = openLocalDatabase(join(directory, "queue.sqlite"));
   try {
-    assert.equal(database.prepare("select count(*) as count from ad_networks").get().count, 44);
+    assert.equal(database.prepare("select count(*) as count from ad_networks").get().count, 45);
     const aditude = JSON.parse(database.prepare("select manager_domains from ad_networks where slug = 'aditude'").get().manager_domains);
     const venatus = JSON.parse(database.prepare("select manager_domains from ad_networks where slug = 'venatus'").get().manager_domains);
     assert.deepEqual(aditude, ["aditude.com", "aditude.io"]);
     assert.deepEqual(venatus, ["venatus.com", "adinplay.com"]);
+  } finally {
+    database.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("Dokira is confirmed by its own manager domain, never by the RevBid or ReVantage lines", () => {
+  const directory = mkdtempSync(join(tmpdir(), "stack127-ad-network-dokira-test-"));
+  const database = openLocalDatabase(join(directory, "queue.sqlite"));
+  try {
+    const networks = loadLocalNetworks(database);
+    const dokiraSource = [{ source_key: "sellers-json:dokira" }];
+    const match = (text, discoverySources = []) => matchNetworks({
+      parsed: parseAdsTxt(text),
+      networks,
+      fetchEvidence: { checkedUrl: "https://example.com/ads.txt", checkedAt: "2026-12-08T00:00:00Z", sha256: "abc" },
+      homepage: null,
+      discoverySources,
+    });
+
+    const managed = match("dokira.com, 217, DIRECT\nMANAGERDOMAIN=dokira.com\n");
+    assert.deepEqual(managed.confirmed.map((item) => item.slug), ["dokira"]);
+    assert.equal(managed.confirmed[0].relationshipType, "primary_or_exclusive_manager");
+
+    // The seller line alone is a review lead only when Dokira's own feed found the site.
+    assert.equal(match("dokira.com, 217, DIRECT\n").confirmed.length, 0);
+    assert.deepEqual(match("dokira.com, 217, DIRECT\n", dokiraSource).review.map((item) => item.slug), ["dokira"]);
+
+    // revantage.io is an SSP with other sellers; revbid.net is RevMedia GmbH's separate network.
+    const unrelated = match("# RevBid + ReVantage\nrevantage.io, 1, DIRECT\nmanagerdomain=revbid.net\n", dokiraSource);
+    assert.equal(unrelated.confirmed.length, 0);
+    assert.equal(unrelated.review.length, 0);
+
+    const source = sources.find((item) => item.key === "sellers-json:dokira");
+    assert.equal(source.url, "https://dokira.com/sellers.json");
+    assert.equal(source.networkSlug, "dokira");
+    assert.equal(source.recurring, true);
   } finally {
     database.close();
     rmSync(directory, { recursive: true, force: true });

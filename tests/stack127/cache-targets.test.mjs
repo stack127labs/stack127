@@ -130,3 +130,14 @@ test("ad-network publication changes purge cached table and checker responses", 
     assert.ok(targets.verifyPaths.includes("/api/ad-networks/site"));
   }
 });
+
+test("publishing a network page refreshes every list that shows networks", () => {
+  const targets = targetsForEvents([{entity_type:"page",slug:"ad-networks/dokira"}]);
+  assert.ok(targets.nextTags.includes("stack127-ad-networks"));
+  for (const path of ["/ad-networks", "/ad-networks/dokira", "/ad-networks/stats", "/ad-networks/niches", "/ad-networks/niches/food", "/ad-network-checker", "/ad-network-requirements-checker", "/"]) {
+    assert.ok(targets.paths.includes(path), path);
+  }
+  for (const slug of ["ad-networks/stats", "ad-networks/niches", "ad-networks/niches/food"]) {
+    assert.ok(!targetsForEvents([{entity_type:"page",slug}]).nextTags.includes("stack127-ad-networks"), slug);
+  }
+});

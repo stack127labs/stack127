@@ -31,7 +31,7 @@ function sourceProbe({published=true,domainRating=null}={}) {
     }})},
     './ad-network-niches':niches,
     './ad-networks':{
-      defaultAdNetworkSitesQuery,adNetworkSiteResponse,
+      defaultAdNetworkSitesQuery,adNetworkSiteResponse,PUBLISHED_AD_NETWORK_IDS:'select 1',
       loadAdNetworkSites:async query=>{calls.push(['sites',query]);return {rows:[{domain:query.q}],total:1};},
       loadAdNetworkCheckerSite:async domain=>{calls.push(['site',domain]);return {site:{domain,domain_rating:domainRating,managed_by:{slug:'mediavine'}},similar_sites:[]};},
       getAdNetworkSites:()=>{throw Error('Cached getter used as source');},getAdNetworkCheckerSite:()=>{throw Error('Cached getter used as source');},

@@ -1880,6 +1880,252 @@
     ]
   },
   {
+    "slug": "dokira",
+    "productType": "Managed header bidding behind one tag, with Google AdX and 17 bidders",
+    "applicationUrl": "https://dokira.com/apply",
+    "directoryPatch": {
+      "checkedAt": "2026-12-08",
+      "keyNumbers": [
+        {
+          "label": "Blog traffic guide",
+          "value": "About 500,000",
+          "note": "monthly pageviews or more, from Dokira's blog in October 2026. Not a cutoff.",
+          "sourceUrl": "https://dokira.com/blog/adsense-alternative-high-traffic"
+        },
+        {
+          "label": "Your share",
+          "value": "80%",
+          "note": "of net revenue by default, in the publisher terms; another share can be agreed in writing",
+          "sourceUrl": "https://dokira.com/agb"
+        },
+        {
+          "label": "Pay day",
+          "value": "Net 60",
+          "note": "60 days after month end",
+          "sourceUrl": "https://dokira.com/agb"
+        }
+      ],
+      "joining": [
+        {
+          "label": "Traffic",
+          "value": "No traffic minimum on the publisher page, FAQ, or policies. Dokira's blog says it generally works with sites of roughly 500,000 monthly pageviews or more on their own domain.",
+          "note": "Blog guidance from October 2026, not a published rule.",
+          "sourceUrl": "https://dokira.com/blog/adsense-alternative-high-traffic"
+        },
+        {
+          "label": "Visitor location",
+          "value": "Most traffic from tier-one markets",
+          "note": "Dokira doesn't define tier-one. Its blog gives the US, UK, Canada, Australia, and Western Europe as examples.",
+          "sourceUrl": "https://dokira.com/publishers"
+        },
+        {
+          "label": "Content",
+          "value": "Original editorial, commerce, or tool content on a site you own. No arbitrage or made-for-advertising pages.",
+          "note": "Sexually explicit material or nudity, illegal, hateful, and pirated content is barred, and so are sites selling weapons, drugs, tobacco, or counterfeit goods. Gambling only if licensed and agreed in advance. No sites aimed at children under 16.",
+          "sourceUrl": "https://dokira.com/richtlinien"
+        },
+        {
+          "label": "Must connect",
+          "value": "Add one Dokira script tag and its ads.txt lines",
+          "sourceUrl": "https://dokira.com/faq"
+        },
+        {
+          "label": "Application",
+          "value": "Create an account with your site, name, and email. A person reviews the site, and nothing serves until it's approved.",
+          "sourceUrl": "https://dokira.com/apply"
+        },
+        {
+          "label": "Exclusivity",
+          "value": "No exclusivity",
+          "note": "The tag and ads.txt lines must stay in place for the contract term.",
+          "sourceUrl": "https://dokira.com/publishers"
+        },
+        {
+          "label": "Notice",
+          "value": "Either side can end it, or remove one site, with 30 days' notice by email",
+          "sourceUrl": "https://dokira.com/agb"
+        }
+      ],
+      "revenueShare": "80% of net revenue by default, per the publisher terms; another share can be agreed in writing",
+      "paymentTerms": "Net 60: payable 60 days after month end",
+      "paymentThreshold": "€100, or $100 for publishers paid in US dollars; smaller amounts carry forward",
+      "paymentMethods": [
+        "Bank transfer through Stripe"
+      ],
+      "sources": [
+        {
+          "label": "For publishers",
+          "url": "https://dokira.com/publishers"
+        },
+        {
+          "label": "Publisher FAQ",
+          "url": "https://dokira.com/faq"
+        },
+        {
+          "label": "Publisher terms (AGB)",
+          "url": "https://dokira.com/agb"
+        },
+        {
+          "label": "Publisher policies",
+          "url": "https://dokira.com/richtlinien"
+        },
+        {
+          "label": "Ad formats",
+          "url": "https://dokira.com/ad-formats"
+        },
+        {
+          "label": "Demand partners",
+          "url": "https://dokira.com/demand"
+        },
+        {
+          "label": "2026 blog post with traffic guidance",
+          "url": "https://dokira.com/blog/adsense-alternative-high-traffic"
+        },
+        {
+          "label": "Create account",
+          "url": "https://dokira.com/apply"
+        }
+      ]
+    },
+    "fit": {
+      "publisherTypes": [
+        "established sites with original editorial, commerce, or tool content",
+        "publishers who don't want to run their own ad stack"
+      ],
+      "nichesStrong": [],
+      "nichesWeak": [],
+      "geographies": [
+        "Mostly tier-one traffic; Dokira doesn't define tier-one. Blog examples: US, UK, Canada, Australia, Western Europe."
+      ],
+      "role": "primary",
+      "entryPositioning": "No traffic minimum on the publisher pages. The company blog points to roughly 500,000 monthly pageviews or more.",
+      "compatibilityNotes": [
+        "No exclusivity, but the tag and ads.txt lines must stay for the contract term.",
+        "Formats: sticky footer, corner ad, and in-content ads, switched on per site."
+      ]
+    },
+    "officialRequirements": [
+      {
+        "metric": "pageviews",
+        "comparator": "at least; company blog guidance",
+        "amount": 500000,
+        "unit": "pageviews",
+        "period": "month",
+        "scope": "own domain",
+        "program": "Dokira",
+        "sourceUrl": "https://dokira.com/blog/adsense-alternative-high-traffic",
+        "note": "Blog post of 29 Oct 2026. Not on the publisher page, FAQ, or policies."
+      },
+      {
+        "metric": "tier1_share",
+        "comparator": "majority",
+        "amount": 50,
+        "unit": "percent",
+        "period": null,
+        "scope": "tier-one markets, not defined",
+        "program": "Dokira",
+        "sourceUrl": "https://dokira.com/publishers"
+      }
+    ],
+    "observations": [],
+    "inference": {
+      "trafficRange": {
+        "low": 500000,
+        "high": null,
+        "metric": "pageviews",
+        "period": "month",
+        "basisSourceUrls": [
+          "https://dokira.com/blog/adsense-alternative-high-traffic"
+        ],
+        "confidence": "low"
+      },
+      "revenueRange": null,
+      "practicalFit": "Worth a look for established sites with mostly tier-one traffic near the blog's 500,000 pageviews. Ask Dokira for its tier-one definition, minimum traffic, share in writing, and exact ads.txt lines before applying.",
+      "currentNetworkSignals": [
+        "No exclusivity clause; confirm how it runs next to an existing network."
+      ],
+      "geographyPreference": "Tier-one leaning.",
+      "agePreference": "Not public.",
+      "confidence": "low",
+      "rationale": "Only official pages and the company blog; no publisher reports with traffic, revenue, and a decision were found.",
+      "supportingSourceUrls": [
+        "https://dokira.com/publishers",
+        "https://dokira.com/blog/adsense-alternative-high-traffic"
+      ],
+      "gaps": [
+        "Tier-one definition, site age, niche and country lists not published.",
+        "No publisher reports or payout history found."
+      ]
+    },
+    "sources": [
+      {
+        "url": "https://dokira.com/publishers",
+        "title": "For publishers",
+        "kind": "official application",
+        "publishedAt": null,
+        "checkedAt": "2026-12-08",
+        "claims": [
+          "joining steps, what Dokira looks for, no exclusivity"
+        ]
+      },
+      {
+        "url": "https://dokira.com/faq",
+        "title": "Publisher FAQ",
+        "kind": "official product",
+        "publishedAt": null,
+        "checkedAt": "2026-12-08",
+        "claims": [
+          "one tag plus ads.txt lines"
+        ]
+      },
+      {
+        "url": "https://dokira.com/agb",
+        "title": "Publisher terms (AGB)",
+        "kind": "official terms",
+        "publishedAt": "2026-10-29",
+        "checkedAt": "2026-12-08",
+        "claims": [
+          "80% of net revenue by default",
+          "EUR/USD 100 minimum",
+          "Net 60",
+          "30 days' notice"
+        ]
+      },
+      {
+        "url": "https://dokira.com/richtlinien",
+        "title": "Publisher policies",
+        "kind": "official terms",
+        "publishedAt": "2026-10-26",
+        "checkedAt": "2026-12-08",
+        "claims": [
+          "content rules",
+          "consent rules"
+        ]
+      },
+      {
+        "url": "https://dokira.com/blog/adsense-alternative-high-traffic",
+        "title": "AdSense alternatives blog post",
+        "kind": "vendor blog",
+        "publishedAt": "2026-10-29",
+        "checkedAt": "2026-12-08",
+        "claims": [
+          "roughly 500,000 monthly pageviews or more, mostly tier-one traffic"
+        ]
+      },
+      {
+        "url": "https://dokira.com/apply",
+        "title": "Create account",
+        "kind": "official application",
+        "publishedAt": null,
+        "checkedAt": "2026-12-08",
+        "claims": [
+          "sign-up form, then human review"
+        ]
+      }
+    ],
+    "checkedAt": "2026-12-08"
+  },
+  {
     "slug": "ethicalads",
     "checkedAt": "2026-10-22",
     "productType": "Contextual developer-focused ad network",

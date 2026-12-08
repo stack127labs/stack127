@@ -7,6 +7,7 @@ import { validateRecommendationInput, recommendAdNetworks, parseRecommendationQu
 import { estimateMeasures } from '../../../lib/ad-network-requirements/estimate.ts';
 import { adNetworkProfiles } from '../../../lib/ad-network-requirements/profiles.ts';
 import { adNetworkNiches } from '../../../lib/ad-network-niches.ts';
+import { networkIdentities } from '../../../scripts/ad-networks/network-identities.mjs';
 
 const input = extra => ({ visitsUnit:'sessions', ...extra });
 const recommend = extra => recommendAdNetworks(input(extra),null);
@@ -183,19 +184,27 @@ test('share links round trip only the new contract and preserve invalid choices 
 function pageModule(query,list){
   const exports={},imports={
     'server-only':{},'next/cache':{unstable_cache:(fn,keys,options)=>{assert.equal(options.revalidate,false);assert.ok(options.tags.includes('stack127-ad-networks'));return fn;}},
-    '../ad-networks':{queryAdNetworkReport:query,listAdNetworks:list},'../ad-network-niches.ts':{adNetworkNiches},'../cache-tags':{AD_NETWORKS_TAG:'stack127-ad-networks'},'../../app/ui/ad-networks/network-logo-src':{networkLogo:()=>null},'./profiles.ts':{adNetworkProfiles},'./engine.ts':{recommendAdNetworks},
+    '../ad-networks':{queryAdNetworkReport:query,listAdNetworks:list,PUBLISHED_AD_NETWORK_IDS:'select 1'},'../ad-network-niches.ts':{adNetworkNiches},'../cache-tags':{AD_NETWORKS_TAG:'stack127-ad-networks'},'../../app/ui/ad-networks/network-logo-src':{networkLogo:()=>null},'./profiles.ts':{adNetworkProfiles},'./engine.ts':{recommendAdNetworks},
   };
   const code=ts.transpileModule(fs.readFileSync(new URL('../../../lib/ad-network-requirements/page-data.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
   vm.runInNewContext(code,{exports,require(name){assert.ok(name in imports,name);return imports[name];}});return exports;
 }
-test('static page data uses one bounded confirmed-peer query and all 44 DB names, including legacy',async()=>{
+test('static page data uses one bounded confirmed-peer query and all 45 DB names, including legacy',async()=>{
   let queries=0;
-  const mod=pageModule(async(sql,args)=>{queries++;assert.match(sql,/r.status='confirmed'/);assert.match(sql,/group by p.niche,n.slug/);assert.equal(args[0].length,20);assert.equal(args[1].length,44);return {rows:[{niche:'food',slug:'monumetric',count:20},{niche:'tech',slug:'ethicalads',count:4}]};},async()=>adNetworkProfiles.map(p=>({slug:p.slug,name:`DB ${p.slug}`})));
-  const data=await mod.loadRequirementsPageData();assert.equal(queries,1);assert.equal(data.networks.length,44);assert.equal(data.networks.find(n=>n.slug==='pubnation').name,'DB pubnation');assert.equal(data.peers.food.monumetric,20);assert.equal(data.defaultResult.main.find(c=>c.slug==='monumetric').detail.peers,20);
+  const mod=pageModule(async(sql,args)=>{queries++;assert.match(sql,/r.status='confirmed'/);assert.match(sql,/group by p.niche,n.slug/);assert.equal(args[0].length,20);assert.equal(args[1].length,45);return {rows:[{niche:'food',slug:'monumetric',count:20},{niche:'tech',slug:'ethicalads',count:4}]};},async()=>adNetworkProfiles.map(p=>({slug:p.slug,name:`DB ${p.slug}`})));
+  const data=await mod.loadRequirementsPageData();assert.equal(queries,1);assert.equal(data.networks.length,45);assert.equal(data.networks.find(n=>n.slug==='pubnation').name,'DB pubnation');assert.equal(data.peers.food.monumetric,20);assert.equal(data.defaultResult.main.find(c=>c.slug==='monumetric').detail.peers,20);
 });
 test('static page data throws on missing DB brands or failed peer loading',async()=>{
   const missing=pageModule(async()=>({rows:[]}),async()=>[]);await assert.rejects(missing.loadRequirementsPageData(),/Missing ad network/);
   const failed=pageModule(async()=>{throw Error('database unavailable');},async()=>[]);await assert.rejects(failed.loadRequirementsPageData(),/database unavailable/);
+});
+test('a network whose directory page is unpublished, or whose row is not migrated yet, is left out',async()=>{
+  const hidden=adNetworkProfiles.find(p=>p.lane==='main'&&p.slug!=='monumetric').slug;
+  const mod=pageModule(async()=>({rows:[]}),async()=>adNetworkProfiles.filter(p=>p.slug!==hidden).map(p=>({slug:p.slug,name:p.slug})));
+  const data=await mod.loadRequirementsPageData();
+  assert.equal(data.networks.length,adNetworkProfiles.length-1);
+  assert.ok(!data.networks.some(n=>n.slug===hidden));
+  assert.ok(!JSON.stringify(data.defaultResult).includes(`"${hidden}"`));
 });
 
 test('numeric inputs accept pasted thousands separators without weakening bounds or precision',()=>{
@@ -310,4 +319,9 @@ test('Ezoic Incubator note appears only while the estimated users could be under
   const straddling=only('ezoic',{...x,pageviews:700000});assert.ok(straddling);assert.ok(straddling.detail.alsoNeeds.includes('incubator_limited'));
   const standard=only('ezoic',{...x,visits:250000,visitsUnit:'users'});assert.ok(standard);assert.ok(!standard.detail.alsoNeeds.includes('incubator_limited'));
   assert.deepEqual(only('ezoic',{...x,visits:100000,visitsUnit:'users'}),undefined);
+});
+test('every checker profile names a known network identity',()=>{
+  // Page data skips a profile without a database row, so a misspelled slug must fail here instead.
+  const known=new Set(networkIdentities.map(identity=>identity.slug));
+  assert.deepEqual(adNetworkProfiles.map(p=>p.slug).filter(slug=>!known.has(slug)),[]);
 });

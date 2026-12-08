@@ -51,7 +51,7 @@ What this tool does better:
 
 For a site owner with a niche and a few numbers, the tool returns an estimated shortlist of 3 to 5 ad networks to apply to, best first, each with a status, a short reason, a role, an Apply link, and a Details view. A closed section holds up to 6 more rows: networks to add alongside, ad tech for large setups, and growth targets.
 
-**Scope:** the 44 profiles in the model's [network priors](recommendation-model.md#network-priors). Websites only. USD revenue only.
+**Scope:** the 45 profiles in the model's [network priors](recommendation-model.md#network-priors). Websites only. USD revenue only.
 
 **Exclusions:** approval odds, earnings, app products, non-USD revenue, content or policy checks, and Ezoic's grandfathered path (only for sites already on Ezoic).
 
@@ -68,7 +68,7 @@ For a site owner with a niche and a few numbers, the tool returns an estimated s
 | `siteAge` | `lt3m \| 3to6m \| 6to12m \| gt12m` | Optional |
 | `tier1Share` | number | 0 to 100, up to 1 decimal |
 | `shareUS`, `shareGB`, `shareCA`, `shareAU`, `shareNZ` | number | 0 to 100, up to 1 decimal. Sum at most 100. With `tier1Share` entered: a partial split adds up to at most `tier1Share` + 0.5, and a complete split (all five) must be within 0.5 of it. Tier 1 is then normalized to the split total. An entered 0 is a real 0. See [Countries](recommendation-model.md#countries). |
-| `current` | network slug, `snigel`, `none`, or `other` | Optional. Slugs from the 44 profiles. No program is asked: a current network with programs counts as its lowest program's tier. |
+| `current` | network slug, `snigel`, `none`, or `other` | Optional. Slugs from the 45 profiles. No program is asked: a current network with programs counts as its lowest program's tier. |
 | `adRevenueMonth` | number | USD, 0 to 100,000,000, up to 2 decimals |
 
 **Estimates, ranking, status, and output:** exactly as [recommendation-model.md](recommendation-model.md), steps 1 to 6. The model doc is the source of truth for every ratio, prior, weight, threshold, and tie-break.
@@ -86,7 +86,7 @@ For a site owner with a niche and a few numbers, the tool returns an estimated s
 | File | Holds |
 | --- | --- |
 | `lib/ad-network-requirements/types.ts` | Input, output, and profile types. Replaces the old file. |
-| `lib/ad-network-requirements/profiles.ts` | `adNetworkProfiles`: the 44 priors from the model's table, plus each network's apply URL, published bar facts, "also needs" keys, and sources with `checkedAt`, copied from the profile JSON. Replaces `rules.ts`. |
+| `lib/ad-network-requirements/profiles.ts` | `adNetworkProfiles`: the 45 priors from the model's table, plus each network's apply URL, published bar facts, "also needs" keys, and sources with `checkedAt`, copied from the profile JSON. Replaces `rules.ts`. |
 | `lib/ad-network-requirements/estimate.ts` | `estimateMeasures` |
 | `lib/ad-network-requirements/engine.ts` | `validateRecommendationInput`, `recommendAdNetworks`, `parseRecommendationQuery`, `recommendationShareParams` |
 | `lib/ad-network-requirements/page-data.ts` | Server only. `loadRequirementsPageData`. Replaces `examples.ts`. |
@@ -205,7 +205,7 @@ export function recommendationShareParams(raw: Partial<Record<InputKey, string>>
 
 ```ts
 export async function loadRequirementsPageData(): Promise<{
-  networks: { slug: string; name: string; logo: NetworkLogoFile | null; directoryHref: string }[]; // 44 profiles
+  networks: { slug: string; name: string; logo: NetworkLogoFile | null; directoryHref: string }[]; // 45 profiles; unpublished networks are left out
   peers: Record<NicheSlug, Partial<Record<string, number>>>; // confirmed sites per niche per network
   defaultResult: RecommendationResult;                         // the default example, with food peers
 }>;

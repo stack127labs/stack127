@@ -43,6 +43,10 @@ const definitions = [
   ["pubfuture", "PubFuture", ["pubfuture.com"], ["pubfuture.com"]],
   ["geniee-ssp", "Geniee SSP", ["genieegroup.com", "genieesspv.jp"], ["genieesspv.jp", "geniee.co.jp"]],
   ["publir", "Publir", ["publir.com"], ["publir.com"]],
+  // ReVantage GmbH's publisher network. Its revantage.io SSP and the separate RevBid
+  // network (revbid.net, RevMedia GmbH) also carry other companies' sites, so neither
+  // domain identifies Dokira. See content_docs/ad-networks/maintenance.md.
+  ["dokira", "Dokira", ["dokira.com"], ["dokira.com"]],
 ];
 
 const signatures = new Map([
@@ -210,6 +214,7 @@ const reviewedOnSeptember28 = new Set([
 ]);
 const reviewedOnOctober16 = new Set(['she-media','adapex','adpushup','infolinks','nitropay',
   'publisher-collective','the-moneytizer','mediavine']);
+const reviewedOnDecember8 = new Set(["dokira"]);
 
 export const networkIdentities = definitions.map(([slug, name, managerDomains, adSystemDomains]) => ({
   slug,
@@ -217,7 +222,8 @@ export const networkIdentities = definitions.map(([slug, name, managerDomains, a
   managerDomains,
   adSystemDomains,
   programSignatures: signatures.get(slug) ?? [],
-  identityReviewedAt: reviewedOnOctober16.has(slug) ? "2026-10-16T00:00:00.000Z" : reviewedOnSeptember28.has(slug)
+  identityReviewedAt: reviewedOnDecember8.has(slug) ? "2026-12-08T00:00:00.000Z"
+    : reviewedOnOctober16.has(slug) ? "2026-10-16T00:00:00.000Z" : reviewedOnSeptember28.has(slug)
     ? "2026-09-28T00:00:00.000Z"
     : "2026-09-25T00:00:00.000Z",
 }));

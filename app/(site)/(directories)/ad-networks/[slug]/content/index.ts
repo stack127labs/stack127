@@ -43,6 +43,7 @@ import Intro41 from "./taboola/intro.mdx";
 import Intro42 from "./teads/intro.mdx";
 import Intro43 from "./the-moneytizer/intro.mdx";
 import Intro44 from "./venatus/intro.mdx";
+import Intro45 from "./dokira/intro.mdx";
 
 /** Words for one network page: the intro in the hero. */
 export type AdNetworkContent = {
@@ -59,6 +60,7 @@ export const adNetworkContent: Record<string, AdNetworkContent> = {
   "buysellads-carbon-ads": { Intro: Intro7 },
   "clickio": { Intro: Intro8 },
   "concert": { Intro: Intro9 },
+  "dokira": { Intro: Intro45 },
   "ethicalads": { Intro: Intro10 },
   "ezoic": { Intro: Intro11 },
   "freestar": { Intro: Intro12 },

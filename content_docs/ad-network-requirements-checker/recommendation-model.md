@@ -323,7 +323,7 @@ At most one line, first match wins:
 
 ## Network priors
 
-All 44 profiles. Tier: 0 starter, 1 entry managed, 2 mid managed, 3 premium managed, 4 enterprise. Lane: main (replaces your ads), add (adds alongside), setup (runs on your own ad setup).
+All 45 profiles. Tier: 0 starter, 1 entry managed, 2 mid managed, 3 premium managed, 4 enterprise. Lane: main (replaces your ads), add (adds alongside), setup (runs on your own ad setup).
 
 Route kinds: `hard` and `soft` are official. `editorial` and `editorial_gate` are ours. `none` is an official no minimum. `pref` is an official no minimum with an editorial comfortable level. Several routes in one cell are alternatives. "Official or" means the network itself publishes the alternative.
 
@@ -349,6 +349,7 @@ Lifestyle niches (`L`): food, travel, lifestyle, parenting, personal-finance, ho
 | Playwire | main | 3 | form | medium | pageviews 100,000 → 500,000 (soft) | | gaming, education, entertainment, travel | | Tier 1 leaning | 500k is the FAQ requirement, 100k is apply guidance. Replaces AdSense and Ad Exchange tags. |
 | Freestar | main | 3 | contact | medium | pageviews 300,000 → 1,000,000 (editorial) | Tier 1 ≥ 50 | sports, news, personal-finance, automotive, gaming, entertainment | | requirement | 300k is our floor. Freestar's own figure is a typical 1M pageviews, shown as guidance. 50% organic can't be checked. |
 | Publift | main | 3 | contact | high | Official or: revenue more than $2,000 → $4,000 a month (hard); pageviews 500,000 → 1,000,000 (soft, its secondary signal) | | gaming | | Tier 1 leaning | |
+| Dokira | main | 3 | form | low | pageviews 500,000 → 1,000,000 (soft, company blog) | | | | Tier 1 leaning | The traffic figure is blog guidance, not on its publisher pages. Most traffic from tier-one markets, which it doesn't define. |
 | Publisher Collective | main | 3 | contact | high | Core genres: pageviews 300,000 → 1,000,000 (editorial) or revenue $9,000 → $15,000 a month (editorial scale level). Other niches: pageviews 3,000,000 → 6,000,000 (hard). | Other niches: pageviews ≥ 3,000,000 | tech, gaming, crafts, education, sports, health-fitness | | none | Its own signal, shown as guidance: about €300 a day in revenue. The $9,000 is our scale level, not a converted figure. |
 | Snack Media | main | 3 | contact | medium | pageviews 250,000 → 1,000,000 (editorial) | | sports, entertainment | | none | Specialist |
 | Venatus | main | 3 | contact | low | pageviews 250,000 → 1,000,000 (editorial) | | gaming, sports, entertainment | | none | Specialist |

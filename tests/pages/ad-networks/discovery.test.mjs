@@ -91,8 +91,9 @@ test("robots rules honor explicit seller-file exceptions and broad bans", () => 
 });
 
 test("scheduled source selection excludes feeds with unresolved robots access", () => {
-  assert.equal(sources.filter((source) => source.kind === "sellers-json").length, 39);
-  assert.equal(selectSources().length, 29);
+  assert.equal(sources.filter((source) => source.kind === "sellers-json").length, 40);
+  assert.equal(selectSources().length, 30);
+  assert.deepEqual(selectSources(["dokira"]).map((source) => source.key), ["sellers-json:dokira"]);
   assert.throws(() => selectSources(["adapex"]), /paused/);
   assert.throws(() => selectSources(["amazon-publisher-services"]), /paused/);
   assert.equal(selectSources(["concert"])[0].key, "sellers-json:concert");

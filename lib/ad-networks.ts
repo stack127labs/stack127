@@ -25,6 +25,20 @@ import type { QueryResult, QueryResultRow } from "pg";
 import { unstable_cache } from "next/cache";
 import { AD_NETWORKS_TAG } from "./cache-tags";
 
+/** Public reads see a network only after its page `ad-networks/<slug>` is published,
+ * so a new network never shows as a card, link, filter, ranking or count before its page.
+ * Publishing the registry row makes it appear everywhere. Collectors read the base tables. */
+export const PUBLISHED_AD_NETWORK_IDS = `select published.id from public.ad_networks published where exists(select 1 from public.stack127_pages page
+  where page.slug='ad-networks/'||published.slug and page.is_published)`;
+// Exclude the few unpublished networks rather than match the published ones: array(...) runs once
+// per statement, and "<> all" keeps PostgreSQL's row estimates, and so its hash-join plans, unchanged.
+const hiddenNetworks = `from public.ad_networks hidden where not exists(select 1 from public.stack127_pages page
+  where page.slug='ad-networks/'||hidden.slug and page.is_published)`;
+const notHidden = `<>all(array(select hidden.id ${hiddenNetworks}))`;
+const PUBLIC_AD_NETWORKS = `(select * from public.ad_networks where id${notHidden})`;
+const PUBLIC_RELATIONSHIPS = `(select * from public.ad_network_publisher_relationships where ad_network_id${notHidden})`;
+const PUBLIC_EVENTS = `(select * from public.ad_network_relationship_events where ad_network_id${notHidden})`;
+
 let reportQueries = 0;
 const waitingReports: (() => void)[] = [];
 // The managed development database stalls when cold reports compete for its CPU.
@@ -93,9 +107,9 @@ async function loadAdNetworks(): Promise<AdNetworkListRow[]> {
       count(r.publisher_id) filter (where r.status in ('confirmed','stale'))::int as listed_count,
       count(r.publisher_id) filter (where r.status = 'stale')::int as stale_count,
       count(r.publisher_id) filter (where r.status = 'ended')::int as ended_count
-    from public.ad_networks n
-    left join public.ad_network_publisher_relationships r on r.ad_network_id = n.id
-    group by n.id
+    from ${PUBLIC_AD_NETWORKS} n
+    left join ${PUBLIC_RELATIONSHIPS} r on r.ad_network_id = n.id
+    group by n.id,n.slug,n.name,n.official_url,n.summary
     order by n.name, n.id
   `);
   return result.rows.map((row) => ({ ...row, verified_count: Number(row.verified_count) }));
@@ -121,7 +135,7 @@ async function loadVerifiedPublishersBatch(networkId: string, offset: number): P
   const result = await queryAdNetworkReport<VerifiedPublisher>(`
     select p.normalized_domain, p.display_domain,
       r.relationship_type, r.last_confirmed_at
-    from public.ad_network_publisher_relationships r
+    from ${PUBLIC_RELATIONSHIPS} r
     join public.ad_network_publishers p on p.id = r.publisher_id
     where r.ad_network_id = $1 and r.status = 'confirmed'
     order by p.normalized_domain, p.id
@@ -137,7 +151,7 @@ const cachedVerifiedPublishersBatch = unstable_cache(loadVerifiedPublishersBatch
 const cachedVerifiedPublisherCount = unstable_cache(async (networkId: string) => {
   const result = await queryAdNetworkReport<{ total: string }>(`
     select count(*)::text as total
-    from public.ad_network_publisher_relationships r
+    from ${PUBLIC_RELATIONSHIPS} r
     join public.ad_network_publishers p on p.id = r.publisher_id
     where r.ad_network_id = $1 and r.status = 'confirmed'
   `, [networkId]);
@@ -190,7 +204,7 @@ const share = (count: number, total: number) => total ? count / total * 100 : 0;
 
 async function queryNetworkIdentities() {
   return (await queryAdNetworkReport<{ slug: string; name: string; manager_domains: string[]; ad_system_domains: string[] }>(
-    "select slug,name,manager_domains,ad_system_domains from public.ad_networks order by slug")).rows;
+    `select slug,name,manager_domains,ad_system_domains from ${PUBLIC_AD_NETWORKS} n order by slug`)).rows;
 }
 const loadNetworkIdentities = cached("ad-network-manager-identities",queryNetworkIdentities);
 
@@ -202,14 +216,14 @@ const managerEvidenceProjection = `jsonb_build_object('manager_domains',p.last_c
   coalesce((select jsonb_agg(jsonb_build_object('slug',n.slug,'status',r.status,
       'relationship_type',r.relationship_type,'evidence',jsonb_build_object(
         'manager_domain',r.evidence->'manager_domain','matched_signal',r.evidence->'matched_signal')) order by n.slug)
-    from public.ad_network_publisher_relationships r join public.ad_networks n on n.id=r.ad_network_id
+    from ${PUBLIC_RELATIONSHIPS} r join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id
     where r.publisher_id=p.id and r.status='confirmed' and r.relationship_type='primary_or_exclusive_manager'),
     '[]'::jsonb) as manager_relationships`;
 const siteProjection = `p.normalized_domain as domain, p.publisher_name, p.niche, p.traffic_group,
   p.domain_created_on::text, p.platform, p.last_successful_check_at as last_checked_at, p.favicon,
   p.domain_rating, p.domain_rating_checked_on::text,${managerEvidenceProjection},
   coalesce((select jsonb_agg(jsonb_build_object('slug',n.slug,'name',n.name) order by n.name)
-    from public.ad_network_publisher_relationships r join public.ad_networks n on n.id=r.ad_network_id
+    from ${PUBLIC_RELATIONSHIPS} r join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id
     where r.publisher_id=p.id and r.status in ('confirmed','stale')),'[]'::jsonb) as networks`;
 
 // Reports need the same evidence as individual rows, but must aggregate the
@@ -218,7 +232,7 @@ const reportMemberships = `with relationship_facts as (
   select r.publisher_id,n.slug,r.status,r.relationship_type,
     case when r.status='confirmed' and r.relationship_type='primary_or_exclusive_manager'
       then jsonb_build_object('manager_domain',r.report_retained_manager) end as manager_evidence
-  from public.ad_network_publisher_relationships r join public.ad_networks n on n.id=r.ad_network_id
+  from ${PUBLIC_RELATIONSHIPS} r join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id
   where r.status in ('confirmed','stale')
 ) select r.publisher_id,array_agg(r.slug order by r.slug) as network_slugs,
   coalesce(jsonb_agg(jsonb_build_object('slug',r.slug,'status',r.status,'relationship_type',r.relationship_type,
@@ -246,8 +260,8 @@ function toSite(row: SiteRecord, identities: Awaited<ReturnType<typeof loadNetwo
   const { evidence, manager_relationships, ...site } = row;
   return { ...site, ...ahrefsAttribution([site.domain_rating]), last_checked_at: iso(row.last_checked_at), ...deriveManagedBy(evidence, identities, manager_relationships) };
 }
-const siteWhere = `exists(select 1 from public.ad_network_publisher_relationships r
-  join public.ad_networks n on n.id=r.ad_network_id where r.publisher_id=p.id
+const siteWhere = `exists(select 1 from ${PUBLIC_RELATIONSHIPS} r
+  join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id where r.publisher_id=p.id
   and r.status in ('confirmed','stale') and ($1::text is null or n.slug=$1))
   and ($2::text is null or p.niche=$2)
   and ($3::text='' or position($3 in p.normalized_domain)>0 or position($3 in lower(coalesce(p.publisher_name,'')))>0)`;
@@ -263,8 +277,8 @@ export async function loadAdNetworkSitesAvailability(network: string | null, nic
         0::int as manager,
         coalesce(array_agg(distinct p.niche) filter(where p.niche is not null),'{}') as niches from sites p`,[network,niche]),
     queryAdNetworkReport<AdNetworkRef>(`${scopedCoverageSites} select distinct n.slug,n.name from sites p
-      join public.ad_network_publisher_relationships r on r.publisher_id=p.id and r.status in ('confirmed','stale')
-      join public.ad_networks n on n.id=r.ad_network_id order by n.name,n.slug`,[network,niche]),
+      join ${PUBLIC_RELATIONSHIPS} r on r.publisher_id=p.id and r.status in ('confirmed','stale')
+      join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id order by n.name,n.slug`,[network,niche]),
     queryAdNetworkReport<{evidence:unknown;manager_relationships:SiteRecord["manager_relationships"];count:number}>(`${scopedManagerSites},
       memberships as materialized (${reportMemberships}),
       records as (select ${reportManagerEvidence} from sites p join memberships m on m.publisher_id=p.id)
@@ -278,7 +292,7 @@ export async function loadAdNetworkSitesAvailability(network: string | null, nic
   },0);
   return adNetworkSiteAvailability({...coverage.rows[0],manager,networks:networks.rows});
 }
-const coverageWhere = `exists(select 1 from public.ad_network_publisher_relationships r join public.ad_networks n on n.id=r.ad_network_id
+const coverageWhere = `exists(select 1 from ${PUBLIC_RELATIONSHIPS} r join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id
     where r.publisher_id=p.id and r.status in ('confirmed','stale') and ($1::text is null or n.slug=$1))
     and ($2::text is null or p.niche=$2)`;
 const scopedCoverageSites = `with sites as materialized (select p.id,p.niche,p.traffic_group,p.domain_created_on,p.platform,p.publisher_name,p.last_successful_check_at as last_checked_at,
@@ -286,7 +300,7 @@ const scopedCoverageSites = `with sites as materialized (select p.id,p.niche,p.t
 const scopedManagerSites = `with sites as materialized (select p.id,
   jsonb_build_object('manager_domains',p.report_manager_domains) as last_check_evidence
   from public.ad_network_publishers p
-  where exists(select 1 from public.ad_network_publisher_relationships r join public.ad_networks n on n.id=r.ad_network_id
+  where exists(select 1 from ${PUBLIC_RELATIONSHIPS} r join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id
     where r.publisher_id=p.id and r.status in ('confirmed','stale') and ($1::text is null or n.slug=$1))
     and ($2::text is null or p.niche=$2))`;
 export const getAdNetworkSitesAvailability=cached("ad-network-sites-availability",loadAdNetworkSitesAvailability);
@@ -337,17 +351,17 @@ const scopedSites = `with sites as materialized (select p.id,p.normalized_domain
 const networkShares = cached("ad-network-shares", async (niche: string | null): Promise<AdNetworkShare[]> => {
   const result = await queryAdNetworkReport<AdNetworkRef & {count:number; total:number}>(`
     with sites as (select p.id from public.ad_network_publishers p where ($1::text is null or p.niche=$1)
-      and exists(select 1 from public.ad_network_publisher_relationships r where r.publisher_id=p.id and r.status in ('confirmed','stale')))
+      and exists(select 1 from ${PUBLIC_RELATIONSHIPS} r where r.publisher_id=p.id and r.status in ('confirmed','stale')))
     select n.slug,n.name,count(r.publisher_id)::int as count,(select count(*)::int from sites) as total
-    from public.ad_networks n left join public.ad_network_publisher_relationships r on r.ad_network_id=n.id
+    from ${PUBLIC_AD_NETWORKS} n left join ${PUBLIC_RELATIONSHIPS} r on r.ad_network_id=n.id
       and r.status in ('confirmed','stale') and r.publisher_id in (select id from sites)
-    group by n.id order by count(r.publisher_id) desc,n.name`, [niche]);
+    group by n.id,n.slug,n.name order by count(r.publisher_id) desc,n.name`, [niche]);
   return result.rows.map(({total,...row}) => ({ ...row, share: share(row.count,total) }));
 });
 const loadHistory = cached("ad-network-daily-history", async (network: string): Promise<AdNetworkDailyCount[]> => {
   const result = await queryAdNetworkReport<AdNetworkDailyCount>(`select snapshot_on::text as date,listed_count as listed,
     confirmed_count as confirmed,stale_count as stale from public.ad_network_daily_counts d
-    join public.ad_networks n on n.id=d.ad_network_id where n.slug=$1 and snapshot_on >= current_date-730
+    join ${PUBLIC_AD_NETWORKS} n on n.id=d.ad_network_id where n.slug=$1 and snapshot_on >= current_date-730
     order by snapshot_on limit 731`,[network]);
   return result.rows;
 });
@@ -357,7 +371,7 @@ export async function loadAdNetworkMovements(network: string | null,asOf=new Dat
   return (await queryAdNetworkReport<AdNetworkMovement>(`select (e.observed_at at time zone 'UTC')::date::text as date,
       count(*) filter(where event='joined')::int as joined,count(*) filter(where event='left')::int as left,
       count(distinct e.publisher_id) filter(where event='newly_found')::int as newly_found,0::int as baseline
-    from public.ad_network_relationship_events e join public.ad_networks n on n.id=e.ad_network_id
+    from ${PUBLIC_EVENTS} e join ${PUBLIC_AD_NETWORKS} n on n.id=e.ad_network_id
     where ($1::text is null or n.slug=$1) and e.observed_at >= ($2::date::timestamp at time zone 'UTC')
       and e.observed_at < ($3::date::timestamp at time zone 'UTC') and e.event<>'baseline'
     group by 1 order by 1 limit 90`,[network,window.start,window.until])).rows;
@@ -370,6 +384,8 @@ export async function loadAdNetworkSwitches(network: string | null,niche: string
   // Count a manager replacement only when exactly one departed and one arrived within 7 days.
   // Concurrent selling relationships never imply a switch. The 14-day context retains
   // competing departures near a report boundary before the final 90-day filter.
+  // Competing moves count every network, including unpublished ones, so hiding a network
+  // never turns an ambiguous move into a switch; only the reported pairs must be published.
   return (await queryAdNetworkReport<AdNetworkSwitch>(`
     with moves as (
       select l.publisher_id,l.ad_network_id as from_id,j.ad_network_id as to_id,l.observed_at,
@@ -385,12 +401,12 @@ export async function loadAdNetworkSwitches(network: string | null,niche: string
         and l.observed_at < (($4::date::timestamp at time zone 'UTC')+interval '14 days') and ($2::text is null or p.niche=$2)
     ) select jsonb_build_object('slug',a.slug,'name',a.name) as "from",
       jsonb_build_object('slug',b.slug,'name',b.name) as "to",count(distinct m.publisher_id)::int as count
-      from moves m join public.ad_networks a on a.id=m.from_id join public.ad_networks b on b.id=m.to_id
+      from moves m join ${PUBLIC_AD_NETWORKS} a on a.id=m.from_id join ${PUBLIC_AD_NETWORKS} b on b.id=m.to_id
       where m.candidates=1 and m.departure_candidates=1
         and m.observed_at >= ($3::date::timestamp at time zone 'UTC')
         and m.observed_at < ($4::date::timestamp at time zone 'UTC')
         and ($1::text is null or a.slug=$1 or b.slug=$1)
-      group by a.id,b.id order by count(distinct m.publisher_id) desc,a.slug,b.slug limit 100`,[network,niche,window.start,window.until])).rows;
+      group by a.id,a.slug,a.name,b.id,b.slug,b.name order by count(distinct m.publisher_id) desc,a.slug,b.slug limit 100`,[network,niche,window.start,window.until])).rows;
 }
 const loadSwitches=cached("ad-network-observed-switches",loadAdNetworkSwitches);
 
@@ -412,8 +428,8 @@ async function queryDomainAgeStrips(network: string | null,niche: string | null,
       p.normalized_domain as domain,p.domain_created_on as registered_on,
       extract(year from p.domain_created_on)::int as year
     from public.ad_network_publishers p
-    join public.ad_network_publisher_relationships r on r.publisher_id=p.id and r.status in ('confirmed','stale')
-    join public.ad_networks n on n.id=r.ad_network_id
+    join ${PUBLIC_RELATIONSHIPS} r on r.publisher_id=p.id and r.status in ('confirmed','stale')
+    join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id
     where p.domain_created_on is not null and ($1::text is null or n.slug=$1) and ($2::text is null or p.niche=$2)
   ), summaries as (
     select scope_key,name,count(*)::int as measured,
@@ -461,8 +477,8 @@ type DomainRatingRecord = AdNetworkDomainRatingSummary & { bands: { min: number;
  * Unrated sites count only in `listed`; median and average use rated sites only. */
 export async function loadAdNetworkDomainRatings(): Promise<DomainRatingRecord[]> {
   return (await queryAdNetworkReport<DomainRatingRecord>(`with records as materialized (
-    select n.id,n.slug,n.name,p.domain_rating from public.ad_network_publisher_relationships r
-    join public.ad_networks n on n.id=r.ad_network_id join public.ad_network_publishers p on p.id=r.publisher_id
+    select n.id,n.slug,n.name,p.domain_rating from ${PUBLIC_RELATIONSHIPS} r
+    join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id join public.ad_network_publishers p on p.id=r.publisher_id
     where r.status in ('confirmed','stale')
   ), bands as (
     select id,least(domain_rating/10,7)*10 as min,count(*)::int as count
@@ -498,8 +514,8 @@ const loadBreakdowns = cached("ad-network-breakdowns", async (network: string): 
       extract(year from to_timestamp(percentile_cont(0.5) within group(order by extract(epoch from domain_created_on::timestamp))))::int as registered_year from sites where domain_created_on is not null`,base),
     getAdNetworkManagerStatistics(),
     pool.query<AdNetworkRef & {count:number}>(`${scopedSites} select n.slug,n.name,count(*)::int as count from sites p
-      join public.ad_network_publisher_relationships r on r.publisher_id=p.id and r.status in ('confirmed','stale')
-      join public.ad_networks n on n.id=r.ad_network_id where n.slug<>$1 group by n.id order by count(*) desc,n.name limit 50`,base),
+      join ${PUBLIC_RELATIONSHIPS} r on r.publisher_id=p.id and r.status in ('confirmed','stale')
+      join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id where n.slug<>$1 group by n.id,n.slug,n.name order by count(*) desc,n.name limit 50`,base),
   ]);
   const suffixes = new Map<string,number>();
   for (const row of domain_endings.rows) {
@@ -546,7 +562,7 @@ export async function getAdNetworkPageData(slug: string): Promise<AdNetworkPageD
 // rescan the relationship table for every site as the directory grows.
 const nichePopulation = `with listed_publishers as (
   select publisher_id,bool_or(status='confirmed') as is_confirmed
-  from public.ad_network_publisher_relationships where status in ('confirmed','stale') group by publisher_id
+  from ${PUBLIC_RELATIONSHIPS} r where status in ('confirmed','stale') group by publisher_id
 ), population as (
   select p.niche,l.is_confirmed from listed_publishers l
   join public.ad_network_publishers p on p.id=l.publisher_id
@@ -569,9 +585,9 @@ export const getAdNetworkNichesPageData = cached("ad-network-niches-page", async
     with classified as materialized (
       select id,niche from public.ad_network_publishers where niche is not null
     ) select p.niche,n.slug,n.name,count(*)::int as count from classified p
-      join public.ad_network_publisher_relationships r on r.publisher_id=p.id and r.status in ('confirmed','stale')
-      join public.ad_networks n on n.id=r.ad_network_id
-      group by p.niche,n.id order by p.niche,count(*) desc,n.name`)).rows;
+      join ${PUBLIC_RELATIONSHIPS} r on r.publisher_id=p.id and r.status in ('confirmed','stale')
+      join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id
+      group by p.niche,n.id,n.slug,n.name order by p.niche,count(*) desc,n.name`)).rows;
   const niches = adNetworkNiches.filter(n=>rows.some(row=>row.niche===n.slug)).map(niche => {
     const count=rows.find(row=>row.niche===niche.slug);
     const networks=memberships.filter(row=>row.niche===niche.slug).map(({niche:_,...network})=>({
@@ -613,22 +629,22 @@ export const getAdNetworkNichePageData = cached("ad-network-niche-page-traffic",
   const [sites,traffic,switches,identities,newestRows,recentRows,domain_age_strip] = await Promise.all([
     getAdNetworkSites(defaultAdNetworkSitesQuery(null,niche.slug)),loadTrafficShares(slug),loadSwitches(null,slug,asOf),loadNetworkIdentities(),
     queryAdNetworkReport<SiteRecord & {network_slug:string}>(`with ranked as (
-      select p.id,n.slug as network_slug,row_number() over(partition by n.id order by (select max(e.observed_at) from public.ad_network_relationship_events e where e.publisher_id=p.id and e.ad_network_id=n.id and e.event in ('joined','newly_found')) desc,p.normalized_domain) as position
-      from public.ad_network_publishers p join public.ad_network_publisher_relationships r on r.publisher_id=p.id
-      join public.ad_networks n on n.id=r.ad_network_id where p.niche=$1 and r.status in ('confirmed','stale')
-      and exists(select 1 from public.ad_network_relationship_events e where e.publisher_id=p.id and e.ad_network_id=n.id and e.event in ('joined','newly_found')))
+      select p.id,n.slug as network_slug,row_number() over(partition by n.id order by (select max(e.observed_at) from ${PUBLIC_EVENTS} e where e.publisher_id=p.id and e.ad_network_id=n.id and e.event in ('joined','newly_found')) desc,p.normalized_domain) as position
+      from public.ad_network_publishers p join ${PUBLIC_RELATIONSHIPS} r on r.publisher_id=p.id
+      join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id where p.niche=$1 and r.status in ('confirmed','stale')
+      and exists(select 1 from ${PUBLIC_EVENTS} e where e.publisher_id=p.id and e.ad_network_id=n.id and e.event in ('joined','newly_found')))
       select ${siteProjection},ranked.network_slug from ranked join public.ad_network_publishers p on p.id=ranked.id
       where position<=5 order by ranked.network_slug,position`,[slug]),
     queryAdNetworkReport<SiteRecord & {first_confirmed_at:string;arrived_network:AdNetworkRef}>(`with recent as (
-      select distinct on(e.publisher_id) e.publisher_id,e.ad_network_id,e.observed_at as arrived from public.ad_network_relationship_events e
-      join public.ad_network_publisher_relationships r on r.publisher_id=e.publisher_id and r.ad_network_id=e.ad_network_id
+      select distinct on(e.publisher_id) e.publisher_id,e.ad_network_id,e.observed_at as arrived from ${PUBLIC_EVENTS} e
+      join ${PUBLIC_RELATIONSHIPS} r on r.publisher_id=e.publisher_id and r.ad_network_id=e.ad_network_id
       join public.ad_network_publishers p on p.id=e.publisher_id where p.niche=$1 and r.status in ('confirmed','stale')
       and e.event in ('joined','newly_found') order by e.publisher_id,e.observed_at desc,e.ad_network_id),
       latest as (select * from recent order by arrived desc,publisher_id limit 5)
       select ${siteProjection},latest.arrived::text as first_confirmed_at,
         jsonb_build_object('slug',arrived_network.slug,'name',arrived_network.name) as arrived_network from latest
       join public.ad_network_publishers p on p.id=latest.publisher_id
-      join public.ad_networks arrived_network on arrived_network.id=latest.ad_network_id
+      join ${PUBLIC_AD_NETWORKS} arrived_network on arrived_network.id=latest.ad_network_id
       order by latest.arrived desc,p.normalized_domain`,[slug]),
     getAdNetworkDomainAgeStrip(null,slug),
   ]);
@@ -646,16 +662,16 @@ export async function loadAdNetworkCheckerSite(domain: string): Promise<AdNetwor
   const [records,identities] = await Promise.all([
     queryAdNetworkReport<SiteRecord & {id:string;ads_txt_summary:AdNetworkAdsTxtSummary|null}>(`select p.id,${siteProjection},p.ads_txt_summary
       from public.ad_network_publishers p where p.normalized_domain=$1
-      and exists(select 1 from public.ad_network_publisher_relationships r where r.publisher_id=p.id and r.status in ('confirmed','stale','ended'))`,[domain]),queryNetworkIdentities(),
+      and exists(select 1 from ${PUBLIC_RELATIONSHIPS} r where r.publisher_id=p.id and r.status in ('confirmed','stale','ended'))`,[domain]),queryNetworkIdentities(),
   ]);
   const row=records.rows[0];if (!row) return null;
   const relationships=(await queryAdNetworkReport<AdNetworkSiteRelationship>(`select n.slug,n.name,r.status,r.relationship_type,r.verification_method,
-    r.first_confirmed_at::text,r.last_confirmed_at::text,r.ended_at::text from public.ad_network_publisher_relationships r
-    join public.ad_networks n on n.id=r.ad_network_id where r.publisher_id=$1 and r.status in ('confirmed','stale','ended')
+    r.first_confirmed_at::text,r.last_confirmed_at::text,r.ended_at::text from ${PUBLIC_RELATIONSHIPS} r
+    join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id where r.publisher_id=$1 and r.status in ('confirmed','stale','ended')
     order by case r.status when 'confirmed' then 0 when 'stale' then 1 else 2 end,n.name`,[row.id])).rows;
   const history=(await queryAdNetworkReport<AdNetworkCheckerSiteView["history"][number]>(`select e.observed_at::text as date,e.event,e.relationship_type,
-    jsonb_build_object('slug',n.slug,'name',n.name) as network from public.ad_network_relationship_events e
-    join public.ad_networks n on n.id=e.ad_network_id where e.publisher_id=$1 order by e.observed_at,e.event,n.slug`,[row.id])).rows;
+    jsonb_build_object('slug',n.slug,'name',n.name) as network from ${PUBLIC_EVENTS} e
+    join ${PUBLIC_AD_NETWORKS} n on n.id=e.ad_network_id where e.publisher_id=$1 order by e.observed_at,e.event,n.slug`,[row.id])).rows;
   const {id,ads_txt_summary,...siteRecord}=row;
   const site=toSite(siteRecord,identities);
   let similar_sites: AdNetworkSiteRow[]=[];
@@ -666,7 +682,7 @@ export async function loadAdNetworkCheckerSite(domain: string): Promise<AdNetwor
   if (similarNetworks.length) {
     const findSimilar=(niche: string | null)=>queryAdNetworkReport<SiteRecord>(`select ${siteProjection} from public.ad_network_publishers p
       where ($1::text is null or p.niche=$1) and p.normalized_domain<>$2
-      and exists(select 1 from public.ad_network_publisher_relationships r join public.ad_networks n on n.id=r.ad_network_id
+      and exists(select 1 from ${PUBLIC_RELATIONSHIPS} r join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id
         where r.publisher_id=p.id and r.status='confirmed' and n.slug=any($3::text[]))
       order by case when $4::text is not null and p.traffic_group=$4 then 0 else 1 end,md5($2::text || ':' || p.normalized_domain),p.normalized_domain,p.id limit 6`,[niche,domain,similarNetworks,site.traffic_group]);
     let similar=await findSimilar(site.niche);
@@ -700,7 +716,7 @@ export function adNetworkSiteResponse(domain: string, site: AdNetworkCheckerSite
  */
 export async function loadAdNetworkWeeklyDiscoveries(): Promise<AdNetworkStatsPageData["freshness"]["weekly"]> {
   return (await queryAdNetworkReport<AdNetworkStatsPageData["freshness"]["weekly"][number]>(`with first_listed as (
-      select publisher_id,min(observed_at) as first_seen_at from public.ad_network_relationship_events
+      select publisher_id,min(observed_at) as first_seen_at from ${PUBLIC_EVENTS} e
       where event='newly_found' group by publisher_id
     ), checker_sources as materialized (
       select id from public.ad_network_publishers where discovery_sources @> '[{"source_key":"checker"}]'
@@ -721,32 +737,32 @@ export const getAdNetworkStatsPageData = cached("ad-network-market-report", asyn
   const observedDay=new Date();
   const asOf=observedDay.toISOString().slice(0,10);
   const active=`with active as materialized (select p.last_successful_check_at as last_checked_at from public.ad_network_publishers p where exists(
-    select 1 from public.ad_network_publisher_relationships r where r.publisher_id=p.id and r.status in ('confirmed','stale')))`;
+    select 1 from ${PUBLIC_RELATIONSHIPS} r where r.publisher_id=p.id and r.status in ('confirmed','stale')))`;
   const activeAds=`with active as materialized (select p.report_ads_txt_lines as lines,
     p.report_ads_txt_invalid as invalid from public.ad_network_publishers p
-    where p.report_has_ads_txt_summary and exists(select 1 from public.ad_network_publisher_relationships r
+    where p.report_has_ads_txt_summary and exists(select 1 from ${PUBLIC_RELATIONSHIPS} r
       where r.publisher_id=p.id and r.status in ('confirmed','stale')))`;
   const [niches,market_share,traffic,switches,networkCounts,pairs,ages,wordpress,ads,sizes,freshness,weekly,movements,managerStats,metadata,queue,domain_age_strip,domain_age_by_network] = await Promise.all([
     getAdNetworkNichesPageData(),networkShares(null),loadTrafficShares(null),loadSwitches(null,null,asOf),
-    pool.query<AdNetworkCount>(`with counts as (select publisher_id,count(*) as n from public.ad_network_publisher_relationships
+    pool.query<AdNetworkCount>(`with counts as (select publisher_id,count(*) as n from ${PUBLIC_RELATIONSHIPS} r
       where status in ('confirmed','stale') group by publisher_id)
       select case when n>=4 then '4+' else n::text end as key,case when n>=4 then '4+' else n::text end as label,count(*)::int as count from counts group by 1,2 order by min(n)`),
     pool.query<AdNetworkStatsPageData["pairs"][number]>(`select jsonb_build_object('slug',a.slug,'name',a.name) as first,
       jsonb_build_object('slug',b.slug,'name',b.name) as second,count(*)::int as count
-      from public.ad_network_publisher_relationships r join public.ad_network_publisher_relationships s
+      from ${PUBLIC_RELATIONSHIPS} r join ${PUBLIC_RELATIONSHIPS} s
         on s.publisher_id=r.publisher_id and s.ad_network_id>r.ad_network_id and s.status in ('confirmed','stale')
-      join public.ad_networks a on a.id=r.ad_network_id join public.ad_networks b on b.id=s.ad_network_id
-      where r.status in ('confirmed','stale') group by a.id,b.id order by count(*) desc,a.slug,b.slug limit 100`),
+      join ${PUBLIC_AD_NETWORKS} a on a.id=r.ad_network_id join ${PUBLIC_AD_NETWORKS} b on b.id=s.ad_network_id
+      where r.status in ('confirmed','stale') group by a.id,a.slug,a.name,b.id,b.slug,b.name order by count(*) desc,a.slug,b.slug limit 100`),
     pool.query<AdNetworkStatsPageData["median_domain_age"][number]>(`select n.slug,n.name,
       percentile_cont(0.5) within group(order by extract(epoch from age(current_date,p.domain_created_on))/31557600)::float8 as years
-      from public.ad_network_publishers p join public.ad_network_publisher_relationships r on r.publisher_id=p.id
-      join public.ad_networks n on n.id=r.ad_network_id where r.status in ('confirmed','stale') and p.domain_created_on is not null
-      group by n.id order by years desc,n.name`),
+      from public.ad_network_publishers p join ${PUBLIC_RELATIONSHIPS} r on r.publisher_id=p.id
+      join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id where r.status in ('confirmed','stale') and p.domain_created_on is not null
+      group by n.id,n.slug,n.name order by years desc,n.name`),
     pool.query<AdNetworkRef & {count:number;total:number}>(`select n.slug,n.name,
       count(*) filter(where lower(p.platform)='wordpress')::int as count,count(p.platform)::int as total
-      from public.ad_network_publishers p join public.ad_network_publisher_relationships r on r.publisher_id=p.id
-      join public.ad_networks n on n.id=r.ad_network_id where r.status in ('confirmed','stale')
-      group by n.id having count(p.platform)>0 order by count(*) filter(where lower(p.platform)='wordpress')::float/count(p.platform) desc,n.name`),
+      from public.ad_network_publishers p join ${PUBLIC_RELATIONSHIPS} r on r.publisher_id=p.id
+      join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id where r.status in ('confirmed','stale')
+      group by n.id,n.slug,n.name having count(p.platform)>0 order by count(*) filter(where lower(p.platform)='wordpress')::float/count(p.platform) desc,n.name`),
     pool.query<{median_lines:number|null;with_broken_lines:number}>(`${activeAds}
       select percentile_cont(0.5) within group(order by lines)::float8 as median_lines,
       count(*) filter(where invalid>0)::int as with_broken_lines from active`),
@@ -756,7 +772,7 @@ export const getAdNetworkStatsPageData = cached("ad-network-market-report", asyn
         when lines<500 then '200–499' else '500+' end as bucket from active
       ) x group by bucket order by min(case bucket when '<20' then 0 when '20–49' then 1 when '50–99' then 2 when '100–199' then 3 when '200–499' then 4 else 5 end)`),
     pool.query<{checked_last_7_days:number;new_last_week:number}>(`${active}, first_listed as (
-      select publisher_id,min(observed_at) as first_seen_at from public.ad_network_relationship_events
+      select publisher_id,min(observed_at) as first_seen_at from ${PUBLIC_EVENTS} e
       where event='newly_found' group by publisher_id)
       select count(*) filter(where last_checked_at>=now()-interval '7 days')::int as checked_last_7_days,
       (select count(*)::int from first_listed where first_seen_at>=date_trunc('week',now() at time zone 'UTC')-interval '7 days'
@@ -817,10 +833,10 @@ function joiningRules(networks: AdNetworkRef[]): AdNetworkJoiningRule[] {
 const loadReportMetadata=cached("ad-network-report-metadata",async (network: string | null) => {
   const [updated,methods]=await Promise.all([
     queryAdNetworkReport<{updated_at:Date|null}>(`select max(p.last_successful_check_at) as updated_at from public.ad_network_publishers p
-      where exists(select 1 from public.ad_network_publisher_relationships r join public.ad_networks n on n.id=r.ad_network_id
+      where exists(select 1 from ${PUBLIC_RELATIONSHIPS} r join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id
         where r.publisher_id=p.id and r.status in ('confirmed','stale') and ($1::text is null or n.slug=$1))`,[network]),
     queryAdNetworkReport<AdNetworkCount>(`select r.verification_method as key,r.verification_method as label,count(*)::int as count
-      from public.ad_network_publisher_relationships r join public.ad_networks n on n.id=r.ad_network_id
+      from ${PUBLIC_RELATIONSHIPS} r join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id
       where r.status='confirmed' and r.verification_method is not null and ($1::text is null or n.slug=$1)
       group by r.verification_method order by count(*) desc,r.verification_method`,[network]),
   ]);
@@ -859,7 +875,7 @@ export const getAdNetworkDirectoryCardFacts=cached("ad-network-directory-card-fa
   const [rows,niches]=await Promise.all([
     queryAdNetworkReport<{slug:string;listed:number;rated:number;average:number|null;niches:{niche:AdNetworkNicheSlug;count:number}[]}>(`
       with records as materialized (
-        select r.ad_network_id as id,p.niche,p.domain_rating from public.ad_network_publisher_relationships r
+        select r.ad_network_id as id,p.niche,p.domain_rating from ${PUBLIC_RELATIONSHIPS} r
         join public.ad_network_publishers p on p.id=r.publisher_id where r.status in ('confirmed','stale')
       ), niche_counts as (
         select id,niche,count(*)::int as count,row_number() over(partition by id order by count(*) desc,niche) as place
@@ -867,7 +883,7 @@ export const getAdNetworkDirectoryCardFacts=cached("ad-network-directory-card-fa
       ) select n.slug,count(r.id)::int as listed,count(r.domain_rating)::int as rated,avg(r.domain_rating)::float8 as average,
         coalesce((select jsonb_agg(jsonb_build_object('niche',c.niche,'count',c.count) order by c.place)
           from niche_counts c where c.id=n.id and c.place<=3),'[]'::jsonb) as niches
-      from public.ad_networks n left join records r on r.id=n.id group by n.id,n.slug`),
+      from ${PUBLIC_AD_NETWORKS} n left join records r on r.id=n.id group by n.id,n.slug`),
     getAdNetworkNichesPageData(),
   ]);
   // data-gate: niche rows wait for the same classification coverage as the niche pages.
