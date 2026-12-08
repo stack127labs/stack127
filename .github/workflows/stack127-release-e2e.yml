@@ -203,6 +203,11 @@ jobs:
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: node scripts/stack127/deployment/dokploy-release.mjs release
 
+      - name: Capture the live sitemap for IndexNow
+        if: env.STACK127_FRONTEND_HOSTING == 'cloudflare' && vars.STACK127_INDEXNOW != 'off'
+        continue-on-error: true
+        run: curl -fsS --max-time 30 "$STACK127_SITE_URL/sitemap.xml" -o "$RUNNER_TEMP/sitemap-before.xml.part" && mv "$RUNNER_TEMP/sitemap-before.xml.part" "$RUNNER_TEMP/sitemap-before.xml"
+
       - name: Activate the static frontend after backend health passes
         if: env.STACK127_FRONTEND_HOSTING == 'cloudflare'
         run: |
@@ -251,10 +256,17 @@ jobs:
           node scripts/stack127/deployment/dokploy-release.mjs health
           test "$RELEASE_SHA" = "$(git ls-remote origin refs/heads/main | awk '{print $1}')"
 
+      - name: Tell IndexNow about changed pages
+        # Only URLs new to the sitemap or with a new lastmod. Never fails the release.
+        if: env.STACK127_FRONTEND_HOSTING == 'cloudflare' && vars.STACK127_INDEXNOW != 'off'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node scripts/stack127/search-services/indexnow.mjs --submit --previous "$RUNNER_TEMP/sitemap-before.xml" --sitemap "$RUNNER_TEMP/frontend-assets/sitemap.xml"
+
       - name: Preserve failed content versions for retry
         if: failure() && env.STACK127_FRONTEND_HOSTING == 'cloudflare' && steps.frontend_snapshot.outcome == 'success'
         run: node scripts/stack127/frontend/content-queue.mjs fail --snapshot "$RUNNER_TEMP/frontend-queue.json" --error "Release failed in GitHub run $GITHUB_RUN_ID."
 
       - name: Remove private release files
         if: always()
-        run: rm -f .env.database "$RUNNER_TEMP/stack127-deploy.env" "$RUNNER_TEMP/frontend-queue.json"
+        run: rm -f .env.database "$RUNNER_TEMP/stack127-deploy.env" "$RUNNER_TEMP/frontend-queue.json" "$RUNNER_TEMP/sitemap-before.xml" "$RUNNER_TEMP/sitemap-before.xml.part"
