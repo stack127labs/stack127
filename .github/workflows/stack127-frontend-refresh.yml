@@ -84,6 +84,10 @@ jobs:
       - name: Preview the static frontend
         if: steps.snapshot.outputs.build_required == 'true'
         run: node scripts/stack127/frontend/deploy.mjs --directory "$RUNNER_TEMP/frontend-assets" --preview
+      - name: Capture the live sitemap for IndexNow
+        if: steps.snapshot.outputs.build_required == 'true' && vars.STACK127_INDEXNOW != 'off'
+        continue-on-error: true
+        run: curl -fsS --max-time 30 "$STACK127_SITE_URL/sitemap.xml" -o "$RUNNER_TEMP/sitemap-before.xml.part" && mv "$RUNNER_TEMP/sitemap-before.xml.part" "$RUNNER_TEMP/sitemap-before.xml"
       - name: Publish the static frontend to the existing route
         if: steps.snapshot.outputs.build_required == 'true'
         run: |
@@ -92,9 +96,15 @@ jobs:
       - name: Verify public content, refresh APIs, and acknowledge captured versions
         if: steps.snapshot.outputs.build_required == 'true'
         run: node scripts/stack127/frontend/content-queue.mjs complete --snapshot "$RUNNER_TEMP/frontend-queue.json" --directory "$RUNNER_TEMP/frontend-assets"
+      - name: Tell IndexNow about changed pages
+        # Only URLs new to the sitemap or with a new lastmod. Never fails the run.
+        if: steps.snapshot.outputs.build_required == 'true' && vars.STACK127_INDEXNOW != 'off'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node scripts/stack127/search-services/indexnow.mjs --submit --previous "$RUNNER_TEMP/sitemap-before.xml" --sitemap "$RUNNER_TEMP/frontend-assets/sitemap.xml"
       - name: Preserve failed event versions for retry
         if: failure() && inputs.dry_run != true && steps.snapshot.outcome == 'success'
         run: node scripts/stack127/frontend/content-queue.mjs fail --snapshot "$RUNNER_TEMP/frontend-queue.json" --error "Frontend refresh failed in GitHub run $GITHUB_RUN_ID."
       - name: Remove the private queue snapshot
         if: always()
-        run: rm -f "$RUNNER_TEMP/frontend-queue.json"
+        run: rm -f "$RUNNER_TEMP/frontend-queue.json" "$RUNNER_TEMP/sitemap-before.xml" "$RUNNER_TEMP/sitemap-before.xml.part"

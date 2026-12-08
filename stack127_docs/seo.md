@@ -99,6 +99,18 @@ The approved routes and their metadata come from `public.stack127_pages`. The sh
 
 The storage collection and its calculators, including the RAIDZ Expansion Planner, use flat canonical routes. Old nested tool URLs and URLs prefixed with a collection permanently redirect to their flat canonical paths. They never appear in the sitemap.
 
+## IndexNow
+
+IndexNow tells Bing, Yandex, Seznam, and Naver which pages changed. The key is public by design. It lives in `INDEXNOW_KEY` in `scripts/stack127/search-services/indexnow.mjs` and as `public/<key>.txt`, which both hosting modes serve at `https://stack127.com/<key>.txt`. To change the key, change both together.
+
+- **When it runs.** The release workflow and `stack127-frontend-refresh.yml` save the live `/sitemap.xml` before the new export goes live. After the deploy is verified, they compare it with the deployed export's sitemap and send only URLs that are new or have a new `lastmod`. Releases and refreshes with no date changes send nothing.
+- **What it sends.** Only clean `https://stack127.com` URLs that are published and indexable in the registry. No query strings, fragments, API paths, noindex pages, removed pages, or other hosts.
+- **What it misses.** An MDX-only change doesn't move the page date, so it isn't sent. Legacy hosting mode (OVH rollback) sends nothing.
+- **Failures never block a deploy.** The step uses `continue-on-error`. It logs the HTTP status: 200 and 202 are success, 403 means the key file isn't reachable, 422 means a URL doesn't match the host, and 429 means too many requests. If the old sitemap can't be read, it sends nothing.
+- **Switch it off** by setting the GitHub repository variable `STACK127_INDEXNOW` to `off`.
+
+`npm run stack127:indexnow:dry-run` compares the development registry with the live sitemap and prints what would be sent. It never sends. Add `-- --all` to list every indexable URL, or `-- --sitemap <file>` to read a built sitemap instead of the database. Sending works only from a production workflow on `main`.
+
 ## Structured data
 
 Sitewide JSON-LD describes stack127 as a `WebSite` and `Organization`.
