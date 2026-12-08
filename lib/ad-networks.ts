@@ -389,13 +389,15 @@ export async function loadAdNetworkSwitches(network: string | null,niche: string
   // Count a manager replacement only when exactly one departed and one arrived within 7 days.
   // Concurrent selling relationships never imply a switch. The 14-day context retains
   // competing departures near a report boundary before the final 90-day filter.
+  // Competing moves count every network, including unpublished ones, so hiding a network
+  // never turns an ambiguous move into a switch; only the reported pairs must be published.
   return (await queryAdNetworkReport<AdNetworkSwitch>(`
     with moves as (
       select l.publisher_id,l.ad_network_id as from_id,j.ad_network_id as to_id,l.observed_at,
         count(*) over(partition by l.publisher_id,l.ad_network_id,l.observed_at) as candidates,
         count(*) over(partition by j.publisher_id,j.ad_network_id,j.observed_at) as departure_candidates
-      from ${PUBLIC_EVENTS} l
-      join ${PUBLIC_EVENTS} j on j.publisher_id=l.publisher_id and j.event='joined'
+      from public.ad_network_relationship_events l
+      join public.ad_network_relationship_events j on j.publisher_id=l.publisher_id and j.event='joined'
         and j.ad_network_id<>l.ad_network_id and j.relationship_type='primary_or_exclusive_manager'
         and j.observed_at between l.observed_at-interval '7 days' and l.observed_at+interval '7 days'
       join public.ad_network_publishers p on p.id=l.publisher_id

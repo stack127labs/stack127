@@ -39,16 +39,25 @@ create or replace view stack127_data.ad_network_daily_counts with (security_barr
   from public.ad_network_daily_counts where ad_network_id<>all(array(select hidden.id from public.ad_networks hidden where not exists(select 1 from public.stack127_pages page
     where page.slug='ad-networks/'||hidden.slug and page.is_published)));
 
+-- The summary counts only sites the publishers view can return (at least one published
+-- network) and dates only from published networks, so a hidden network moves no total or date.
+-- One grouped pass over the relationships keeps it to a single hash join.
 create or replace view stack127_data.dataset_summary with (security_barrier=true) as
-  select count(*) filter(where last_successful_check_at is not null)::int as sites_checked,
-    min(last_successful_check_at) as oldest_site_check,max(last_successful_check_at) as newest_site_check,
-    greatest(max(last_successful_check_at),(select max(observed_at) from public.ad_network_relationship_events),
-      (select max(captured_at) from public.ad_network_daily_counts)) as as_of,
-    count(*) filter(where domain_rating is not null and exists(select 1 from stack127_data.ad_network_publisher_relationships r
-      where r.publisher_id=ad_network_publishers.id and r.status in ('confirmed','stale')))::int as domain_rating_base,
-    count(*) filter(where exists(select 1 from stack127_data.ad_network_publisher_relationships r
-      where r.publisher_id=ad_network_publishers.id and r.status in ('confirmed','stale')))::int as domain_rating_total
-  from public.ad_network_publishers;
+  with visible as materialized (
+    select publisher_id,bool_or(status in ('confirmed','stale')) as listed
+    from public.ad_network_publisher_relationships
+    where status in ('confirmed','stale','ended') and ad_network_id<>all(array(select hidden.id from public.ad_networks hidden where not exists(select 1 from public.stack127_pages page
+      where page.slug='ad-networks/'||hidden.slug and page.is_published)))
+    group by publisher_id
+  ) select count(*) filter(where p.last_successful_check_at is not null)::int as sites_checked,
+    min(p.last_successful_check_at) as oldest_site_check,max(p.last_successful_check_at) as newest_site_check,
+    greatest(max(p.last_successful_check_at),(select max(observed_at) from public.ad_network_relationship_events
+      where ad_network_id<>all(array(select hidden.id from public.ad_networks hidden where not exists(select 1 from public.stack127_pages page
+        where page.slug='ad-networks/'||hidden.slug and page.is_published)))),
+      (select max(captured_at) from stack127_data.ad_network_daily_counts)) as as_of,
+    count(*) filter(where p.domain_rating is not null and v.listed)::int as domain_rating_base,
+    count(*) filter(where v.listed)::int as domain_rating_total
+  from public.ad_network_publishers p join visible v on v.publisher_id=p.id;
 
 revoke all on all tables in schema stack127_data from public,anon,authenticated;
 commit;
