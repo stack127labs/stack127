@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { edgeFunctionRetired, isAdNetworkCopyEvent, revalidationToken, runCacheWorker, workerSettings } from "../../scripts/stack127/cache/worker.mjs";
+import { dispatchSettledFrontend, edgeFunctionRetired, isAdNetworkCopyEvent, revalidationToken, runCacheWorker, workerSettings } from "../../scripts/stack127/cache/worker.mjs";
 
 const key = "a".repeat(64);
 const token = createHmac("sha256", key).update("stack127-cache-revalidation-v1").digest("hex");
@@ -13,7 +13,7 @@ const legacyEnv = { CLOUDFLARE_API_TOKEN: "cf-token", CLOUDFLARE_ZONE_ID: "zone1
 
 // Routes the worker's SQL by its distinctive text, like the content-queue tests.
 function fakeClient({ events = [], wiring = {}, cronJobs = 0, leaseTaken = false, queue = { pending: 0, minutes: null },
-  alertIssue = null, lastReconcileAt = new Date().toISOString(), recovered = 0, history = true, deleted, copyEvents } = {}) {
+  alertIssue = null, lastReconcileAt = new Date().toISOString(), recovered = 0, history = true, deleted, copyEvents, quietQueue = true } = {}) {
   const calls = [];
   const rows = list => ({ rows: list, rowCount: list.length });
   const client = { calls, async query(text, values = []) {
@@ -26,6 +26,7 @@ function fakeClient({ events = [], wiring = {}, cronJobs = 0, leaseTaken = false
     if (sql.includes("select last_reconcile_at")) return rows([{ last_reconcile_at: lastReconcileAt }]);
     if (sql.includes("with sources as materialized")) return rows(Array.from({ length: recovered }, () => ({})));
     if (sql.includes("from public.stack127_cache_processed limit 1")) return rows(history ? [{ 1: 1 }] : []);
+    if (sql.includes("as quiet from public.stack127_revalidation_events")) return rows([{ quiet: quietQueue }]);
     if (sql.includes("and (entity_type = 'ad_networks'")) return rows(copyEvents ?? events.filter(isAdNetworkCopyEvent));
     if (sql.includes("entity_type <> 'self_host_app'")) return rows(events.filter(event => event.entity_type !== "self_host_app"));
     if (sql.includes("entity_type = 'self_host_app' and")) return rows(events.filter(event => event.entity_type === "self_host_app"));
@@ -271,6 +272,51 @@ test("an active frontend run suppresses dispatch and retains the shared lease", 
   assert.ok(!statements(client).some(text => text.startsWith("delete from")));
 });
 
+test("a frontend build waits while edits are still arriving and refreshes no counts", async () => {
+  const client = fakeClient({ events: [{ ...pageEvent, entity_type: "ad_networks", slug: "all" }], quietQueue: false });
+  const fetch = fakeFetch();
+  const result = await runCacheWorker(client, {
+    env: { STACK127_FRONTEND_HOSTING: "cloudflare", GITHUB_FRONTEND_TOKEN: "token" },
+    fetchImplementation: fetch.fetchImplementation, log: quiet, refreshCounts: () => assert.fail("unexpected copy refresh"),
+  });
+  assert.equal(result.error, null);
+  assert.equal(fetch.calls.length, 0);
+  const quietCheck = client.calls.find(call => call.text.includes("as quiet from"));
+  assert.deepEqual(quietCheck.values, [180, 900]);
+  assert.equal(client.calls.at(-1).values[1], false);
+  assert.ok(!statements(client).some(text => text.startsWith("delete from")));
+});
+
+test("the GitHub backup dispatcher shares the quiet wait and count refresh", async () => {
+  for (const [quiet, needs, expected] of [[false, true, { refreshed: 0, posts: 0 }], [true, true, { refreshed: 1, posts: 1 }], [true, false, { refreshed: 0, posts: 1 }]]) {
+    const client = { calls: [], async query(sql) {
+      const text = sql.replace(/\s+/g, " ");
+      this.calls.push(text);
+      if (text.includes("as quiet from")) return { rows: [{ quiet }] };
+      if (text.includes("as needs_counts")) return { rows: [{ needs_counts: needs }] };
+      return { rows: [] };
+    } };
+    const fetch = fakeFetch({ github: (_url, init) => init.method === "POST" ? new Response(null, { status: 204 }) : json({ total_count: 0, workflow_runs: [] }) });
+    let refreshed = 0;
+    const result = await dispatchSettledFrontend(client, { repo: "stack127labs/stack127", token: "token",
+      fetchImplementation: fetch.fetchImplementation, refreshCounts: async () => { refreshed++; } });
+    assert.equal(result.dispatched, expected.posts === 1);
+    assert.equal(refreshed, expected.refreshed);
+    assert.equal(fetch.calls.filter(call => call.init.method === "POST").length, expected.posts);
+  }
+});
+
+test("a running frontend build gets no count refresh under it", async () => {
+  const client = fakeClient({ events: [{ ...pageEvent, entity_type: "ad_networks", slug: "all" }] });
+  const fetch = fakeFetch({ github: () => json({ total_count: 1, workflow_runs: [{ created_at: new Date().toISOString() }] }) });
+  const result = await runCacheWorker(client, {
+    env: { STACK127_FRONTEND_HOSTING: "cloudflare", GITHUB_FRONTEND_TOKEN: "token" },
+    fetchImplementation: fetch.fetchImplementation, log: quiet, refreshCounts: () => assert.fail("unexpected copy refresh"),
+  });
+  assert.equal(result.error, null);
+  assert.ok(fetch.calls.every(call => !call.init.method));
+});
+
 test("Cloudflare alerts use the frontend latency target rather than the legacy target", async () => {
   for (const [minutes, expected] of [[29, 0], [30, 1]]) {
     const client = fakeClient({ queue: { pending: 1, minutes } });
@@ -336,7 +382,7 @@ test("frontend dispatch respects the worker deadline as well as helper timeouts"
       return response;
     },
   });
-  assert.match(result.error, /exceeded its run budget/);
+  assert.match(result.error, /exceeded its run budget|past its lease deadline/);
   assert.equal(fetch.calls.length, 1);
   assert.ok(!fetch.calls.some(call => call.init.method === "POST"));
   assert.ok(!statements(client).some(text => text.startsWith("delete from")));
@@ -404,12 +450,14 @@ for (const hosting of ["legacy", "cloudflare"]) {
         env, log: quiet,
         refreshCounts: async (connection, options) => {
           assert.equal(connection, client); assert.deepEqual(options, { apply: true });
-          assert.equal(fetch.calls.length, 0); refreshed++;
+          // Cloudflare mode first checks for a running build (read-only GETs).
+          assert.ok(fetch.calls.every(call => !call.init.method)); refreshed++;
           assert.ok(!statements(client).some(sql => sql.includes("stack127_cache_source_revisions($1")));
           return { changes: [] }; // a no-op adds no follow-up work
         },
         fetchImplementation: (url, init) => {
-          assert.equal(refreshed, 1); return fetch.fetchImplementation(url, init);
+          if (hosting === "legacy" || init.method === "POST") assert.equal(refreshed, 1);
+          return fetch.fetchImplementation(url, init);
         },
       });
       assert.equal(refreshed, 1);
@@ -421,7 +469,7 @@ for (const hosting of ["legacy", "cloudflare"]) {
   test(`${hosting} copy refresh failure retains events, retries, and releases the lease`, async () => {
     const event = { ...pageEvent, entity_type: "ad_networks", slug: "all" };
     const client = fakeClient({ events: [event] });
-    const fetch = fakeFetch();
+    const fetch = fakeFetch({ github: () => json({ total_count: 0, workflow_runs: [] }) });
     const result = await runCacheWorker(client, { env, log: quiet, fetchImplementation: fetch.fetchImplementation,
       refreshCounts: async () => { throw Error("count phrase missing"); },
     });
@@ -429,7 +477,7 @@ for (const hosting of ["legacy", "cloudflare"]) {
     assert.equal(result.processed, 0);
     assert.ok(!statements(client).some(sql => sql.startsWith("delete from")));
     assert.ok(statements(client).some(sql => sql.includes("attempts = event.attempts + 1")));
-    assert.equal(fetch.calls.length, 0);
+    assert.ok(fetch.calls.every(call => !call.init.method));
     assert.equal(client.calls.at(-1).values[1], false);
   });
 }
@@ -457,7 +505,7 @@ test("unrelated and dry-run events never invoke the copy refresher", async () =>
 test("frontend exports refresh due ad-network events beyond the sampled batch and retry their exact versions", async () => {
   const hidden = { ...pageEvent, id: "9007199254740994", slug: "ad-networks/niches" };
   const client = fakeClient({ events: [pageEvent], copyEvents: [hidden] });
-  const fetch = fakeFetch();
+  const fetch = fakeFetch({ github: () => json({ total_count: 0, workflow_runs: [] }) });
   let refreshed = 0;
   const result = await runCacheWorker(client, {
     env: { STACK127_FRONTEND_HOSTING: "cloudflare", GITHUB_FRONTEND_TOKEN: "token" }, log: quiet,
@@ -466,7 +514,7 @@ test("frontend exports refresh due ad-network events beyond the sampled batch an
   });
   assert.equal(refreshed, 1);
   assert.match(result.error, /hidden copy mismatch/);
-  assert.equal(fetch.calls.length, 0);
+  assert.ok(fetch.calls.every(call => !call.init.method));
   const retry = client.calls.find(call => call.text.includes("attempts = event.attempts + 1"));
   assert.deepEqual(retry.values[0], [pageEvent.id, hidden.id]);
   assert.deepEqual(retry.values[1], [pageEvent.created_at, hidden.created_at]);

@@ -61,7 +61,7 @@ jobs:
           node --input-type=module <<'NODE'
           import { randomUUID } from 'node:crypto';
           import pg from 'pg';
-          import { dispatchFrontendRefresh } from './scripts/stack127/frontend/content-queue.mjs';
+          import { dispatchSettledFrontend } from './scripts/stack127/cache/worker.mjs';
           const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 15000, statement_timeout: 15000 });
           const lease = randomUUID();
           let leased = false;
@@ -75,7 +75,8 @@ jobs:
               leased = (await client.query(`update public.stack127_cache_worker_state set lease_id=$1, lease_until=now()+interval '150 seconds'
                 where id and (lease_until is null or lease_until<now()) returning id`, [lease])).rowCount > 0;
               if (leased) {
-                const result = await dispatchFrontendRefresh({ repo: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN });
+                // Stop well inside the 150-second lease, like the OVH worker's 90-second budget.
+                const result = await dispatchSettledFrontend(client, { repo: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN, deadline: Date.now() + 90_000 });
                 dispatched = result.dispatched;
                 console.log(JSON.stringify(result));
               } else console.log('The cache worker already holds the dispatch lease.');

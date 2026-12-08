@@ -29,18 +29,39 @@ async function githubRequest(repo, token, pathname, init = {}, fetchImplementati
   return response;
 }
 
+// GitHub can leave a dispatched run "queued" with no jobs for good; it cannot be
+// cancelled or deleted. Only a queued run this old that still has no jobs is
+// ignored. Running and approval-waiting runs always count as active.
+export const staleRunHours = 3;
+
 // The caller holds the database worker lease through dispatch. Keep that lease
 // briefly after success because a new run can take time to appear in this API.
-export async function dispatchFrontendRefresh({ repo = "stack127labs/stack127", token, dryRun = false, fetchImplementation = fetch } = {}) {
+// beforeDispatch runs only when no run is active, so data it writes lands
+// before the new build reads content instead of during a running build.
+// deadline (epoch ms) stops before writes once the caller's lease may be gone.
+export async function dispatchFrontendRefresh({ repo = "stack127labs/stack127", token, dryRun = false, fetchImplementation = fetch, now = Date.now, beforeDispatch, deadline = Infinity } = {}) {
   if (dryRun) return { dispatched: false, dryRun: true };
   const base = `/actions/workflows/${frontendWorkflow}`;
+  const staleBefore = now() - staleRunHours * 3_600_000;
+  const abandoned = async run => {
+    const created = Date.parse(run?.created_at ?? "");
+    if (!Number.isFinite(created) || created >= staleBefore || !Number.isSafeInteger(run?.id)) return false;
+    const jobs = await (await githubRequest(repo, token, `/actions/runs/${run.id}/jobs?per_page=1`, {}, fetchImplementation)).json();
+    if (!Number.isSafeInteger(jobs.total_count)) throw new Error("GitHub returned an invalid job list.");
+    return jobs.total_count === 0;
+  };
   const pending = await Promise.all(activeStatuses.map(async status => {
-    const response = await githubRequest(repo, token, `${base}/runs?branch=main&status=${status}&per_page=1`, {}, fetchImplementation);
+    const response = await githubRequest(repo, token, `${base}/runs?branch=main&status=${status}&per_page=20`, {}, fetchImplementation);
     const result = await response.json();
     if (!Number.isSafeInteger(result.total_count) || !Array.isArray(result.workflow_runs)) throw new Error("GitHub returned an invalid workflow run list.");
-    return result.total_count > 0;
+    if (status !== "queued" || result.total_count > result.workflow_runs.length) return result.total_count > 0;
+    return (await Promise.all(result.workflow_runs.map(abandoned))).some(gone => !gone);
   }));
   if (pending.some(Boolean)) return { dispatched: false, active: true };
+  const inTime = () => { if (now() >= deadline) throw new Error("Frontend dispatch ran past its lease deadline."); };
+  inTime();
+  await beforeDispatch?.();
+  inTime();
   await githubRequest(repo, token, `${base}/dispatches`, {
     method: "POST", body: JSON.stringify({ ref: "main", inputs: { force: "false", dry_run: "false" } }),
   }, fetchImplementation);

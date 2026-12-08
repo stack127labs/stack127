@@ -407,9 +407,10 @@ This covers database edits: titles, search metadata, cards, dates, records, and 
 
 A database edit still queues an event. The `cache-worker` doesn't refresh pages. It:
 
-1. Checks for an active `stack127-frontend-refresh.yml` run on `main`. If none is running or queued, it dispatches one with `GITHUB_FRONTEND_TOKEN`.
-2. Keeps its database lease after a dispatch, because a new run takes a moment to show in GitHub's API.
-3. Never removes an event. A failed dispatch adds the normal retry delay.
+1. Waits until no new edit has arrived for 3 minutes, or until the oldest waiting edit is 15 minutes old. A job that writes for several minutes, such as the hourly ad-network site check, would otherwise change data under the build, and the build stops with `Content changed during the static build`.
+2. Checks for an active `stack127-frontend-refresh.yml` run on `main`. If none is running or queued, it refreshes ad-network heading counts when they are due, then dispatches one with `GITHUB_FRONTEND_TOKEN`. A queued run older than 3 hours that still has no jobs is ignored: GitHub sometimes leaves a run like that for good, and it can't be cancelled or deleted. Running runs always count.
+3. Keeps its database lease after a dispatch, because a new run takes a moment to show in GitHub's API.
+4. Never removes an event. A failed dispatch adds the normal retry delay.
 
 The workflow joins the `stack127-production` concurrency group, then:
 
