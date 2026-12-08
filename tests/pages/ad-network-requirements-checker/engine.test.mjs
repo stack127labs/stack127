@@ -7,6 +7,7 @@ import { validateRecommendationInput, recommendAdNetworks, parseRecommendationQu
 import { estimateMeasures } from '../../../lib/ad-network-requirements/estimate.ts';
 import { adNetworkProfiles } from '../../../lib/ad-network-requirements/profiles.ts';
 import { adNetworkNiches } from '../../../lib/ad-network-niches.ts';
+import { networkIdentities } from '../../../scripts/ad-networks/network-identities.mjs';
 
 const input = extra => ({ visitsUnit:'sessions', ...extra });
 const recommend = extra => recommendAdNetworks(input(extra),null);
@@ -318,4 +319,9 @@ test('Ezoic Incubator note appears only while the estimated users could be under
   const straddling=only('ezoic',{...x,pageviews:700000});assert.ok(straddling);assert.ok(straddling.detail.alsoNeeds.includes('incubator_limited'));
   const standard=only('ezoic',{...x,visits:250000,visitsUnit:'users'});assert.ok(standard);assert.ok(!standard.detail.alsoNeeds.includes('incubator_limited'));
   assert.deepEqual(only('ezoic',{...x,visits:100000,visitsUnit:'users'}),undefined);
+});
+test('every checker profile names a known network identity',()=>{
+  // Page data skips a profile without a database row, so a misspelled slug must fail here instead.
+  const known=new Set(networkIdentities.map(identity=>identity.slug));
+  assert.deepEqual(adNetworkProfiles.map(p=>p.slug).filter(slug=>!known.has(slug)),[]);
 });

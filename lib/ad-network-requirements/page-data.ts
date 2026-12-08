@@ -25,7 +25,8 @@ const loadPeers = unstable_cache(async (): Promise<RequirementsPageData["peers"]
 export async function loadRequirementsPageData(): Promise<RequirementsPageData> {
   const [list, peers] = await Promise.all([listAdNetworks(), loadPeers()]);
   // The list holds only networks whose directory page is published. A profile waits for its page,
-  // and for its network row: a release builds against the old database before its migration runs.
+  // and for its network row: pull request CI builds against production before the release migration.
+  // tests/pages/ad-network-requirements-checker/engine.test.mjs checks profile slugs against the identities.
   if (!list.length) throw new Error("Missing ad network: no published networks");
   const bySlug = new Map(list.map(network => [network.slug, network]));
   const networks = slugs.flatMap(slug => {
