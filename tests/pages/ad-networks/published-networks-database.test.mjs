@@ -63,13 +63,15 @@ test('copy totals count only published networks and their sites; per-network cou
 test('a move into both a published and a hidden network stays ambiguous, not a switch', {skip:!connectionString}, async()=>{
   await withFixture(async(db,client)=>{
     const manager='primary_or_exclusive_manager';
-    await client.query(`insert into ad_network_publishers(id) values(1),(2),(3);
+    await client.query(`insert into ad_network_publishers(id) values(1),(2),(3),(4);
       insert into ad_network_relationship_events values
         (1,1,'left','2026-11-20','${manager}'),(2,1,'joined','2026-11-21','${manager}'),(3,1,'joined','2026-11-22','${manager}'),
         (1,2,'left','2026-11-20','${manager}'),(2,2,'joined','2026-11-21','${manager}'),
-        (3,3,'left','2026-11-20','${manager}'),(2,3,'joined','2026-11-21','${manager}');`);
+        (3,3,'left','2026-11-20','${manager}'),(2,3,'joined','2026-11-21','${manager}'),
+        (1,4,'left','2026-11-20','${manager}'),(3,4,'left','2026-11-20','${manager}'),(2,4,'joined','2026-11-21','${manager}');`);
     const library=adNetworksLibrary(db.query);
     // Site 1 joined b and hidden c together: ambiguous. Site 3 left hidden c: not shown.
+    // Site 4 left a and hidden c together, then joined b: ambiguous.
     assert.deepEqual(JSON.parse(JSON.stringify(await library.loadAdNetworkSwitches(null,null,'2026-12-08'))),
       [{from:{slug:'a',name:'A'},to:{slug:'b',name:'B'},count:1}]);
   });
