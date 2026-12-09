@@ -59,14 +59,14 @@ export function PageHeader({
     <header
       className={`relative mb-8 flex flex-wrap items-end justify-between gap-4 md:mb-10 ${art ? "xl:min-h-28 xl:pr-40" : ""}`}
     >
-      <div className="min-w-0 max-w-prose">
+      <div className="min-w-0 flex-1">
         {above}
-        <h1 className="text-[1.75rem] md:text-[2rem] [&_mark]:bg-transparent [&_mark]:text-accent-text">
+        <h1 className="text-pretty text-[1.75rem] md:text-[2rem] [&_mark]:bg-transparent [&_mark]:text-accent-text">
           {icon ? <PageTitleIcon>{icon}</PageTitleIcon> : null}
           {title}
         </h1>
         {description ? (
-          <p className="mt-2 text-muted [&_strong]:tabular [&_strong]:font-semibold [&_strong]:text-fg">
+          <p className="mt-2 max-w-prose text-muted [&_strong]:tabular [&_strong]:font-semibold [&_strong]:text-fg">
             {description}
           </p>
         ) : null}
