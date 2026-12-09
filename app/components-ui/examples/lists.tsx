@@ -208,7 +208,7 @@ export function ListsExamples() {
               { label: "Stars", value: "4,210" },
               { label: "License", value: "MIT" },
             ]}
-            href="/sample-tool"
+            href="/dns-lookup"
             icon={<Database />}
             name="Links to a page"
             summary="With href the whole card is a link."

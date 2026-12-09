@@ -14,8 +14,9 @@ export type SearchEntry = {
 };
 
 export const searchIndex: SearchEntry[] = [
-  ...allNav.map((item) => ({ title: item.label, href: item.href, kind: "Section" })),
-  { title: "Sample tool", href: "/sample-tool", kind: "Tool", keywords: "preview layout" },
+  ...allNav
+    .filter((item) => item.href !== "/ad-networks")
+    .map((item) => ({ title: item.label, href: item.href, kind: "Section" })),
   {
     title: "Ad networks",
     href: "/ad-networks",

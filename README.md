@@ -40,8 +40,9 @@ Settings: copy `.env.example` to `.env.local`. Search engines are blocked (`noin
 - Server-rendered and static by default. A page only becomes dynamic on purpose.
 - Colors only through the tokens. No hex values in components.
 - Short pages: a title, at most one line of description, then the content. No filler text.
-- `components/layout/placeholder.tsx`, the section pages (`/tools`, `/directories`, `/courses`, `/labs`, `/about`) and `/sample-tool` are layout previews.
-- Tool and directory pages are full width (`<Page width="full">`). Tool pages live at `/<tool-slug>`; list them in the Tools item's `also` in `lib/navigation.ts` so the sidebar marks Tools as current. They are replaced as real pages move over.
+- `components/layout/placeholder.tsx` fills pages that are not built yet: the home page and `/labs`.
+- The sidebar lists only sections whose pages exist here. Add a section to `lib/navigation.ts` when its pages move over, at stack127's address. Pages of a section that live outside its address go in that item's `also`, so the sidebar marks it as current.
+- Tool and directory pages are full width (`<Page width="full">`).
 
 ## Section bars
 

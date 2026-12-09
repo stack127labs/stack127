@@ -17,7 +17,7 @@ export function NavigationExamples() {
     <>
       <Example
         components={["SectionBar"]}
-        note="A row of related pages under the top of the page. Pages don't add it themselves: lib/section-bars.ts lists each bar's links, and any page whose URL matches gets that bar, wherever its file lives. A page can match only one bar; npm run check and the build fail otherwise. Live: /tools and /sample-tool."
+        note="A row of related pages under the top of the page. Pages don't add it themselves: lib/section-bars.ts lists each bar's links, and any page whose URL matches gets that bar, wherever its file lives. A page can match only one bar; npm run check and the build fail otherwise. Live: /ad-networks."
         source="components/shell/section-bar.tsx"
         title="Section bar"
         usage={`// lib/section-bars.ts
@@ -129,13 +129,13 @@ adNetworks: {
         note="Breadcrumbs sit above the title and add breadcrumb data for Google. PageMeta is one quiet line of facts under it."
         source="components/ui/page-parts.tsx"
         title="Above and below the title"
-        usage={`<Breadcrumbs items={[{ label: "Tools", href: "/tools" }, { label: "DNS lookup" }]} />
+        usage={`<Breadcrumbs items={[{ label: "DNS tools", href: "/dns-tools" }, { label: "DNS lookup" }]} />
 <PageMeta updated="2026-12-09" items={["24 tools"]} />`}
       >
         <Breadcrumbs
           items={[
             { label: "Home", href: "/" },
-            { label: "Tools", href: "/tools" },
+            { label: "DNS tools", href: "/dns-tools" },
             { label: "DNS lookup" },
           ]}
         />

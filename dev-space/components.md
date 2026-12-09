@@ -62,7 +62,7 @@ What we build for the new site, merged from stack127's `app/ui` (about 170 named
 - [x] **Breadcrumbs**: above page titles, with breadcrumb structured data. Replaces `Breadcrumbs` (1).
 - [x] **PageMeta**: updated date and similar facts under the title, kept to one line. Replaces `PageMeta` (20).
 - [x] **SectionHeader**: a heading for a block inside a page, with an optional short note. Replaces `SectionHead` (1), `SectionNote` (1).
-- [x] **ToolLayout**: the input and result areas of a tool page (the layout seen on `/sample-tool`). Replaces `ToolWorkbench` (7), `ToolFieldRow` (6), `ToolResult` (7).
+- [x] **ToolLayout**: the input and result areas of a tool page (demo on `/components-ui`). Replaces `ToolWorkbench` (7), `ToolFieldRow` (6), `ToolResult` (7).
 - [x] **SearchDialog**: site search, opened from the sidebar and with ⌘K. Replaces `site-search` and `site-search-dialog`.
 - [x] **JsonLd**: adds structured data to a page for Google. Replaces `json-ld`.
 
@@ -112,7 +112,7 @@ stack127's own look stays. Unlike Pragnatics, the site uses stack127's hand-draw
 
 ## Done
 
-- [x] Section bar (2026-12-09): `components/shell/section-bar.tsx`, set in `lib/section-bars.ts`, drawn by the shell. Checked by `npm run bars:check` (11 tests plus every page in `app/`) and by the build. Live on `/tools` and `/sample-tool`; demo on `/components-ui/navigation`.
+- [x] Section bar (2026-12-09): `components/shell/section-bar.tsx`, set in `lib/section-bars.ts`, drawn by the shell. Checked by `npm run bars:check` (11 tests plus every page in `app/`) and by the build. Live on `/ad-networks`; demo on `/components-ui/navigation`.
 - [x] DateTimeField uses our own calendar and time list (react-aria), not the browser picker.
 
 - [x] Phase 2 and brand art (2026-12-09), all on `/components-ui`:

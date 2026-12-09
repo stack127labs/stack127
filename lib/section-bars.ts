@@ -54,15 +54,6 @@ export const sectionBars: Record<string, SectionBar> = {
       { label: "Checker", href: "/ad-network-checker" },
     ],
   },
-  // Layout preview: a catalog and a tool page that lives at the site root.
-  tools: {
-    label: "Tools",
-    href: "/tools",
-    links: [
-      { label: "All tools", href: "/tools" },
-      { label: "Sample tool", href: "/sample-tool" },
-    ],
-  },
 };
 
 /* ---- matching ---- */

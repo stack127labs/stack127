@@ -51,7 +51,7 @@ export function FormsExamples() {
         usage={`<ButtonRow>
   <Button variant="primary">Check domain</Button>
   <Button>Reset</Button>
-  <Button href="/tools" variant="ghost">All tools</Button>
+  <Button href="/developer-tools" variant="ghost">All tools</Button>
 </ButtonRow>`}
       >
         <div className="flex flex-col gap-4">
@@ -68,7 +68,12 @@ export function FormsExamples() {
               Small with icon
             </Button>
             <Button size="sm">Small</Button>
-            <Button href="/tools" icon={<ArrowRight aria-hidden />} size="sm" variant="ghost">
+            <Button
+              href="/developer-tools"
+              icon={<ArrowRight aria-hidden />}
+              size="sm"
+              variant="ghost"
+            >
               A link
             </Button>
           </ButtonRow>

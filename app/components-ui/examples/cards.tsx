@@ -14,34 +14,34 @@ export function CardsExamples() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <LinkCard
           description="Find any DNS record for a domain."
-          href="/sample-tool"
+          href="/dns-lookup"
           icon={<Globe strokeWidth={1.75} />}
           title="DNS lookup"
         />
         <LinkCard
           count={{ value: 24, label: "tools" }}
           description="Domains, DNS and name servers."
-          href="/tools"
+          href="/developer-tools"
           icon={<Wrench strokeWidth={1.75} />}
           title="Domain tools"
         />
         <LinkCard
           count={{ value: "1,240", label: "apps" }}
           description="Apps you can run on your own server."
-          href="/directories"
+          href="/ad-networks"
           icon={<FolderTree strokeWidth={1.75} />}
           title="Self-host apps"
         />
         <LinkCard
           description="No icon, and a description long enough that it gets cut off at the end of the line."
-          href="/courses"
+          href="/labs"
           title="A card without an icon"
         />
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <LinkCard
           count={{ value: 12, label: "lessons" }}
-          href="/courses"
+          href="/labs"
           icon={<BookOpen strokeWidth={1.75} />}
           title="Self-hosting for beginners"
         />

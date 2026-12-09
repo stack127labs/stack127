@@ -1,18 +1,10 @@
 // The site's navigation: one list read by the desktop sidebar, the phone tab
 // bar, the phone "More" sheet and the sitemap. Change sections here only.
 //
-// These are placeholder sections for the base layout. They get their real
-// names, addresses and pages when stack127's pages move over.
+// Only sections whose pages exist here are listed. Add a section when its
+// pages move over from stack127, at the same address it has there.
 
-import {
-  BookOpen,
-  FlaskConical,
-  FolderTree,
-  House,
-  Info,
-  type SketchIcon,
-  Wrench,
-} from "@/components/icons";
+import { FlaskConical, House, Info, Network, type SketchIcon } from "@/components/icons";
 
 export type NavItem = {
   href: string;
@@ -22,7 +14,7 @@ export type NavItem = {
   tab?: boolean;
   /**
    * Other pages that belong to this section but live outside its address,
-   * e.g. tool pages at /<tool-slug> belong to Tools.
+   * e.g. /ad-network-checker belongs to Ad networks.
    */
   also?: string[];
 };
@@ -30,15 +22,13 @@ export type NavItem = {
 /** Main sections, at the top of the sidebar. */
 export const mainNav: NavItem[] = [
   { href: "/", label: "Home", icon: House, tab: true },
-  { href: "/tools", label: "Tools", icon: Wrench, tab: true, also: ["/sample-tool"] },
   {
-    href: "/directories",
-    label: "Directories",
-    icon: FolderTree,
+    href: "/ad-networks",
+    label: "Ad networks",
+    icon: Network,
     tab: true,
-    also: ["/ad-networks"],
+    also: ["/ad-network-checker"],
   },
-  { href: "/courses", label: "Courses", icon: BookOpen, tab: true },
   { href: "/labs", label: "Labs", icon: FlaskConical },
 ];
 

@@ -15,7 +15,7 @@ export function pageMetadata({
   /** The whole title, used as is (no " · stack127"), for titles that already name the site. */
   fullTitle?: string;
   description: string;
-  /** The page's address, e.g. "/tools". */
+  /** The page's address, e.g. "/ad-networks". */
   path: string;
 }): Metadata {
   return {
