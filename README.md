@@ -50,3 +50,7 @@ A section bar is the thin row of related links at the top of some pages (for exa
 - A link matches its own `href`. `also` adds more pages to it: `*` is any one part of the URL (like a `[slug]` folder), a last `**` is any depth.
 - Inside one bar, an exact page beats a `*` pattern. That is the only tie-break.
 - A page can match only one bar. `npm run bars:check` (part of `npm run check`, and run before `npm run build`) fails if two bars can match the same page, and the build fails on its own if a page does.
+
+## Pages brought over from stack127
+
+- `app/(site-pages)/`: home, About, Labs, Privacy, Terms, the same folder as stack127. The brackets keep the folder name out of the URL. About, Privacy and Terms use `InfoPage` and keep stack127's text word for word.

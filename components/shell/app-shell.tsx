@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SearchDialog } from "@/components/ui/search-dialog";
-import { footerNav, mainNav, type NavItem } from "@/lib/navigation";
+import { footerNav, mainNav, type NavItem, sitePages } from "@/lib/navigation";
 import { siteName } from "@/lib/site";
 import { Mark, Wordmark } from "./logo";
 import { MobileMore } from "./mobile-more";
@@ -129,7 +129,7 @@ function SiteFooter() {
         © {new Date().getFullYear()} {siteName}
       </span>
       <nav aria-label="Footer">
-        {footerNav.map((item) => (
+        {sitePages.map((item) => (
           <Link href={item.href} key={item.href}>
             {item.label}
           </Link>

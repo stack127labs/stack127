@@ -6,19 +6,22 @@ import type { Metadata } from "next";
  */
 export function pageMetadata({
   title,
+  fullTitle,
   description,
   path,
 }: {
   /** Page name only; the layout adds " · stack127". Omit for the home page. */
   title?: string;
+  /** The whole title, used as is (no " · stack127"), for titles that already name the site. */
+  fullTitle?: string;
   description: string;
   /** The page's address, e.g. "/tools". */
   path: string;
 }): Metadata {
   return {
-    title,
+    title: fullTitle ? { absolute: fullTitle } : title,
     description,
     alternates: { canonical: path },
-    openGraph: { title, description, url: path },
+    openGraph: { title: fullTitle ?? title, description, url: path },
   };
 }

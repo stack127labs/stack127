@@ -44,7 +44,8 @@ export function PageHeader({
   above,
   below,
 }: {
-  title: string;
+  /** Text, or text with a <mark> around the words to highlight ("About <mark>stack127</mark>"). */
+  title: ReactNode;
   description?: string;
   actions?: ReactNode;
   icon?: ReactNode;
@@ -59,7 +60,7 @@ export function PageHeader({
     >
       <div className="min-w-0 max-w-prose">
         {above}
-        <h1 className="text-[1.75rem] md:text-[2rem]">
+        <h1 className="text-[1.75rem] md:text-[2rem] [&_mark]:bg-transparent [&_mark]:text-accent-text">
           {icon ? <PageTitleIcon>{icon}</PageTitleIcon> : null}
           {title}
         </h1>

@@ -39,6 +39,13 @@ export const mainNav: NavItem[] = [
 /** Secondary links, at the bottom of the sidebar. */
 export const footerNav: NavItem[] = [{ href: "/about", label: "About", icon: Info }];
 
+/** Pages about the site itself. Linked in the page footer, not the sidebar. */
+export const sitePages = [
+  { href: "/about", label: "About" },
+  { href: "/privacy", label: "Privacy" },
+  { href: "/terms", label: "Terms" },
+];
+
 export const allNav = [...mainNav, ...footerNav];
 
 function within(href: string, pathname: string) {

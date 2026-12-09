@@ -299,7 +299,9 @@
     line-height: 1.7;
   }
 
-  .prose > * + * {
+  /* Sections group a heading with its paragraphs; they flow like the rest. */
+  .prose > * + *,
+  .prose section > * + * {
     margin-top: 1rem;
   }
 

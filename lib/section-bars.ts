@@ -32,6 +32,17 @@ export type SectionBar = {
 };
 
 export const sectionBars: Record<string, SectionBar> = {
+  // Pages about the site itself (app/(site-pages)).
+  site: {
+    label: "stack127",
+    href: "/about",
+    links: [
+      { label: "About", href: "/about" },
+      { label: "Labs", href: "/labs" },
+      { label: "Privacy", href: "/privacy" },
+      { label: "Terms", href: "/terms" },
+    ],
+  },
   // Layout preview: a catalog and a tool page that lives at the site root.
   tools: {
     label: "Tools",
