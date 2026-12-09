@@ -35,8 +35,6 @@ How to use it:
 | CLI apps                                      | `/cli-apps`                           | 1         | Indexed                     | [ ]     | [ ]  |
 | CLI app categories (e.g. AI and agents)       | `/cli-apps/categories/[slug]`         | 12 pages  | Indexed                     | [ ]     | [ ]  |
 | Domain status codes                           | `/epp-status-codes`                   | 1         | Indexed                     | [ ]     | [ ]  |
-| Keyboard shortcuts                            | `/keyboard-shortcuts`                 | 1         | Indexed                     | [ ]     | [ ]  |
-| Keyboard shortcut pages (e.g. 1Password)      | `/keyboard-shortcuts/[slug]`          | 218 pages | Not indexed                 | [ ]     | [ ]  |
 | Launch directories                            | `/launch-directories`                 | 1         | Indexed                     | [ ]     | [ ]  |
 | Launch directory pages (e.g. AEO Tools Space) | `/launch-directories/[slug]`          | 156 pages | Not indexed                 | [ ]     | [ ]  |
 | Platform fees                                 | `/platform-fees`                      | 1         | Indexed                     | [ ]     | [ ]  |
@@ -166,3 +164,12 @@ How to use it:
 | Unraid calculator                         | `/unraid-calculator`                         | 1     | Indexed | [ ]     | [ ]  |
 | ZFS capacity calculator                   | `/zfs-capacity-calculator`                   | 1     | Indexed | [ ]     | [ ]  |
 | ZFS padding calculator                    | `/zfs-padding-calculator`                    | 1     | Indexed | [ ]     | [ ]  |
+
+## Not doing
+
+Pages we are removing from the site, so they won't be brought over.
+
+| Page                                     | Address                      | Pages     | State       |
+| ---------------------------------------- | ---------------------------- | --------- | ----------- |
+| Keyboard shortcuts                       | `/keyboard-shortcuts`        | 1         | Indexed     |
+| Keyboard shortcut pages (e.g. 1Password) | `/keyboard-shortcuts/[slug]` | 218 pages | Not indexed |
