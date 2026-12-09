@@ -343,7 +343,7 @@ test('reopening the store repairs dates an older writer left past the 30-day and
   assert.equal(next(3), '2027-03-01T00:00:00.000Z');
   assert.equal(next(4), null);
   assert.equal(next(5), '2026-12-05T00:00:00.000Z');
-  assert.deepEqual(reconcileCheckSchedules(reopened), { followup: 0, listed: 0, any: 0 });
+  assert.deepEqual(reconcileCheckSchedules(reopened), { followup: 0, followupBackoff: 0, listed: 0, any: 0 });
   reopened.close();
 });
 
@@ -437,7 +437,7 @@ test('a follow-up that keeps failing falls back to the normal backoff, within th
   assert.deepEqual(waits, [0.25, 1, 2, 2, 7, 7]);
   assert.equal(db.prepare('select consecutive_misses from relationships where publisher_id=? and ad_network_id=?').get(id, network).consecutive_misses, 1);
   // Reopening must not pull it back to every 2 days.
-  assert.deepEqual(reconcileCheckSchedules(db), { followup: 0, listed: 0, any: 0 });
+  assert.deepEqual(reconcileCheckSchedules(db), { followup: 0, followupBackoff: 0, listed: 0, any: 0 });
   const counts = tierCounts(db, new Date(Date.parse(at) + 30 * 3_600_000));
   assert.equal(counts.followup.total, 1);
   assert.equal(counts.followup.pastFailureLimit, 1);
@@ -446,4 +446,34 @@ test('a follow-up that keeps failing falls back to the normal backoff, within th
   check(id, at, { outcome: 'no_match', sha256: 'b', matches: { confirmed: [], review: [] } });
   assert.equal(days(at, row(id).next_check_at), 2);
   assert.ok(waits.every(wait => wait <= 30));
+});
+
+test('a follow-up past the failure limit waits at most 7 days, whatever the failure, and reopening repairs longer dates', t => {
+  const { db, add, row, check } = store(t);
+  for (const outcome of ['temporary_error', 'invalid_ads_txt', 'invalid_domain']) {
+    const id = add();
+    check(id, '2026-11-01T00:00:00.000Z');
+    check(id, '2026-11-08T00:00:00.000Z', { outcome: 'no_match', sha256: 'b', matches: { confirmed: [], review: [] } });
+    let at = '2026-11-10T00:00:00.000Z';
+    for (let attempt = 0; attempt <= FOLLOWUP_FAILURE_LIMIT; attempt++) {
+      check(id, at, { outcome, sha256: undefined, matches: undefined });
+      if (attempt < FOLLOWUP_FAILURE_LIMIT) at = row(id).next_check_at;
+    }
+    assert.equal(row(id).check_tier, 'followup', outcome);
+    assert.ok(row(id).consecutive_failures > FOLLOWUP_FAILURE_LIMIT, outcome);
+    assert.ok(days(at, row(id).next_check_at) <= 7, `${outcome} waited ${days(at, row(id).next_check_at)} days`);
+    // A date an older writer left 30 days out is pulled back to 7 days.
+    db.prepare('update publishers set next_check_at=? where id=?').run(new Date(Date.parse(at) + 30 * DAY).toISOString(), id);
+    reconcileCheckSchedules(db);
+    assert.equal(days(at, row(id).next_check_at), 7, outcome);
+  }
+});
+
+test('a null due date counts its age from the last check attempt', t => {
+  const { db, add } = store(t);
+  add({ check_tier: 'warm', last_check_outcome: 'matched', last_checked_at: '2026-11-01T00:00:00.000Z', next_check_at: null });
+  const counts = tierCounts(db, new Date('2026-12-09T00:00:00.000Z'));
+  assert.equal(counts.warm.due, 1);
+  assert.equal(counts.warm.overdueWeek, 1);
+  assert.equal(counts.warm.oldestDueHours, 38 * 24);
 });

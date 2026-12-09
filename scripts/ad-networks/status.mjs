@@ -54,7 +54,7 @@ try {
     console.log(`Domains: ${summary.domains.total} total, ${summary.domains.checked} checked, ${summary.domains.due} due, ${summary.domains.leased} leased`);
     console.log(`Check tiers (total/due/overdue a week): ${Object.entries(summary.tiers).map(([tier, row]) => `${tier} ${row.total}/${row.due}/${row.overdueWeek}`).join(", ")}`);
     const followup = summary.tiers.followup;
-    console.log(`Follow-ups: ${followup.total} pending, ${followup.due} due, oldest due ${followup.oldestDueHours ?? 0}h ago, ${followup.pastFailureLimit} in error backoff`);
+    console.log(`Follow-ups: ${followup.total} pending, ${followup.due} due, oldest due ${followup.oldestDueHours === null ? "none" : `${followup.oldestDueHours}h ago`}, ${followup.pastFailureLimit} in error backoff`);
     console.log(`Outcomes: ${JSON.stringify(summary.outcomes)}`);
     console.log(`Relationships: ${JSON.stringify(summary.relationships)}`);
     console.log(`Recurring sources: ${summary.sources.length}`);

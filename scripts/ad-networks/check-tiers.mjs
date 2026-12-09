@@ -78,6 +78,9 @@ export function tierAfterCheck({ previousTier, previousReason = null, outcome, c
 // 30-day listed cap), so sites that keep failing cannot fill the follow-up
 // share forever. Partial checks count as failures here too.
 export const FOLLOWUP_FAILURE_LIMIT = 4;
+// The longest a pending follow-up waits once it is past the failure limit,
+// whatever the failure (temporary error, invalid ads.txt or invalid domain).
+export const FOLLOWUP_BACKOFF_DAYS = 7;
 // No site, listed or not, waits longer than FROZEN's 90 days.
 export const MAX_WAIT_DAYS = TIER_INTERVAL_DAYS.frozen;
 
@@ -97,7 +100,7 @@ export function tierNextCheckAt({ tier, outcome, conclusive, failures = 0, check
       ? RETRY_HOURS[Math.min(step, RETRY_HOURS.length - 1)] * HOUR
       : Math.max(RETRY_HOURS.at(-1) * HOUR, TIER_INTERVAL_DAYS[tier] * DAY);
   }
-  if (tier === 'followup' && failures <= FOLLOWUP_FAILURE_LIMIT) delay = Math.min(delay, TIER_INTERVAL_DAYS.followup * DAY);
+  if (tier === 'followup') delay = Math.min(delay, (failures <= FOLLOWUP_FAILURE_LIMIT ? TIER_INTERVAL_DAYS.followup : FOLLOWUP_BACKOFF_DAYS) * DAY);
   if (everListed || LISTED_TIERS.has(tier)) delay = Math.min(delay, LISTED_MAX_DAYS * DAY);
   delay = Math.min(delay, MAX_WAIT_DAYS * DAY);
   return new Date(at + delay);
@@ -111,6 +114,8 @@ const followupSql = `exists (select 1 from relationships r where r.publisher_id 
   and r.status in ('confirmed','stale') and r.consecutive_misses > 0)`;
 // A follow-up that has failed too often in a row uses the normal backoff.
 const followupCapSql = `p.consecutive_failures <= ${FOLLOWUP_FAILURE_LIMIT} and ${followupSql}`;
+// Past the limit, a follow-up still waits no more than 7 days.
+const followupBackoffCapSql = `p.consecutive_failures > ${FOLLOWUP_FAILURE_LIMIT} and ${followupSql}`;
 export const migrationTierSql = `case
   when p.last_check_outcome is null then 'new'
   when ${followupSql} then 'followup'
@@ -127,6 +132,7 @@ export function migrationParameters(now = new Date()) {
 const capAfterLastAttempt = days => `strftime('%Y-%m-%dT%H:%M:%fZ', p.last_checked_at, '+${days} days')`;
 const scheduleCaps = [
   { name: 'followup', days: TIER_INTERVAL_DAYS.followup, scope: followupCapSql },
+  { name: 'followupBackoff', days: FOLLOWUP_BACKOFF_DAYS, scope: followupBackoffCapSql },
   { name: 'listed', days: LISTED_MAX_DAYS, scope: everListedSql },
   { name: 'any', days: MAX_WAIT_DAYS, scope: '1 = 1' },
 ];
@@ -141,7 +147,7 @@ export const cappedNextCheckSql = `case
 
 // Re-applies the timing promises to every stored row: a pending follow-up is
 // due within 2 days of its last check attempt (until it has failed
-// FOLLOWUP_FAILURE_LIMIT times in a row), a site that was ever listed within
+// FOLLOWUP_FAILURE_LIMIT times in a row, then within 7 days), a site that was ever listed within
 // 30 days, whatever its tier, and any other site within 90 days. A null (due
 // now) or earlier date is kept.
 // Rows written by this code already meet every cap, so a normal open only
@@ -192,16 +198,20 @@ export function migrateCheckTiers(database, now = new Date()) {
   }
 }
 
+// A null next_check_at means due now. Its age counts from the last check
+// attempt, or from when the site was first seen if it was never checked.
+export const dueSinceSql = (next = 'p.next_check_at') => `coalesce(${next}, p.last_checked_at, p.first_seen_at)`;
+
 // Totals, due now, overdue by more than a week, and how long the oldest due
 // site has waited, for each tier. Follow-ups also count the sites that failed
 // too often in a row and now use the normal backoff.
 export function tierCounts(database, now = new Date()) {
   const at = now.toISOString(), week = new Date(now.getTime() - 7 * DAY).toISOString();
   const counts = Object.fromEntries(CHECK_TIERS.map(tier => [tier, database.prepare(`select count(*) total,
-      coalesce(sum(next_check_at is null or next_check_at <= ?), 0) due,
-      coalesce(sum(next_check_at < ?), 0) overdue_week,
-      min(case when next_check_at <= ? then next_check_at end) oldest_due
-    from publishers where check_tier = ?`).get(at, week, at, tier)]).map(([tier, row]) =>
+      coalesce(sum(due_since <= ?), 0) due,
+      coalesce(sum(due_since < ?), 0) overdue_week,
+      min(case when due_since <= ? then due_since end) oldest_due
+    from (select ${dueSinceSql()} due_since from publishers p where check_tier = ?)`).get(at, week, at, tier)]).map(([tier, row]) =>
     [tier, { total: Number(row.total), due: Number(row.due), overdueWeek: Number(row.overdue_week),
       oldestDueHours: row.oldest_due ? Math.floor((now.getTime() - Date.parse(row.oldest_due)) / HOUR) : null }]));
   counts.followup.pastFailureLimit = Number(database.prepare(`select count(*) value from publishers

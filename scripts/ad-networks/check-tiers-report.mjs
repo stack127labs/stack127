@@ -5,7 +5,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 import { defaultLocalDatabasePath } from "./local-db.mjs";
-import { CHECK_TIERS, FOLLOWUP_FAILURE_LIMIT, cappedNextCheckSql, migrationParameters, migrationTierSql, tierCounts } from "./check-tiers.mjs";
+import { CHECK_TIERS, FOLLOWUP_FAILURE_LIMIT, cappedNextCheckSql, dueSinceSql, migrationParameters, migrationTierSql, tierCounts } from "./check-tiers.mjs";
 
 const { values } = parseArgs({ options: { "local-database": { type: "string", default: defaultLocalDatabasePath } } });
 const database = new DatabaseSync(values["local-database"], { readOnly: true });
@@ -18,9 +18,11 @@ try {
     // Due counts use the dates the migration's caps will leave.
     tiers.followup.pastFailureLimit = 0;
     for (const row of database.prepare(`select tier, count(*) total,
-        coalesce(sum(next is null or next <= :at), 0) due, coalesce(sum(next < :week), 0) overdue_week,
+        coalesce(sum(next <= :at), 0) due, coalesce(sum(next < :week), 0) overdue_week,
         min(case when next <= :at then next end) oldest_due, coalesce(sum(failures > :limit), 0) past_limit
-      from (select ${migrationTierSql} tier, ${cappedNextCheckSql} next, p.consecutive_failures failures from publishers p)
+      from (select ${migrationTierSql} tier,
+        ${dueSinceSql(`(${cappedNextCheckSql})`)} next,
+        p.consecutive_failures failures from publishers p)
       group by 1`).all({ ...migrationParameters(now), at, week, limit: FOLLOWUP_FAILURE_LIMIT })) {
       tiers[row.tier] = { total: Number(row.total), due: Number(row.due), overdueWeek: Number(row.overdue_week),
         oldestDueHours: row.oldest_due ? Math.floor((now.getTime() - Date.parse(row.oldest_due)) / 3_600_000) : null,
