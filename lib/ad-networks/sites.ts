@@ -202,24 +202,23 @@ export const getAdNetworkCheckerSite = cache(
     ]);
     const row = records.rows[0];
     if (!row) return null;
-    // Both read only this site's id, so they run together.
-    const [relationshipRows, historyRows] = await Promise.all([
-      query<AdNetworkSiteRelationship>(
+    const relationships = (
+      await query<AdNetworkSiteRelationship>(
         `select n.slug,n.name,r.status,r.relationship_type,r.verification_method,
     r.first_confirmed_at::text,r.last_confirmed_at::text,r.ended_at::text from ${PUBLIC_RELATIONSHIPS} r
     join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id where r.publisher_id=$1 and r.status in ('confirmed','stale','ended')
     order by case r.status when 'confirmed' then 0 when 'stale' then 1 else 2 end,n.name`,
         [row.id],
-      ),
-      query<AdNetworkCheckerSiteView["history"][number]>(
+      )
+    ).rows;
+    const history = (
+      await query<AdNetworkCheckerSiteView["history"][number]>(
         `select e.observed_at::text as date,e.event,e.relationship_type,
     jsonb_build_object('slug',n.slug,'name',n.name) as network from ${PUBLIC_EVENTS} e
     join ${PUBLIC_AD_NETWORKS} n on n.id=e.ad_network_id where e.publisher_id=$1 order by e.observed_at,e.event,n.slug`,
         [row.id],
-      ),
-    ]);
-    const relationships = relationshipRows.rows;
-    const history = historyRows.rows;
+      )
+    ).rows;
     const { id: _, ads_txt_summary, ...siteRecord } = row;
     const site = toSite(siteRecord, identities);
     let similar_sites: AdNetworkSiteRow[] = [];

@@ -1,6 +1,4 @@
-import { AdsTxtPreview } from "@/components/ad-networks/ads-txt-preview";
 import { AhrefsCredit } from "@/components/ad-networks/ahrefs-credit";
-import { HistoryTimeline } from "@/components/ad-networks/history-timeline";
 import { NetworkCard, NetworkGrid, NetworkLogo } from "@/components/ad-networks/network-card";
 import { NicheIcon } from "@/components/ad-networks/niche-icon";
 import { DrValue, SitesTable, TrafficMeter } from "@/components/ad-networks/sites-table";
@@ -152,51 +150,6 @@ export function AdNetworksExamples() {
           <DrValue rating={72} />
           <DrValue rating={null} />
         </div>
-      </Example>
-      <Example
-        components={["HistoryTimeline"]}
-        note="When each network was on a site, one bar per network across a month axis (at least six months). Open bars run to the latest check. Tones: main (the manager), current, stale, ended. Screen readers get one sentence. Used by /ad-network-checker."
-        source="components/ad-networks/history-timeline.tsx"
-        title="History timeline"
-        usage={`<HistoryTimeline end="2026-12" rows={[{ label: "Mediavine", from: "2026-10", to: null, tone: "main" }, …]} />`}
-      >
-        <HistoryTimeline
-          end="2026-12"
-          rows={[
-            { label: "Mediavine", from: "2026-10", to: null, tone: "main" },
-            { label: "Amazon APS", from: "2026-08", to: null, tone: "current" },
-            {
-              label: "Infolinks",
-              from: "2026-07",
-              to: null,
-              tone: "stale",
-              note: "verification stale",
-            },
-            { label: "Journey by Mediavine", from: "2026-06", to: "2026-10", tone: "ended" },
-          ]}
-        />
-      </Example>
-      <Example
-        components={["AdsTxtPreview"]}
-        note="The first lines of a site's ads.txt. The MANAGERDOMAIN line is marked; seller lines of the networks in highlight read brighter; comments are quiet. Long lines wrap. Used by /ad-network-checker."
-        source="components/ad-networks/ads-txt-preview.tsx"
-        title="ads.txt preview"
-        usage={`<AdsTxtPreview text={preview} highlight={["mediavine.com"]} more={144} fileHref="https://example.com/ads.txt" label="First lines of the ads.txt file" />`}
-      >
-        <AdsTxtPreview
-          fileHref="https://example.com/ads.txt"
-          highlight={["mediavine.com"]}
-          label="First lines of the ads.txt file"
-          more={144}
-          text={[
-            "# Example ads.txt",
-            "managerdomain=mediavine.com",
-            "ownerdomain=example.com",
-            "mediavine.com, 17cdf62bd5a2cfb18c8ef7ff289b6eee, DIRECT, 1363c924529b3998",
-            "rubiconproject.com, 16928, RESELLER, 0bfd66d529a55807",
-            "appnexus.com, 3626, DIRECT, f5ab79cb980f11d1",
-          ].join("\n")}
-        />
       </Example>
     </>
   );

@@ -312,33 +312,3 @@ export const getSitemapPages = memo(async (slugs: string[]) => {
   );
   return result.rows.map((row) => ({ slug: row.slug, updated_at: iso(row.updated_at) }));
 });
-
-export type ToolPage = RegistryPage & {
-  /** The h1, which may mark words like directory titles do. */
-  title: string;
-  card_name: string;
-  card_description: string;
-};
-
-const readToolRow = memo(async (slug: string) => {
-  const result = await query<Row & Pick<ToolPage, "title" | "card_name" | "card_description">>(
-    `select page.id::text, page.slug, page.page_family, page.label, page.meta_title,
-      page.meta_description, page.is_published, page.is_indexable, page.published_at,
-      page.updated_at, page.cover_image_url, page.page_type,
-      tool.title, tool.card_name, tool.card_description
-    from public.stack127_tool_pages tool
-    join public.stack127_pages page on page.id = tool.page_id
-    where page.slug = $1 and page.page_family = 'tool' and page.is_published
-    limit 1`,
-    [slug],
-  );
-  const row = result.rows[0];
-  return row ? { ...row, ...toPage(row) } : null;
-});
-
-/** A published tool page with its h1, or a 404. */
-export async function requireToolPage(slug: string): Promise<ToolPage> {
-  const row = await readToolRow(slug);
-  if (!row) notFound();
-  return resolvePageText(row);
-}
