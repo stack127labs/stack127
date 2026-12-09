@@ -34,9 +34,13 @@ type View =
 /** A check to run: a new object each time, so checking the same site again runs again. */
 type Request = { site: string; focus: boolean } | null;
 
-type Props = { logos: Logos; nichePages: string[] };
+/** What each network asks for to join, as shown on its page. Null when it publishes nothing. */
+type JoinRules = Record<string, string | null>;
 
-const example = "bloxodes.com";
+type Props = { logos: Logos; joinRules: JoinRules; nichePages: string[] };
+
+// One site each for a managed network, a big premium network and a self-serve one.
+const examples = ["bloxodes.com", "recipetineats.com", "armyrecognition.com"];
 
 const messages = {
   invalid: "Enter a website like example.com.",
@@ -115,7 +119,7 @@ function FromUrl(props: Props) {
   return <Tool {...props} site={site ?? legacy} />;
 }
 
-function Tool({ logos, nichePages, site }: Props & { site: string | null }) {
+function Tool({ logos, joinRules, nichePages, site }: Props & { site: string | null }) {
   const [value, setValue] = useState(site ?? "");
   // A ?site= link starts checking on the first render, so it shows "Checking…", not the idle hint.
   const [request, setRequest] = useState<Request>(() =>
@@ -212,13 +216,19 @@ function Tool({ logos, nichePages, site }: Props & { site: string | null }) {
 
       {view.kind === "idle" && !busy ? (
         <p className="text-sm text-muted">
-          <button
-            className={cx("cursor-pointer", textLink)}
-            onClick={() => check(example)}
-            type="button"
-          >
-            Try {example}
-          </button>
+          Try{" "}
+          {examples.map((example, index) => (
+            <Fragment key={example}>
+              {index ? ", " : null}
+              <button
+                className={cx("cursor-pointer", textLink)}
+                onClick={() => check(example)}
+                type="button"
+              >
+                {example}
+              </button>
+            </Fragment>
+          ))}
         </p>
       ) : null}
 
@@ -232,7 +242,13 @@ function Tool({ logos, nichePages, site }: Props & { site: string | null }) {
           className="flex flex-col gap-5 rounded-lg border border-line bg-surface p-5 md:p-6"
         >
           {view.kind === "found" ? (
-            <Found answer={answer} logos={logos} nichePages={nichePages} site={view.site} />
+            <Found
+              answer={answer}
+              joinRules={joinRules}
+              logos={logos}
+              nichePages={nichePages}
+              site={view.site}
+            />
           ) : (
             <div className="flex flex-col gap-1">
               <h2
@@ -279,11 +295,13 @@ function NetworkNames({ networks }: { networks: CheckerNetwork[] }) {
 function Found({
   site,
   logos,
+  joinRules,
   nichePages,
   answer,
 }: {
   site: CheckerSite;
   logos: Logos;
+  joinRules: JoinRules;
   nichePages: string[];
   answer: RefObject<HTMLHeadingElement | null>;
 }) {
@@ -293,6 +311,10 @@ function Found({
   const seen = current.some((network) => network.status === "live");
   const checked = formatDay(site.checked, true);
   const niche = site.niche;
+  // The next step: the network running the site's ads, filtered to sites in the same niche.
+  const lead =
+    current.find((network) => network.manager && network.status === "live") ??
+    current.find((network) => network.status === "live");
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -337,6 +359,11 @@ function Found({
                 </Link>
                 {network.manager ? (
                   <span className="text-sm text-muted"> · Manages ads</span>
+                ) : null}
+                {network.status !== "ended" && joinRules[network.slug] ? (
+                  <span className="block text-sm text-muted">
+                    To join: {joinRules[network.slug]}
+                  </span>
                 ) : null}
               </span>
               <span className="flex flex-wrap items-center gap-x-3 text-sm sm:contents">
@@ -406,6 +433,22 @@ function Found({
         />
         <AhrefsCredit />
       </div>
+
+      {lead && niche ? (
+        <p className="text-sm">
+          <Link
+            className={cx("font-medium", textLink)}
+            href={`/ad-networks/${lead.slug}?niche=${niche.slug}`}
+            prefetch={false}
+          >
+            See other {niche.name.toLowerCase()} sites on {lead.name}
+          </Link>
+          <span aria-hidden className="text-muted">
+            {" "}
+            →
+          </span>
+        </p>
+      ) : null}
     </>
   );
 }

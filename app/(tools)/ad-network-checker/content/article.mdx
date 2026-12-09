@@ -1,0 +1,17 @@
+## How we know which networks a site runs
+
+Every site that sells ads should publish an ads.txt file, at an address like `bloxodes.com/ads.txt`. It's a public list of every company allowed to sell that site's ad space. We read that file and match its lines to the {props.networks} ad networks we track. For some networks we also look for their ad code on the site's pages, which shows the network is serving ads, not just listed.
+
+Many sites hand their whole ad setup to one company, and their ads.txt says so in a manager line. When it does, that network gets the **Manages ads** label. It's usually a managed network like Mediavine or Raptive, and the other networks in the file are often its partners rather than separate deals.
+
+## What Live, Not seen lately and Ended mean
+
+**Live** means our latest check found the network on the site. **Not seen lately** means the site still lists it, but our recent checks couldn't confirm it again, so treat it as uncertain. **Ended** means it's gone from the site, with the month we noticed. **Since** is when we first confirmed a network. The site may have run it before we started checking.
+
+## What the checker can't tell you
+
+It only knows the {props.sites} sites we track. A new site, a site without an ads.txt file, or a site that only works with networks we don't follow won't show up. That doesn't mean it has no ads. It also can't see earnings. A network on a site tells you the network accepted it, not how much it pays.
+
+## Use it to plan your next network
+
+The most useful thing to check isn't a big site. It's a site like yours. If gaming sites your size run Journey, Journey is a realistic next step for you. Open the network to see what it asks for to join, then filter its sites by your niche. The [niches page](/ad-networks/niches) shows which networks lead each niche, and the [directory](/ad-networks) lists all of them.
