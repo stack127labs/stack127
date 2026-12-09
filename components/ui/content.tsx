@@ -28,7 +28,9 @@ export function ProseTable(props: ComponentProps<"table">) {
 /** A link in reading text. Site paths use client navigation; other links are plain. */
 export function ProseLink({ href = "", children, ...props }: ComponentProps<"a">) {
   return href.startsWith("/") ? (
-    <Link href={href}>{children}</Link>
+    <Link href={href} {...props}>
+      {children}
+    </Link>
   ) : (
     <a href={href} {...props}>
       {children}
