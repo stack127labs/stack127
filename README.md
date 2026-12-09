@@ -14,6 +14,24 @@ npm run art      # draw marker art from art/*.spec.json into .svg and .ts
 npm run bars:check  # section bar tests, and no page matches two bars (also runs before every build)
 ```
 
+### Dev server on the MacBook Pro
+
+On the MacBook Pro the dev server runs as a LaunchAgent, so it starts at login and comes back by
+itself after a crash or when `npm run build` stops it: http://100.91.14.95:3440. Don't run a
+second `npm run dev` there; port 3440 is taken. The plist is
+`scripts/dev-server/com.ravitejaknts.stack127ui-dev.plist`. Install or update it with:
+
+```sh
+mkdir -p ~/.local/state/stack127ui-dev
+cp scripts/dev-server/com.ravitejaknts.stack127ui-dev.plist ~/Library/LaunchAgents/
+launchctl bootout gui/$(id -u)/com.ravitejaknts.stack127ui-dev 2>/dev/null
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.ravitejaknts.stack127ui-dev.plist
+```
+
+Restart it with `launchctl kickstart -k gui/$(id -u)/com.ravitejaknts.stack127ui-dev`. Logs:
+`~/.local/state/stack127ui-dev/dev.log`. It is on the automation dashboard as
+`macbook-pro/com.ravitejaknts.stack127ui-dev`.
+
 Settings: copy `.env.example` to `.env.local`. Search engines are blocked (`noindex`, `robots.txt` disallow) until `SITE_INDEXING=true`.
 
 ## How it is organized

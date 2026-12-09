@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The stack127 redesign dev server on the MacBook Pro (port 3440, on Tailscale at
+  http://100.91.14.95:3440). Starts at login; KeepAlive restarts it after a crash or when a
+  build stops it. Install: README.md, "Dev server". Rules: cockpit workflow/runners.md.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.ravitejaknts.stack127ui-dev</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/ravitejaknts/.local/bin/node</string>
+    <string>/Users/ravitejaknts/Projects/stack127UI/node_modules/next/dist/bin/next</string>
+    <string>dev</string>
+    <string>-H</string>
+    <string>0.0.0.0</string>
+    <string>-p</string>
+    <string>3440</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/ravitejaknts/Projects/stack127UI</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/Users/ravitejaknts/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>HOME</key>
+    <string>/Users/ravitejaknts</string>
+    <key>NODE_OPTIONS</key>
+    <string>--max-old-space-size=3072</string>
+    <key>NEXT_TELEMETRY_DISABLED</key>
+    <string>1</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>15</integer>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>Nice</key>
+  <integer>5</integer>
+  <key>StandardOutPath</key>
+  <string>/Users/ravitejaknts/.local/state/stack127ui-dev/dev.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/ravitejaknts/.local/state/stack127ui-dev/dev.log</string>
+</dict>
+</plist>
