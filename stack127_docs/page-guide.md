@@ -27,6 +27,23 @@ were on stack127.
 **Info pages** (About, Privacy, Terms) are the exception: their text is copied from stack127
 word for word. They hold promises and legal meaning, so nothing gets cut.
 
+## Rebuild, don't port
+
+We are moving away from stack127's pages, not copying them. stack127 is a reference for what the
+data means and which addresses exist, never for sections, components, or copy. Matching "the same
+data as live" is how the first checker and the first niche pages came out cluttered.
+
+Every page gets a written spec before it is built, and the owner approves it. The spec says:
+
+- **Sections**, in order, and exactly what each one shows. Anything not listed is not built.
+- **Cuts**: what the stack127 version has that we leave out.
+- **Text budget**: e.g. a one-sentence description, labels of a few words, at most N words before
+  the main content, an FAQ of at most 3 short answers or no article at all.
+- **Look**: which finished page to match, and which components to use.
+- **Text**: every visible line, so the owner can read the whole page's copy at once.
+
+The builder builds the spec and lists anything extra as a suggestion instead of building it.
+
 ## Text changes need the owner's OK
 
 When a page moves over, every change to its visible text is listed for the owner as old → new,
