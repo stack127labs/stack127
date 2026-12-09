@@ -51,11 +51,11 @@ visitors see. Never hide content on small screens (no `hidden`/`max-md:hidden` o
 columns that disappear). Stack it instead: a table row puts its extra values under the main cell
 on phones. Hiding chrome (a long pagination list, a duplicate nav) is fine.
 
-## Text changes need the owner's OK
+## Report every visible change
 
-When a page moves over, every change to its visible text is listed for the owner as old → new,
-including removed text, before the work is pushed. Design choices that change what a visitor sees
-(a removed button, a hidden breadcrumb, a new sort order) are listed the same way.
+When a page moves over or changes, the builder lists every change to its visible text as old → new,
+including removed text, and every design choice a visitor will notice. The lead decides and the
+owner reviews the finished page (see `lead-guide.md`).
 
 ## Page patterns
 
