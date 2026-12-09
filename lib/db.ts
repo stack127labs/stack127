@@ -34,7 +34,18 @@ function databaseUrl() {
       "DATABASE_POOLER_URL or DATABASE_URL is required: add .env.database locally, or set it on the host.",
     );
   }
-  return url;
+  // pg lets an `options` parameter in the URL replace the pool's `options`, which would drop
+  // the read-only setting below. Remove it, so read-only always applies.
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(
+      "The database URL could not be read. Check DATABASE_POOLER_URL / DATABASE_URL.",
+    );
+  }
+  parsed.searchParams.delete("options");
+  return parsed.toString();
 }
 
 // One pool per process, kept across dev reloads.
