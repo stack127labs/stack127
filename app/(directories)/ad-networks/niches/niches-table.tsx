@@ -2,23 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import {
-  Button as AriaButton,
-  ComboBox,
-  Group,
-  Input,
-  Label,
-  ListBox,
-  ListBoxItem,
-  Popover,
-} from "react-aria-components";
 import { NetworkLogo } from "@/components/ad-networks/network-card";
 import { NicheIcon } from "@/components/ad-networks/niche-icon";
-import { Check, ChevronDown, X } from "@/components/icons";
 import { ChoiceGroup } from "@/components/ui/choices";
 import { type Column, DataTable } from "@/components/ui/data-table";
-import { Select } from "@/components/ui/select";
-import { controlBox, cx, labelText, popoverBox } from "@/components/ui/styles";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { cx } from "@/components/ui/styles";
+import { TextField } from "@/components/ui/text-field";
 import { formatPercent, shortNetworkName } from "@/lib/ad-networks/format";
 import type { AdNetworkNicheSlug } from "@/lib/ad-networks/niches";
 
@@ -43,8 +33,6 @@ export type NicheNetwork = {
 };
 
 type Filters = { hide: string[]; traffic: string };
-
-const ADSENSE = "google-adsense";
 
 /**
  * Monthly traffic ranges. A network drops out when its minimum is above the top of the range;
@@ -175,68 +163,6 @@ const stacked = cx(
   "max-md:[&_tbody_tr:last-child]:border-b-0",
 );
 
-/** A multi-select of networks to hide, with type-to-filter. */
-function HideNetworks({
-  networks,
-  value,
-  onChange,
-}: {
-  networks: NicheNetwork[];
-  value: string[];
-  onChange: (value: string[]) => void;
-}) {
-  return (
-    <ComboBox
-      allowsEmptyCollection
-      className="flex w-64 min-w-0 flex-col gap-1.5 max-sm:w-full"
-      defaultItems={networks.map((network) => ({ id: network.slug, ...network }))}
-      menuTrigger="focus"
-      onChange={(keys) => onChange(keys.map(String))}
-      selectionMode="multiple"
-      value={value}
-    >
-      <Label className={labelText}>Hide networks</Label>
-      <Group
-        className={cx(
-          controlBox,
-          "flex h-9 items-center data-focus-within:border-accent-text data-focus-within:ring-2 data-focus-within:ring-accent-text/25",
-        )}
-      >
-        <Input
-          autoComplete="off"
-          className="h-full min-w-0 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-faint sm:text-[0.9375rem]"
-          placeholder="Search networks"
-        />
-        <AriaButton className="grid h-full w-9 place-items-center text-faint outline-none">
-          <ChevronDown aria-hidden className="size-4" />
-        </AriaButton>
-      </Group>
-      <Popover
-        className={cx(popoverBox, "min-w-(--trigger-width) p-1")}
-        offset={4}
-        placement="bottom start"
-      >
-        <ListBox className="max-h-72 outline-none">
-          {(network: NicheNetwork & { id: string }) => (
-            <ListBoxItem
-              className="group flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-fg outline-none data-focused:bg-surface-2"
-              id={network.id}
-              textValue={network.name}
-            >
-              <NetworkLogo name={network.name} size="sm" src={network.logo} />
-              <span className="min-w-0 flex-1 truncate">{network.name}</span>
-              <Check
-                aria-hidden
-                className="size-4 shrink-0 text-accent-text opacity-0 group-data-selected:opacity-100"
-              />
-            </ListBoxItem>
-          )}
-        </ListBox>
-      </Popover>
-    </ComboBox>
-  );
-}
-
 /**
  * Every niche with its sites, its top three networks and the easiest of its networks to join.
  * Hiding networks or setting a traffic range re-ranks each row from the networks still in.
@@ -244,6 +170,7 @@ function HideNetworks({
 export function NichesTable({ rows, networks }: { rows: NicheRow[]; networks: NicheNetwork[] }) {
   const bySlug = useMemo(() => new Map(networks.map((n) => [n.slug, n])), [networks]);
   const [filters, setFilters] = useState<Filters>(none);
+  const [query, setQuery] = useState("");
 
   // A shared link's filters, after hydration, and the back and forward buttons.
   useEffect(() => {
@@ -302,87 +229,63 @@ export function NichesTable({ rows, networks }: { rows: NicheRow[]; networks: Ni
     });
   }, [bySlug, filters, rows]);
 
-  const active = filters.hide.length > 0 || filters.traffic !== "any";
-  const others = filters.hide.filter((slug) => slug !== ADSENSE);
+  const needle = query.trim().toLowerCase();
+  const shown = needle
+    ? tableRows.filter((row) => row.name.toLowerCase().includes(needle))
+    : tableRows;
+  const activeFilters = Number(filters.hide.length > 0) + Number(filters.traffic !== "any");
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <HideNetworks
-            networks={networks}
-            onChange={(hide) => update({ hide })}
-            value={filters.hide}
-          />
-          {bySlug.has(ADSENSE) ? (
+    <div className="flex flex-col gap-3">
+      <FilterBar
+        activeFilters={activeFilters}
+        count={
+          shown.length === rows.length
+            ? `${rows.length} niches`
+            : `${shown.length} of ${rows.length} niches`
+        }
+        filters={
+          <>
             <ChoiceGroup
-              choices={[{ value: ADSENSE, label: "Hide AdSense" }]}
-              className="[&_label]:h-9"
-              hideLabel
-              label="Hide AdSense"
+              choices={trafficRanges.map(({ value, label }) => ({ value, label }))}
+              hint="Networks that ask for more drop out."
+              label="Your monthly traffic"
+              look="chips"
+              onChange={(value) => update({ traffic: String(value) })}
+              value={filters.traffic}
+            />
+            <ChoiceGroup
+              choices={[...networks]
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((network) => ({ value: network.slug, label: shortNetworkName(network.name) }))}
+              label="Hide networks"
               look="chips"
               multiple
-              onChange={(value) =>
-                update({
-                  hide: (value as string[]).includes(ADSENSE)
-                    ? [...filters.hide, ADSENSE]
-                    : filters.hide.filter((slug) => slug !== ADSENSE),
-                })
-              }
-              value={filters.hide.includes(ADSENSE) ? [ADSENSE] : []}
+              onChange={(value) => update({ hide: value as string[] })}
+              value={filters.hide}
             />
-          ) : null}
-          <Select
-            className="w-44 max-sm:flex-1"
-            label="Your monthly traffic"
-            onChange={(traffic) => update({ traffic: traffic ?? "any" })}
-            options={trafficRanges.map(({ value, label }) => ({ value, label }))}
-            value={filters.traffic}
+          </>
+        }
+        onClearFilters={() => update(none)}
+        search={
+          <TextField
+            autoComplete="off"
+            hideLabel
+            label="Find a niche"
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Find a niche"
+            spellCheck={false}
+            type="search"
+            value={query}
           />
-          {active ? (
-            <button
-              className="h-9 rounded-sm px-1 text-sm text-muted hover:text-fg hover:underline hover:underline-offset-3 focus-visible:outline-2 focus-visible:outline-accent-text"
-              onClick={() => update(none)}
-              type="button"
-            >
-              Reset
-            </button>
-          ) : null}
-        </div>
-        {others.length ? (
-          <ul className="flex flex-wrap gap-2">
-            {others.map((slug) => {
-              const network = bySlug.get(slug);
-              if (!network) return null;
-              return (
-                <li key={slug}>
-                  <button
-                    aria-label={`Stop hiding ${network.name}`}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line-strong pr-2 pl-1 text-[0.8125rem] text-fg transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent-text"
-                    onClick={() => update({ hide: filters.hide.filter((s) => s !== slug) })}
-                    type="button"
-                  >
-                    <NetworkLogo
-                      className="rounded-full"
-                      name={network.name}
-                      size="sm"
-                      src={network.logo}
-                    />
-                    {shortNetworkName(network.name)}
-                    <X aria-hidden className="size-3.5 text-muted" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-      </div>
+        }
+      />
       <DataTable
         className={stacked}
         columns={columns}
         label="Ad networks by niche"
         rowKey="slug"
-        rows={tableRows}
+        rows={shown}
       />
     </div>
   );
