@@ -20,9 +20,10 @@ function fixture(t) {
   db.exec(`create table source_state(source_key text primary key, source_url text, etag text, last_modified text,
     candidate_count integer, completed_at text, last_status text, last_error text);
     create table publishers(id integer primary key, normalized_domain text unique, display_domain text,
-    first_seen_at text,last_discovered_at text,next_check_at text,verification_priority integer,created_at text,updated_at text);
+    first_seen_at text,last_discovered_at text,next_check_at text,verification_priority integer,created_at text,updated_at text,
+    check_tier text not null default 'new',tier_reason text,tier_updated_at text);
     create table publisher_sources(publisher_id integer,source_key text,source_url text,domain_as_supplied text,
-    license_attribution text,first_seen_at text,last_seen_at text,primary key(publisher_id,source_key));`);
+    license_attribution text,first_seen_at text,last_seen_at text,removed_at text,primary key(publisher_id,source_key));`);
   const store = createLocalDiscoveryStore(db);
   const warnings = [];
   const run = (failed, { unchanged = false, storageError = false } = {}) => {
@@ -69,6 +70,29 @@ test('failure history belongs to each source, not the overall job', async t => {
   assert.equal(await f.run(['one']), 0);
   assert.equal(await f.run(['two']), 0);
   assert.equal(await f.run(['one']), 0);
+});
+
+test('hourly reads ride out a short outage and turn red after a day without a complete read', async () => {
+  const hour = 3_600_000, start = Date.parse('2026-12-09T00:00:00Z');
+  const state = { one: { url: sources[0].url, completedAt: new Date(start).toISOString(), lastStatus: 'complete' } };
+  let clock = start + hour;
+  const run = () => runDiscoverySources({ sources: [sources[0]], state, graceMs: 24 * hour, now: () => clock,
+    processSource() { throw new Error('HTTP 503'); }, saveFailure() {}, saveSuccess() {}, log() {}, warn() {} });
+  assert.equal(await run(), 0);
+  clock = start + 2 * hour;
+  assert.equal(await run(), 0);
+  clock = start + 25 * hour;
+  assert.equal(await run(), 1);
+});
+
+test('sources not started before the time budget wait for the next run without failing', async () => {
+  const started = [], logged = [];
+  let clock = 0;
+  assert.equal(await runDiscoverySources({ sources, state: {}, deadline: 10, now: () => clock,
+    processSource(source) { started.push(source.key); clock = 20; return { source: source.key }; },
+    saveFailure() {}, saveSuccess() {}, log: line => logged.push(JSON.parse(line)), warn() {} }), 0);
+  assert.deepEqual(started, ['one']);
+  assert.deepEqual(logged.at(-1), { source: 'two', status: 'deferred', reason: 'time_budget' });
 });
 
 test('database writes and failure-state persistence errors always stop the run', async t => {

@@ -1,4 +1,5 @@
-import { nextCheckAt, relationshipAfterMiss, homepageConfirmationExpired } from "./verifier-store.mjs";
+import { HOMEPAGE_CONFIRMATION_METHODS, relationshipAfterMiss, homepageConfirmationExpired } from "./verifier-store.mjs";
+import { RUNNER_TIERS, adsTxtUnchanged, tierAfterCheck, tierNextCheckAt } from "./check-tiers.mjs";
 
 const SUCCESSFUL_OUTCOMES = new Set(["matched", "no_match", "no_ads_txt", "not_modified"]);
 
@@ -21,43 +22,64 @@ function placeholders(length) {
   return Array.from({ length }, () => "?").join(", ");
 }
 
-export function claimLocalPublishers(database, { limit, leaseMinutes, domains = [], uncheckedOnly = false }) {
+function runnerTiers(tier) {
+  if (!tier) return null;
+  if (!RUNNER_TIERS[tier]) throw new Error(`Unknown check tier runner: ${tier}`);
+  return RUNNER_TIERS[tier];
+}
+
+// Due rows for one runner. Each tier runner only sees its own tier, ordered by
+// how overdue it is. The new runner takes new sites first (by discovery
+// priority) but always keeps a quarter of its batch for miss follow-ups.
+function selectDue(database, { now, limit, domains, uncheckedOnly, tier, leased }) {
+  const tiers = runnerTiers(tier);
+  const due = domains.length ? "1 = 1" : "(next_check_at is null or next_check_at <= ?)";
+  const lease = leased ? "(lease_until is null or lease_until < ?)" : "1 = 1";
+  const query = (size, onlyTier, onlyNew, order) => size > 0 ? database.prepare(`
+      select id from publishers where ${lease} and ${due}
+        ${domains.length ? `and normalized_domain in (${placeholders(domains.length)})` : ""}
+        ${onlyTier ? "and check_tier = ?" : ""}
+        ${onlyNew ? "and last_check_outcome is null" : ""}
+      order by ${order} limit ?
+    `).all(...(leased ? [now] : []), ...(domains.length ? domains : [now]), ...(onlyTier ? [onlyTier] : []), size) : [];
+  if (!tiers) {
+    const order = "verification_priority desc, next_check_at asc, id";
+    // Reserve a quarter for new sites so recurring high-priority rechecks cannot starve them.
+    const rows = query(uncheckedOnly || domains.length ? limit : Math.max(1, Math.ceil(limit / 4)), null, uncheckedOnly || !domains.length, order);
+    if (!uncheckedOnly && !domains.length && rows.length < limit) {
+      const taken = new Set(rows.map(row => row.id));
+      rows.push(...query(limit - rows.length + taken.size, null, false, order).filter(row => !taken.has(row.id)).slice(0, limit - rows.length));
+    }
+    return rows;
+  }
+  if (tier !== "new") return query(limit, tiers[0], uncheckedOnly, "next_check_at asc, id");
+  const followups = uncheckedOnly ? [] : query(Math.max(1, Math.ceil(limit / 4)), "followup", false, "next_check_at asc, id");
+  const fresh = query(limit - followups.length, "new", uncheckedOnly, "verification_priority desc, next_check_at asc, id");
+  if (!uncheckedOnly && fresh.length + followups.length < limit) {
+    const taken = new Set(followups.map(row => row.id));
+    followups.push(...query(limit - fresh.length, "followup", false, "next_check_at asc, id").filter(row => !taken.has(row.id))
+      .slice(0, limit - fresh.length - followups.length));
+  }
+  return [...fresh, ...followups];
+}
+
+export function claimLocalPublishers(database, { limit, leaseMinutes, domains = [], uncheckedOnly = false, tier = null }) {
   const now = new Date().toISOString();
   const leaseUntil = new Date(Date.now() + leaseMinutes * 60_000).toISOString();
   database.exec("begin immediate");
   try {
-    const select = (size, onlyNew) => database.prepare(`
-      select id from publishers where (lease_until is null or lease_until < ?)
-        and (${domains.length ? "1 = 1" : "next_check_at is null or next_check_at <= ?"})
-        ${domains.length ? `and normalized_domain in (${placeholders(domains.length)})` : ""}
-        ${onlyNew ? "and last_check_outcome is null" : ""}
-      order by verification_priority desc, next_check_at asc, id limit ?
-    `).all(now, ...(domains.length ? domains : [now]), size);
-    const lease = rows => {
-      if (rows.length) database.prepare(`update publishers set lease_until = ?, updated_at = ?
-        where id in (${placeholders(rows.length)})`).run(leaseUntil, now, ...rows.map(row => row.id));
-    };
-    // Reserve a quarter for new sites so recurring high-priority rechecks cannot starve them.
-    const rows = select(uncheckedOnly || domains.length ? limit : Math.max(1, Math.ceil(limit / 4)), uncheckedOnly || !domains.length);
-    lease(rows);
-    if (!uncheckedOnly && !domains.length && rows.length < limit) {
-      const rest = select(limit - rows.length, false);
-      lease(rest); rows.push(...rest);
-    }
+    const rows = selectDue(database, { now, limit, domains, uncheckedOnly, tier, leased: true });
+    if (rows.length) database.prepare(`update publishers set lease_until = ?, updated_at = ?
+      where id in (${placeholders(rows.length)})`).run(leaseUntil, now, ...rows.map(row => row.id));
     database.exec("commit");
     return rows.map(row => parsePublisher(database.prepare("select * from publishers where id = ?").get(row.id), database));
   } catch (error) { database.exec("rollback"); throw error; }
 }
 
-export function selectLocalPublishers(database, { limit, domains = [], uncheckedOnly = false }) {
+export function selectLocalPublishers(database, { limit, domains = [], uncheckedOnly = false, tier = null }) {
   const now = new Date().toISOString();
-  const rows = database.prepare(`select * from publishers
-    where (${domains.length ? "1 = 1" : "next_check_at is null or next_check_at <= ?"})
-      ${domains.length ? `and normalized_domain in (${placeholders(domains.length)})` : ""}
-      ${uncheckedOnly ? "and last_check_outcome is null" : ""}
-    order by verification_priority desc, next_check_at asc, id limit ?
-  `).all(...(domains.length ? domains : [now]), limit);
-  return rows.map(row => parsePublisher(row, database));
+  return selectDue(database, { now, limit, domains, uncheckedOnly, tier, leased: false })
+    .map(row => parsePublisher(database.prepare("select * from publishers where id = ?").get(row.id), database));
 }
 
 function publisherStatus(outcome) {
@@ -155,6 +177,8 @@ export function saveLocalVerification(database, publisher, result) {
   database.exec("begin immediate");
   try {
     const existing = database.prepare("select * from relationships where publisher_id = ?").all(publisher.id);
+    // Tier inputs come from the stored row, which also holds the previous ads.txt hash.
+    const stored = database.prepare("select check_tier, ads_txt_hash, last_check_outcome from publishers where id = ?").get(publisher.id) ?? {};
     const conclusive = SUCCESSFUL_OUTCOMES.has(result.outcome) && !result.inconclusiveNetworkIds?.length;
     const failures = conclusive ? 0 : (publisher.consecutive_failures ?? 0) + 1;
     const positive = result.matches?.confirmed ?? [];
@@ -165,10 +189,8 @@ export function saveLocalVerification(database, publisher, result) {
     ]);
     // Unknown evidence never adds misses; old confirmation expires below.
     const protectedIds = new Set([...positiveIds, ...(result.inconclusiveNetworkIds ?? []).map(String)]);
-    const missingActive = existing.filter((relationship) =>
-      new Set(["confirmed", "stale"]).has(relationship.status)
-      && !protectedIds.has(String(relationship.ad_network_id))
-    );
+    const activeBefore = new Set(existing.filter(relationship => ["confirmed", "stale"].includes(relationship.status))
+      .map(relationship => String(relationship.ad_network_id)));
 
     if (result.outcome === "not_modified") {
       if ((result.unchangedNetworkIds ?? []).length) {
@@ -198,10 +220,19 @@ export function saveLocalVerification(database, publisher, result) {
       }
     }
 
-    const defaultNext = nextCheckAt(result.inconclusiveNetworkIds?.length ? "temporary_error" : result.outcome, Math.max(0, failures - 1), new Date(result.checkedAt));
-    const relationshipNext = missingActive.length && conclusive
-      ? new Date(new Date(result.checkedAt).getTime() + (missingActive.some((item) => item.consecutive_misses >= 1) ? 24 : 48) * 3_600_000)
-      : null;
+    // Relationships as saved by this check decide follow-ups and never-listed sites.
+    const after = database.prepare(`select
+        coalesce(max(status in ('confirmed','stale') and consecutive_misses > 0), 0) followup,
+        coalesce(max(status in ('confirmed','stale') or first_confirmed_at is not null), 0) listed,
+        coalesce(max(status = 'confirmed' and verification_method in (${placeholders(HOMEPAGE_CONFIRMATION_METHODS.length)})), 0) homepage
+      from relationships where publisher_id = ?`).get(...HOMEPAGE_CONFIRMATION_METHODS, publisher.id);
+    const outcome = result.inconclusiveNetworkIds?.length ? "temporary_error" : result.outcome;
+    const { tier, reason } = tierAfterCheck({
+      previousTier: stored.check_tier, outcome, conclusive,
+      changed: !adsTxtUnchanged(stored, result) || positive.some(match => !activeBefore.has(String(match.networkId))),
+      everListed: Boolean(after.listed), followupPending: Boolean(after.followup), homepageBound: Boolean(after.homepage),
+    });
+    const next = tierNextCheckAt({ tier, outcome, conclusive, failures, checkedAt: result.checkedAt });
     database.prepare(`
       update publishers set
         last_checked_at = ?, check_status = ?, check_attempt_count = check_attempt_count + 1,
@@ -210,7 +241,9 @@ export function saveLocalVerification(database, publisher, result) {
         ads_txt_hash = coalesce(?, ads_txt_hash),
         ads_txt_etag = coalesce(?, ads_txt_etag),
         ads_txt_last_modified = coalesce(?, ads_txt_last_modified),
-        next_check_at = ?, lease_until = null, updated_at = ?
+        next_check_at = ?, lease_until = null, updated_at = ?,
+        tier_updated_at = case when check_tier = ? then tier_updated_at else ? end,
+        check_tier = ?, tier_reason = ?
       where id = ?
     `).run(
       result.checkedAt,
@@ -223,8 +256,9 @@ export function saveLocalVerification(database, publisher, result) {
       result.sha256 ?? null,
       result.etag ?? null,
       result.lastModified ?? null,
-      (relationshipNext ?? defaultNext).toISOString(),
+      next.toISOString(),
       result.checkedAt,
+      tier, result.checkedAt, tier, reason,
       publisher.id,
     );
     if (result.homepageFacts) {

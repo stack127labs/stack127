@@ -41,7 +41,8 @@ lock_jobs() {
   local locks=("$data/launch-directory-metrics.lock" "$data/cache-worker.lock")
   # Include future existing ad-network locks as well as every current job, even
   # on a new install before its first run has created the lock file.
-  for name in verification snapshot platform domain-age ads-txt-summary discovery publisher-names traffic backup; do
+  for name in sync verification verification-new verification-hot verification-warm verification-cold verification-frozen \
+    discovery-sellers snapshot platform domain-age domain-rating ads-txt-summary discovery publisher-names traffic backup; do
     locks+=("$lock_tmp/adn-$name.lock")
   done
   for lock in "$lock_tmp"/adn-*.lock; do [[ ! -e "$lock" ]] || locks+=("$lock"); done

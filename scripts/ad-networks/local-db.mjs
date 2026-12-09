@@ -8,6 +8,7 @@ import { IDENTITY_CATALOG_VERSION, networkIdentities } from "./network-identitie
 
 import { mergeRetiredLocalNetworks } from "./merge-identities.mjs";
 import { assertLocalCatalog,localCatalogProblems,newerCatalog } from './identity-catalog.mjs';
+import { migrateCheckTiers } from './check-tiers.mjs';
 
 export const defaultLocalDatabasePath = resolve(
   process.env.AD_NETWORK_DB_PATH ?? `${homedir()}/.local/share/stack127/ad-networks.sqlite`,
@@ -218,6 +219,16 @@ export function openLocalDatabase(path = defaultLocalDatabasePath, options = {})
   }
   if (!columns.has('domain_rating')) database.exec('alter table publishers add column domain_rating integer check(domain_rating is null or (domain_rating between 0 and 100 and typeof(domain_rating)=\'integer\'))');
   if (!columns.has('domain_rating_checked_on')) database.exec('alter table publishers add column domain_rating_checked_on text');
+  // Check tiers: rows from any insert path start in 'new' until their first check.
+  if (!columns.has('check_tier')) database.exec(`alter table publishers add column check_tier text not null default 'new'
+    check (check_tier in ('new','followup','hot','warm','cold','frozen'))`);
+  if (!columns.has('tier_reason')) database.exec('alter table publishers add column tier_reason text');
+  if (!columns.has('tier_updated_at')) database.exec('alter table publishers add column tier_updated_at text');
+  const sourceColumns = new Set(database.prepare('pragma table_info(publisher_sources)').all().map(row => row.name));
+  // Set when a seller file stops listing the domain; cleared if it returns.
+  if (!sourceColumns.has('removed_at')) database.exec('alter table publisher_sources add column removed_at text');
+  database.exec(`create index if not exists publishers_tier_queue_idx on publishers (check_tier, next_check_at, id);
+    create index if not exists publisher_sources_active_idx on publisher_sources (source_key, removed_at, publisher_id);`);
   database.exec(`create table if not exists enrichment_state (
     publisher_id integer not null references publishers(id), kind text not null,
     status text not null, checked_at text not null, retry_at text, data text not null default '{}',
@@ -227,7 +238,7 @@ export function openLocalDatabase(path = defaultLocalDatabasePath, options = {})
     create table if not exists seller_names (network_slug text not null, seller_id text not null,
     domain text not null, name text not null, source_url text not null,
     primary key(network_slug,seller_id,domain));`);
-  try {seedNetworks(database);}catch(error){database.close();throw error;}
+  try {seedNetworks(database);migrateCheckTiers(database);}catch(error){database.close();throw error;}
   return database;
 }
 

@@ -16,9 +16,12 @@ export function homepageEvidenceTime(relationship) {
   return times.length ? Math.min(...times) : null;
 }
 
+// Methods whose confirmation needs fresh homepage evidence within 30 days.
+export const HOMEPAGE_CONFIRMATION_METHODS = ["ads_txt_and_adsense_account", "ads_txt_and_page_signature", "page_signature"];
+
 export function homepageConfirmationExpired(relationship, checkedAt) {
   if (relationship.status !== "confirmed"
-    || !["ads_txt_and_adsense_account", "ads_txt_and_page_signature", "page_signature"].includes(relationship.verification_method)) return false;
+    || !HOMEPAGE_CONFIRMATION_METHODS.includes(relationship.verification_method)) return false;
   const evidenceTime = homepageEvidenceTime(relationship);
   return evidenceTime === null || Date.parse(checkedAt) - evidenceTime >= HOMEPAGE_CONFIRMATION_MAX_AGE_MS;
 }

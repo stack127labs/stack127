@@ -247,8 +247,10 @@ export function applySqliteCorrection(db, plan) {
         row.last_missed_at,typeof row.evidence === 'string' ? row.evidence : JSON.stringify(row.evidence));
     if (update.changes !== 1) throw new Error('Relationship changed during live check; rerun correction');
     restored += update.changes;
-    db.prepare('update publishers set verification_priority=100,next_check_at=?,updated_at=? where id=?')
-      .run(new Date().toISOString(),new Date().toISOString(),row.publisher_id);
+    // The new-tier runner checks corrected sites within the hour.
+    db.prepare(`update publishers set verification_priority=100,next_check_at=?,updated_at=?,
+      check_tier='new',tier_reason='homepage_correction',tier_updated_at=? where id=?`)
+      .run(new Date().toISOString(),new Date().toISOString(),new Date().toISOString(),row.publisher_id);
   }
   return { restored, queued: restored };
 }

@@ -6,20 +6,22 @@ The jobs run as plain cron on the OVH server and write straight to the productio
 
 | Job | Schedule, UTC | Work |
 | --- | --- | --- |
-| Site checks | Every 5 minutes, about every 15 in practice | Up to 500 sites or five minutes per batch, then sync and revalidate |
+| Seller files, then new-site checks | Hourly :40 | Read every enabled `sellers.json` file (10-minute budget), then check the NEW tier and miss follow-ups (1,000 sites, 15 minutes) |
+| HOT, WARM, COLD, FROZEN checks | Hourly :41, :42, :43, :44 | One runner per tier; see [Check tiers](#check-tiers) |
+| Sync | Hourly :10 | Send every changed SQLite row to production and revalidate |
 | Daily counts | Daily 00:10 | Current UTC counts; no history backfill |
 | Platform and favicon | Daily 01:00 | Missing, retryable, or 30-day-old homepage facts |
 | Domain age | Daily 02:00 | New registrations and due retries, with existing registry limits |
 | ads.txt summary | Daily 03:00 | Missing summaries and due failures; reuse verifier summaries |
 | Backup | Daily 05:00 | Consistent daily SQLite backup, seven retained copies |
-| Discovery | Tuesday 04:00 | Active recurring sources; paused sources stay paused |
+| Discovery | Tuesday 04:00 | Active recurring sources other than seller files; paused sources stay paused |
 | Publisher/business names | Wednesday 04:00 | Refresh permitted official seller feeds |
 | Traffic | Day 5, 04:00 | Latest complete dated CrUX snapshot |
 | Niche sorting, homelab | Daily 06:00 (11:30 IST) | Up to 3,000 unsorted sites, 100 per model batch; failed batches shrink to 50, then 25 |
 
-The crontab and its wrapper are [`scripts/ad-networks/ovh/`](../../scripts/ad-networks/ovh/). One session-level PostgreSQL advisory lock lets only one heavy job run at a time. A scheduled job that finds it taken retries every minute for up to 6 hours, and verification steps aside while one waits. `flock` stops the same job from starting twice. Site-based enrichment stops admitting work after 30 minutes or 5,000 sites. Source-feed jobs need a complete feed and have an outer timeout. Existing host limits remain authoritative.
+The crontab and its wrapper are [`scripts/ad-networks/ovh/`](../../scripts/ad-networks/ovh/). One session-level PostgreSQL advisory lock lets only one heavy job run at a time. A daily or weekly job that finds it taken retries every minute for up to 6 hours. Hourly jobs never wait and never step aside: the tier runners and the seller-file read only write SQLite, and the hourly sync publishes them. If the sync lock is taken, the sync holding it, or the next hourly one, sends the same rows. `flock` stops the same job from starting twice. Site-based enrichment stops admitting work after 30 minutes or 5,000 sites. Source-feed jobs need a complete feed and have an outer timeout. Existing host limits remain authoritative.
 
-`node --experimental-strip-types scripts/ad-networks/refresh.mjs --job <job> --environment development` prints the full collector, sync, and revalidation plan without changing anything. `--apply` runs it. Production additionally requires `--environment production --confirm stack127-production`. Every scheduled run ends with a consistent reviewed sync and an authenticated on-demand origin revalidation. Completed checkpoints are still synced when a collector fails. Discovery logs one isolated source failure as a warning and succeeds if another source completed; all sources failing or the same source failing on consecutive runs fails the job. Source status persists in SQLite `source_state` (or the existing JSON state file for PostgreSQL discovery). A successful HTTP 304 clears failure status while preserving feed metadata. Database write failures always fail. Other collector failures still fail the run. A failed sync or revalidation never reports success. Snapshots and backups also use this final pipeline. Normal operation has no separate human sync step.
+`node --experimental-strip-types scripts/ad-networks/refresh.mjs --job <job> --environment development` prints the full collector, sync, and revalidation plan without changing anything. `--apply` runs it. Production additionally requires `--environment production --confirm stack127-production`. Every daily and weekly run ends with a consistent reviewed sync and an authenticated on-demand origin revalidation. The hourly `sync` job does the same for the tier runners and the seller-file read, which only collect. Completed checkpoints are still synced when a collector fails. Discovery logs one isolated source failure as a warning and succeeds if another source completed; all sources failing or the same source failing on consecutive runs fails the job. The hourly seller-file read only fails once a source has gone 24 hours without a complete read, so a short outage stays a warning. Sources it could not start within its budget wait for the next hour, and each hour starts at a different source. Source status persists in SQLite `source_state` (or the existing JSON state file for PostgreSQL discovery). A successful HTTP 304 clears failure status while preserving feed metadata. Database write failures always fail. Other collector failures still fail the run. A failed sync or revalidation never reports success. Snapshots and backups also use this final pipeline. Normal operation has no separate human sync step.
 
 Sync's database triggers already queue `ad_networks:all` and affected page changes. The runner's extra revalidation immediately expires the origin data/page caches. It deliberately does not delete queued events. The existing Supabase cache worker verifies/purges the legacy host, or dispatches the Cloudflare static frontend refresh, before acknowledging events. In Cloudflare mode the public files update after that workflow completes. No collector publishes routes.
 
@@ -92,9 +94,9 @@ The exact URLs and stable source keys are in [`scripts/ad-networks/sources.mjs`]
 
 | Source | Refresh | Use | Terms and access |
 | --- | --- | --- | --- |
-| 28 enabled official `sellers.json` feeds | Weekly | `sellers[].domain` from publisher or both seller records | These are public machine-readable supply-chain files. The collector checks each starting host and redirected destination's `robots.txt`. A seller's business domain is only a lead. Large files are parsed as a stream. Taboola has a three-minute stream limit because its feed is substantially larger than the others. |
+| 28 enabled official `sellers.json` feeds | Hourly, conditional requests | `sellers[].domain` from publisher or both seller records | These are public machine-readable supply-chain files. The collector checks each starting host and redirected destination's `robots.txt`. A seller's business domain is only a lead. Large files are parsed as a stream. Taboola has a three-minute stream limit because its feed is substantially larger than the others. |
 | [EthicalAds publisher list](https://www.ethicalads.io/publishers/list/) | Weekly | External publisher links from the official curated list | The list creates candidates only. A current EthicalAds client tag must still be present before a relationship is confirmed. |
-| [Google seller JSON](https://realtimebidding.google.com/sellers.json) | Weekly | Transparent Google seller business domains | The file combines AdSense, Ad Manager, and AdMob. Its domains are candidates only and never establish an AdSense relationship. It is an official machine-readable endpoint, so the collector records a narrow robots exception because the separate robots endpoint times out. |
+| [Google seller JSON](https://realtimebidding.google.com/sellers.json) | Hourly, conditional requests | Transparent Google seller business domains | The file combines AdSense, Ad Manager, and AdMob. Its domains are candidates only and never establish an AdSense relationship. It is an official machine-readable endpoint, so the collector records a narrow robots exception because the separate robots endpoint times out. |
 | [Majestic Million CSV](https://downloads.majestic.com/majestic_million.csv) | Postponed | Domains newly appearing in the top million | Excluded from normal local runs. Enable later with `--include-majestic`. [CC BY 3.0](https://majestic.com/reports/majestic-million); keep the source attribution saved with each new sighting. |
 
 Eleven feeds are paused for scheduled use following runtime access checks on 2026-09-25 to 2026-09-28:
@@ -270,22 +272,63 @@ A positive parse requires a successful `text/plain` response. HTML, oversized bo
 
 | Result | Publisher state | Next check |
 | --- | --- | --- |
-| Confirmed match | `checked` | 7 days |
-| Valid file with no match | `checked` | 90 days, unless an existing relationship needs a follow-up |
-| Hard missing file | `checked` | 30 days, unless an existing relationship needs a follow-up |
+| Successful check | `checked` | The site's [check tier](#check-tiers) interval |
 | Unchanged file | `checked` | Reuses ads.txt-only evidence; homepage-dependent networks need a fresh homepage |
-| Timeout, DNS failure, `429`, or `5xx` | `unreachable` | 6 hours, 24 hours, 3 days, then 7 days |
-| Invalid domain or ads.txt response | `invalid` | 14 days for the response, 365 days for the domain |
+| Timeout, DNS failure, `429`, or `5xx` | `unreachable` | 6 hours, 24 hours, 3 days, 7 days, then the tier interval |
+| Invalid domain or ads.txt response | `invalid` | 14 days for the response, 365 days for the domain; never-listed sites move to FROZEN (90 days); listed sites at most 30 days |
 
 Domains previously stored with `robots_blocked` were requeued when this policy changed on 2026-09-26. New verification runs do not emit that outcome.
 
-One valid absence records a miss and keeps a confirmed relationship. A second valid absence at least 48 hours later marks it `stale`. A third valid absence spanning at least seven days marks it `ended`. Fetch failures never increase the miss counter. This includes homepage failures, HTTP blocks, timeouts, empty pages, oversized pages, and bot challenges returned with HTTP 200. An inconclusive homepage never adds an absence. At a check 30 days after its last successful homepage confirmation, a still-confirmed relationship becomes `stale`. It keeps its confirmation date, misses and end date. Weekly checks and the 6/24/72/168-hour retries allow several attempts within those 30 days. Only fresh positive evidence confirms it again. Independent manager evidence can still confirm a different network. Missing ads.txt authorization remains a valid absence even when a homepage cannot load.
+One valid absence records a miss, keeps a confirmed relationship, and moves the site to the follow-up tier, rechecked every 2 days. A second valid absence at least 48 hours later marks it `stale`. A third valid absence spanning at least seven days marks it `ended`; with 2-day follow-ups that is the fifth miss, about 8 days after the first. Fetch failures never increase the miss counter. This includes homepage failures, HTTP blocks, timeouts, empty pages, oversized pages, and bot challenges returned with HTTP 200. An inconclusive homepage never adds an absence. At a check 30 days after its last successful homepage confirmation, a still-confirmed relationship becomes `stale`. It keeps its confirmation date, misses and end date. Weekly checks and the 6/24/72/168-hour retries allow several attempts within those 30 days. Only fresh positive evidence confirms it again. Independent manager evidence can still confirm a different network. Missing ads.txt authorization remains a valid absence even when a homepage cannot load.
 
 The verifier records the homepage outcome, status, URL, reason, and affected networks. Inconclusive checks retry after 6 hours, 24 hours, 3 days, then 7 days. They do not advance the last successful check or the arrival observation. Public checked dates use `last_successful_check_at`; the internal `last_checked_at` remains the attempt time. Public checker relationships show `stale` with the last successful `last_confirmed_at`. Job summaries include `inconclusiveChecks` and `homepageFailures` by reason.
 
 The verifier saves the complete parsed ads.txt, its URL, hash and validators in SQLite check evidence. It never reconstructs a file from the truncated public preview. A conditional 304 reuses that parse and fetches a fresh homepage only when the parsed authorization needs one. A missing or incompatible cache gets one unconditional retry. A second 304 stays unknown for homepage-dependent networks. Compact sync excludes the parse cache. Each domain must start before the run deadline; admitted requests finish within their existing request timeouts, then unused leases are released. The crawler identity, 15-second request timeout, three bounded transport attempts, four workers, and host throttle stay unchanged. There are no proxies or challenge bypasses.
 
 Valid misses now keep a bounded `last_absence` record beside the original confirmation evidence. The compact PostgreSQL sync retains this record, the homepage outcome, and correction metadata. The platform job also leaves challenge pages unavailable. Positive evidence restores a stale relationship and clears its misses. A newly confirmed network is added without immediately ending another network because a site can use more than one program during a transition or by country.
+
+### Check tiers
+
+Since December 2026, every publisher row has a `check_tier`, a `tier_reason` and a `tier_updated_at` in SQLite. Each tier has its own hourly runner and `--limit`, so one tier can never take another tier's turn. Inside a tier, the most overdue site goes first. Site size, traffic and Domain Rating never choose a tier. The tiers are local; sync does not send them.
+
+| Tier | Who | Next check after a successful check | Runner |
+| --- | --- | --- | --- |
+| NEW | Never checked, added to or removed from any seller file, or queued by a homepage correction | Within the hour | `verification-new`, seller-file sightings first by discovery priority |
+| Follow-up | A listed network was missing at the last check | 2 days | `verification-new`, with a quarter of every batch kept for follow-ups |
+| HOT | Listed; first listed check, or ads.txt or a network changed | 7 days | `verification-hot` |
+| WARM | Listed; ads.txt unchanged since the previous check | 14 days | `verification-warm` |
+| COLD | Listed; ads.txt unchanged twice or more, and no homepage-confirmed network | 30 days | `verification-cold` |
+| FROZEN | Never listed with any network (no match, no ads.txt, or an invalid ads.txt) | 90 days | `verification-frozen` |
+
+After a successful check, an identical ads.txt (same hash, a 304, or still no file) moves a listed site one tier colder. Any change, including a newly confirmed network, moves it back to HOT. A site with a confirmed network that needs homepage evidence (AdSense and page-signature networks) stops at WARM: that confirmation turns `stale` at a check 30 days after its last homepage evidence, and a 30-day COLD check would leave one failed homepage fetch no retry. A missing network moves the site to follow-up until the network returns or ends, then to HOT. Listed means a confirmed or stale relationship now, or a confirmation in the past. Temporary errors keep their tier and the 6-hour to 7-day backoff, then use the tier interval. A listed site never waits more than 30 days for its next check. A FROZEN site found in a seller file goes back to NEW.
+
+The hourly seller-file read compares each complete file with the domains still listed for that source. Added or returning domains and removed domains go to NEW; `publisher_sources.removed_at` records a removal and is cleared if the domain returns. Unchanged domains are not written, so they cause no sync. A file is read fully before anything is saved, so a file that fails the shrink check changes nothing. For seller files, `last_seen_at` is now the time a domain was last added or returned.
+
+The tiers were filled once, in one transaction, the first time the new code opened the store: never checked went to NEW, a listed site with a pending miss to follow-up, never listed to FROZEN, a listed site with a successful check in the last 7 days to HOT, and every other listed site to WARM. Listed waits were capped at 30 days and follow-ups at 2 days. Seller entries already missing at their source's last complete read were marked removed without a recheck. A marker in `schema_meta` (`check_tiers_version`) stops it running twice. `scripts/ad-networks/check-tiers-report.mjs --local-database PATH` reads a store without writing: before the migration it previews these counts, afterwards it shows the stored tiers. `npm run ad-networks:local:status` also lists totals, due and week-overdue counts by tier.
+
+#### Capacity
+
+The old hourly runner checked 14,355 sites in its 24 ten-minute runs on December 8–9, 2026: about 600 per run, or 1 site a second with 4 workers. Each runner below collects from its minute until about :08 and leaves UTC :15–:39 to the [checkout updater](../../scripts/stack127/checkout/README.md). Per-run capacity is budget seconds × 0.25 × workers, capped by the limit.
+
+| Runner | Cron | Workers | Budget | Limit | Per run | Per day |
+| --- | --- | --- | --- | --- | --- | --- |
+| `verification-new` (after `discovery-sellers`) | :40 | 4 | 15 min | 1,000 | 900 | 21,600 |
+| `verification-hot` | :41 | 4 | 25 min | 1,500 | 1,500 | 36,000 |
+| `verification-warm` | :42 | 4 | 25 min | 1,500 | 1,500 | 36,000 |
+| `verification-cold` | :43 | 2 | 24 min | 750 | 720 | 17,280 |
+| `verification-frozen` | :44 | 2 | 23 min | 500 | 500 | 12,000 |
+
+Demand on OVH (December 9, 2026): 216,516 publishers, about 123,550 listed, 83,544 never related, and up to about 9,400 others. A site sits in one tier at a time, so each runner's worst case assumes every listed site (at most about 133,000) is in its tier:
+
+| Tier | Worst-case checks a day | Headroom |
+| --- | --- | --- |
+| HOT | 133,000 / 7 = 19,000 | 1.9× |
+| WARM | 133,000 / 14 = 9,500 | 3.8× |
+| COLD | 133,000 / 30 = 4,430 | 3.9× |
+| FROZEN | 93,000 / 90 = 1,030 | 11.6× |
+| NEW and follow-up | About 5% of listed sites change networks a month: about 6,200 sites, at most 5 follow-ups each over 8 days, so about 1,000 a day, plus a few hundred seller-file changes | Over 10× |
+
+The whole steady load is at most about 21,500 checks a day against 123,000 of capacity. The 87,965 overdue sites on December 9 split between HOT (checked in the last week) and WARM (older), with never-listed sites in FROZEN. Even if every one landed in one 36,000-a-day runner, the backlog clears in about 2.5 days; with HOT and WARM draining together it should take about 2. Peak load is 5 Node processes and 16 concurrent checks between :40 and :09, against 4 checks before. Recheck these numbers if the listed set passes 250,000 sites or the per-worker rate drops.
 
 ### Network identity maintenance
 
@@ -365,9 +408,9 @@ When a network changes its identity:
 
 ### Monitoring and recovery
 
-The worker writes its latest batch to `tmp/ad-networks/local-verification-summary.json` and records completed runs in SQLite. Use `npm run ad-networks:local:status -- --json` for legacy local work. For production, inspect `/srv/stack127-data/logs/verification.log` and `/srv/stack127-data/state/verification.json` on OVH. Review processed domains, outcomes, confirmed matches, review matches, and write failures. A large shift toward temporary or invalid results should stop a rollout before changing matching rules.
+The worker writes its latest batch to `tmp/ad-networks/local-verification-summary.json` and records completed runs in SQLite. Use `npm run ad-networks:local:status -- --json` for legacy local work. For production, inspect `/srv/stack127-data/logs/verification-<tier>.log` and `/srv/stack127-data/state/verification-<tier>.json` on OVH, for `new`, `hot`, `warm`, `cold` and `frozen`, plus `discovery-sellers.log` and `sync.log`. Review processed domains, outcomes, confirmed matches, review matches, and write failures. A large shift toward temporary or invalid results should stop a rollout before changing matching rules.
 
-SQLite uses WAL mode and commits each publisher with its relationships in one transaction. A database write failure releases that row's lease and fails the batch. A process interruption needs no cleanup; the lease expires. Discovery sources never remove domains, and verification preserves ended relationships as history. Back up the database file together with its WAL file or use SQLite's online backup command while workers are active.
+SQLite uses WAL mode and commits each publisher with its relationships in one transaction. A database write failure releases that row's lease and fails the batch. A process interruption needs no cleanup; the lease expires. Discovery never deletes domains or source records; a seller-file removal only sets `removed_at` and queues a recheck. Verification preserves ended relationships as history. Back up the database file together with its WAL file or use SQLite's online backup command while workers are active.
 
 ## Sync reviewed data to Supabase
 
@@ -564,7 +607,7 @@ SQLite `enrichment_state(kind='traffic').data` records the month, Google creator
 - Storage: `publishers.domain_rating` (integer 0–100 or null), `domain_rating_checked_on` (last successful UTC day), mirrored to `public.ad_network_publishers` by the existing incremental 500-row sync. Failed lookups keep both values; a separate `enrichment_state(kind='domain-rating')` checkpoint retries after 24 hours. Old snapshots without the columns leave target DR alone. Candidates are measured locally but become serving rows only after the existing reviewed-relationship admission.
 - Priority: never-checked confirmed/stale manager sites, other listed sites, other never-checked sites, then oldest successful checks older than 30 days. One request at a time, at least three seconds apart. Honor 429/Retry-After and stop on authentication failure or repeated rate limits. Budget 30 minutes, limit 500, at :05 during hours 07–23 UTC; at most 8,500 domains/day. OVH has 213,003 candidates, including 123,361 listed and 39,823 managed sites. Managed sites take about 5 days and full first coverage about 26 days before throttling or slow responses. Both Ahrefs jobs share a process-held SQLite request lock in `/srv/stack127-data/state/ahrefs.sqlite.lock` and durable state in `/srv/stack127-data/state/ahrefs.sqlite`. Each request commits its pacing reservation before HTTP starts. A 429 commits its cooldown before body cleanup or callbacks. A hard kill releases the lock and retains committed state; a kill before the cooldown commit retains only the pacing reservation. The job user must be able to write that directory. Stop both jobs before rolling out the new lock path, preserving the existing state file.
 - Env: add `AHREFS_API_KEY` to Infisical `stack127 /vps/ad-networks`. Cockpit's env sync writes `/srv/stack127-data/ad-networks.env`; there is no ad-network prepare-env step. Do not edit that file, the Mac mirrors, or the launch directory folder. This is a private job credential, never a build or public variable.
-- Migration: `20261114130000_ad_network_domain_rating.sql` adds PostgreSQL fields, private views and coverage, and excludes DR-only updates from frontend source revisions. Public pages now show per-site DR and network summaries with linked Ahrefs attribution. Collection finishes before one ordinary sync; DR never syncs after every lookup. Other writes retain their existing refresh behavior; DR-only changes queue no frontend build. The 00:10 UTC daily snapshot always inserts a dated row and queues a refresh, publishing new DR values daily even when counts are unchanged. Sync can occasionally overrun into :40 and make hourly verification skip once. This is acceptable because the next hourly run resumes due checks; repeated skips need investigation.
+- Migration: `20261114130000_ad_network_domain_rating.sql` adds PostgreSQL fields, private views and coverage, and excludes DR-only updates from frontend source revisions. Public pages now show per-site DR and network summaries with linked Ahrefs attribution. Collection finishes before one ordinary sync; DR never syncs after every lookup. Other writes retain their existing refresh behavior; DR-only changes queue no frontend build. The 00:10 UTC daily snapshot always inserts a dated row and queues a refresh, publishing new DR values daily even when counts are unchanged. Since December 2026 the check-tier runners never step aside for it, so a long sync no longer costs a verification run.
 - Access: private MCP and REST return per-site values/dates and network median/average/coverage, with [Domain Rating by Ahrefs](https://ahrefs.com), a third-party estimate caveat and explicit coverage. Public sites/checker APIs return per-site DR with attribution metadata, and page summaries show rated/total coverage. See [API rules](../../stack127_docs/mcp-and-api.md) and the [license](https://ahrefs.com/legal/domain-rating-license).
 
 The tiny local smoke check used a real key and two managed domains sampled from development in a temporary SQLite store. A second run processed zero. The schema migration was applied twice in development; both runs preserved all 106,685 publishers and the 25,159 development ratings dated 2026-11-12. API SQL fixtures run inside a rolled-back transaction. No migration, job, cron or credential was installed on production.

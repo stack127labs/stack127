@@ -1,14 +1,19 @@
+// Majestic is a broad seed list, not a network signal; its sightings never jump the queue.
+const marksNewTier = source => source.kind !== "majestic-csv";
+const sourceSlug = source => source.key.replace(/^[^:]+:/, "");
+
 export function createLocalDiscoveryStore(database) {
   const insertPublisher = database.prepare(`
     insert into publishers (
       normalized_domain, display_domain, first_seen_at, last_discovered_at,
-      next_check_at, verification_priority, created_at, updated_at
-    ) values (?, ?, ?, ?, ?, ?, ?, ?)
+      next_check_at, verification_priority, created_at, updated_at,
+      check_tier, tier_reason, tier_updated_at
+    ) values (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?)
     on conflict(normalized_domain) do nothing
   `);
   const findPublisher = database.prepare("select id from publishers where normalized_domain = ?");
   const findSource = database.prepare(`
-    select 1 from publisher_sources where publisher_id = ? and source_key = ?
+    select 1 from publisher_sources where publisher_id = ? and source_key = ? and removed_at is null
   `);
   const insertSource = database.prepare(`
     insert into publisher_sources (
@@ -19,12 +24,22 @@ export function createLocalDiscoveryStore(database) {
       source_url = excluded.source_url,
       domain_as_supplied = coalesce(excluded.domain_as_supplied, publisher_sources.domain_as_supplied),
       license_attribution = coalesce(excluded.license_attribution, publisher_sources.license_attribution),
-      last_seen_at = excluded.last_seen_at
+      last_seen_at = excluded.last_seen_at,
+      removed_at = null
   `);
   const markNewSource = database.prepare(`
     update publishers set
       last_discovered_at = ?,
       verification_priority = max(verification_priority, ?),
+      next_check_at = case when next_check_at is null or next_check_at > ? then ? else next_check_at end,
+      updated_at = ?
+    where id = ?
+  `);
+  // A seller-file change sends the site to the new runner, checked within the hour.
+  const markNewTier = database.prepare(`
+    update publishers set
+      tier_updated_at = case when check_tier = 'new' then tier_updated_at else ? end,
+      check_tier = 'new', tier_reason = ?,
       next_check_at = case when next_check_at is null or next_check_at > ? then ? else next_check_at end,
       updated_at = ?
     where id = ?
@@ -50,6 +65,8 @@ export function createLocalDiscoveryStore(database) {
             priority,
             seenAt,
             seenAt,
+            `source_added:${sourceSlug(source)}`,
+            seenAt,
           );
           inserted += Number(result.changes);
           const publisher = findPublisher.get(candidate.domain);
@@ -66,6 +83,9 @@ export function createLocalDiscoveryStore(database) {
           if (!existed) {
             if (!result.changes) newSightings += 1;
             markNewSource.run(seenAt, priority, seenAt, seenAt, seenAt, publisher.id);
+            if (!result.changes && marksNewTier(source)) {
+              markNewTier.run(seenAt, `source_added:${sourceSlug(source)}`, seenAt, seenAt, seenAt, publisher.id);
+            }
           } else {
             markSeen.run(seenAt, seenAt, publisher.id);
           }
@@ -76,6 +96,42 @@ export function createLocalDiscoveryStore(database) {
         throw error;
       }
       return { inserted, newSightings };
+    },
+
+    // Applies one complete seller file as a difference against the entries
+    // still listed for this source. Only added, returned and removed domains are
+    // written, in short transactions, so hourly reads leave unchanged sites and
+    // their sync hashes alone. Every change moves the site to the new tier.
+    applySellerSnapshot(source, domains, seenAt, { batchSize = 2000 } = {}) {
+      const listed = new Map(database.prepare(`
+        select publisher.normalized_domain domain, publisher.id
+        from publisher_sources entry
+        join publishers publisher on publisher.id = entry.publisher_id
+        where entry.source_key = ? and entry.removed_at is null
+      `).all(source.key).map(row => [row.domain, row.id]));
+      const added = [];
+      for (const [domain, supplied] of domains) if (!listed.has(domain)) added.push({ domain, supplied });
+      const removed = [];
+      for (const [domain, id] of listed) if (!domains.has(domain)) removed.push(id);
+      const stats = { added: added.length, removed: removed.length, newDomains: 0, newSightings: 0 };
+      for (let index = 0; index < added.length; index += batchSize) {
+        const result = this.upsertBatch(source, added.slice(index, index + batchSize), seenAt);
+        stats.newDomains += result.inserted;
+        stats.newSightings += result.newSightings;
+      }
+      const markRemoved = database.prepare(`update publisher_sources set removed_at = ?
+        where source_key = ? and publisher_id = ? and removed_at is null`);
+      const reason = `seller_removed:${sourceSlug(source)}`;
+      for (let index = 0; index < removed.length; index += batchSize) {
+        database.exec("begin immediate");
+        try {
+          for (const id of removed.slice(index, index + batchSize)) {
+            if (markRemoved.run(seenAt, source.key, id).changes) markNewTier.run(seenAt, reason, seenAt, seenAt, seenAt, id);
+          }
+          database.exec("commit");
+        } catch (error) { database.exec("rollback"); throw error; }
+      }
+      return stats;
     },
 
     existingSourceDomains(sourceKey) {

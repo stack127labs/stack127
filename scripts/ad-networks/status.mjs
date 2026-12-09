@@ -2,6 +2,7 @@
 
 import { parseArgs } from "node:util";
 import { defaultLocalDatabasePath, openLocalDatabase } from "./local-db.mjs";
+import { tierCounts } from "./check-tiers.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -22,6 +23,7 @@ try {
       leased: scalar("select count(*) value from publishers where lease_until >= ?", now),
       checked: scalar("select count(*) value from publishers where last_checked_at is not null"),
     },
+    tiers: tierCounts(database),
     relationships: Object.fromEntries(database.prepare(`
       select status, count(*) count from relationships group by status order by status
     `).all().map((row) => [row.status, Number(row.count)])),
@@ -50,6 +52,7 @@ try {
   else {
     console.log(`Local ad network database: ${summary.database}`);
     console.log(`Domains: ${summary.domains.total} total, ${summary.domains.checked} checked, ${summary.domains.due} due, ${summary.domains.leased} leased`);
+    console.log(`Check tiers (total/due/overdue a week): ${Object.entries(summary.tiers).map(([tier, row]) => `${tier} ${row.total}/${row.due}/${row.overdueWeek}`).join(", ")}`);
     console.log(`Outcomes: ${JSON.stringify(summary.outcomes)}`);
     console.log(`Relationships: ${JSON.stringify(summary.relationships)}`);
     console.log(`Recurring sources: ${summary.sources.length}`);

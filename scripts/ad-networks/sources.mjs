@@ -64,7 +64,8 @@ export const sources = [
     kind: "sellers-json",
     url,
     networkSlug: slug === "snigel" ? "publisher-collective" : slug,
-    cadence: "weekly",
+    // Read hourly with conditional requests; added and removed domains go to the new tier.
+    cadence: "hourly",
     extraction: "sellers[].domain for PUBLISHER or BOTH records",
     use: "candidate_domain_only",
     robotsReviewedAt: { "google-adsense": "2026-09-28", dokira: "2026-12-08" }[slug] ?? "2026-09-25",
@@ -84,7 +85,7 @@ export const sources = [
     kind: "sellers-json",
     url: "https://www.outbrain.com/sellers.json",
     networkSlug: "teads",
-    cadence: "weekly",
+    cadence: "hourly",
     extraction: "sellers[].domain for PUBLISHER or BOTH records",
     use: "candidate_domain_only",
     robotsReviewedAt: "2026-09-28",

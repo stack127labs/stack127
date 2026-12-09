@@ -2,9 +2,18 @@ import { isStorageError } from './storage-errors.mjs';
 
 // One isolated upstream failure is a warning. A persistent failure must stay red.
 // Storage failures are never downgraded to upstream warnings.
-export async function runDiscoverySources({ sources, state, processSource, saveSuccess, saveFailure, log = console.log, warn = console.error }) {
-  let failures = 0, repeated = false;
+// With graceMs, a source only turns red once it has gone that long without a
+// complete read, so an hourly run rides out a short outage.
+// With a deadline, sources not started in time wait for the next run.
+export async function runDiscoverySources({ sources, state, processSource, saveSuccess, saveFailure,
+  deadline = null, graceMs = 0, now = Date.now, log = console.log, warn = console.error }) {
+  let failures = 0, attempted = 0, repeated = false;
   for (const source of sources) {
+    if (deadline != null && now() >= deadline) {
+      log(JSON.stringify({ source: source.key, status: 'deferred', reason: 'time_budget' }));
+      continue;
+    }
+    attempted++;
     const previous = state[source.key];
     let result;
     try {
@@ -12,7 +21,8 @@ export async function runDiscoverySources({ sources, state, processSource, saveS
     } catch (error) {
       if (isStorageError(error)) throw error;
       failures++;
-      const consecutive = previous?.lastStatus === 'failed';
+      const lastComplete = Date.parse(previous?.completedAt ?? '') || 0;
+      const consecutive = previous?.lastStatus === 'failed' && (!graceMs || now() - lastComplete > graceMs);
       repeated ||= consecutive;
       state[source.key] = { ...previous, url: source.url, lastStatus: 'failed', lastError: error.message };
       await saveFailure(source, error, state[source.key]);
@@ -24,6 +34,7 @@ export async function runDiscoverySources({ sources, state, processSource, saveS
     await saveSuccess(source, state[source.key]);
     log(JSON.stringify(result));
   }
-  if (failures === sources.length) warn('ERROR: every discovery source failed; no source completed');
-  return failures === sources.length || repeated ? 1 : 0;
+  const allFailed = attempted > 0 && failures === attempted;
+  if (allFailed) warn(`${graceMs ? 'WARNING' : 'ERROR'}: every discovery source failed; no source completed`);
+  return (allFailed && !graceMs) || repeated ? 1 : 0;
 }
