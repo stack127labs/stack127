@@ -48,13 +48,14 @@
   --prose-max: 700px;
   --gutter: clamp(16px, 3vw, 32px);
 
-  /* data colors: charts and split bars only, never status text. In this order. */
+  /* data colors: charts and split bars only, never status text. In this order. #141414 text
+     reads 4.5:1+ on every one, in both themes (StackBars writes shares on them). */
   --data-1: #8fc51f;
   --data-2: #1596a3;
-  --data-3: #4f6fd1;
+  --data-3: #597add;
   --data-4: #c78a14;
-  --data-5: #c8554f;
-  --data-6: #865fc2;
+  --data-5: #ce5b54;
+  --data-6: #926cd0;
   --data-7: #3f8f52;
 
   /* marker art tones (light). The art's SVGs read these; their fallbacks are the dark values. */
@@ -255,9 +256,17 @@
  * --------------------------------------------------------------------- */
 
 @layer components {
-  /* Heatmap cells: --heat (0 to 1) is how strong the accent color is. Set per cell. */
+  /* Heatmap cells: how strong the accent color is (0 to 1), set per cell and per theme by
+     Heatmap, which also picks a number color that reads 4.5:1+ on it. */
   .heat {
     background: color-mix(in srgb, var(--accent-text) calc(var(--heat, 0) * 100%), transparent);
+  }
+  :where([data-theme="dark"]) .heat {
+    background: color-mix(
+      in srgb,
+      var(--accent-text) calc(var(--heat-dark, 0) * 100%),
+      transparent
+    );
   }
 
   .data-table,

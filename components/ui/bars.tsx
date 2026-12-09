@@ -157,7 +157,10 @@ export type StackBarsRow = {
  * Rows of one bar each, split into the same series: what each group is made of, such as the
  * main ad network of sites in each traffic group. Every bar fills the width (its own 100%), so
  * groups of different sizes compare by mix. One legend under the bars names the series; a muted
- * series (like "Other") is drawn in a quiet color. Shares of 10% or more are written inside.
+ * series (like "Other") is drawn in a quiet color. Shares of 10% or more are written inside, in
+ * #141414, which reads 4.5:1+ on every data color in both themes (worst 4.6:1, light --data-3,
+ * -5 and -6). Every share, small ones too, is in each row's screen reader text; the
+ * tooltip is extra.
  */
 export function StackBars({
   label,

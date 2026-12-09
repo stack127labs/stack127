@@ -6,6 +6,7 @@ import { ActionButton } from "@/components/ui/action-button";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup, Switch } from "@/components/ui/choices";
 import { type Column, DataTable, type NameCell } from "@/components/ui/data-table";
+import { DateTimeField } from "@/components/ui/date-time-field";
 import { Dialog } from "@/components/ui/dialog";
 import { FilterBar, type View } from "@/components/ui/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
@@ -237,17 +238,21 @@ export function ListsExamples() {
           title={selected?.name ?? ""}
         >
           {selected ? (
-            <DetailList
-              items={[
-                { label: "Category", value: selected.category },
-                {
-                  label: "Stars",
-                  value: selected.stars === null ? "Unknown" : fmt.format(selected.stars),
-                },
-                { label: "License", value: selected.license },
-                { label: "Docker", value: selected.docker ? "Yes" : "No" },
-              ]}
-            />
+            <div className="flex flex-col gap-6">
+              <DetailList
+                items={[
+                  { label: "Category", value: selected.category },
+                  {
+                    label: "Stars",
+                    value: selected.stars === null ? "Unknown" : fmt.format(selected.stars),
+                  },
+                  { label: "License", value: selected.license },
+                  { label: "Docker", value: selected.docker ? "Yes" : "No" },
+                ]}
+              />
+              {/* A dropdown inside a dialog opens inside it, and may run past its edge. */}
+              <DateTimeField label="Remind me on" />
+            </div>
           ) : null}
         </Dialog>
       </Example>

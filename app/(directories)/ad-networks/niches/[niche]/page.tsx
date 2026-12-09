@@ -56,7 +56,8 @@ export default async function AdNetworkNichePage({ params }: Props) {
   if (!data) notFound();
   const structuredData = await getRegistryStructuredData(state);
   const { niche, sites, switches } = data;
-  const Intro = nicheIntros[slug];
+  // Every niche has an intro today; the header still reads right if one is missing.
+  const Intro = nicheIntros[slug] as (typeof nicheIntros)[string] | undefined;
   const noun = `${niche.name.toLowerCase()} sites`;
   const leader = niche.networks[0];
 
@@ -108,13 +109,14 @@ export default async function AdNetworkNichePage({ params }: Props) {
         description={
           <>
             {Intro ? <Intro components={inline} /> : null}
+            {/* "Them" needs the intro before it; without one the sentence names the sites. */}
             {leader ? (
               <>
-                {" "}
+                {Intro ? " " : null}
                 <Link className={link} href={`/ad-networks/${leader.slug}`}>
                   {leader.name}
                 </Link>{" "}
-                runs on more of them than any other network.
+                runs on more {Intro ? "of them" : noun} than any other network.
               </>
             ) : null}
           </>

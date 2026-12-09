@@ -16,6 +16,9 @@ import { cx } from "./styles";
 /**
  * The open dialog's element. A native modal dialog sits in the browser's top layer and makes the
  * rest of the page inert, so dropdowns inside it (Select, DateTimeField) must open inside it too.
+ * React Aria fits them to the window, not the dialog, so the dialog must not clip what overflows
+ * it: `overflow-visible` on the <dialog>, and only its body scrolls. A list near the top of a short
+ * phone sheet then opens upward over the page instead of being cut off.
  */
 const DialogPortal = createContext<Element | null>(null);
 
@@ -70,7 +73,7 @@ export function Dialog({
     <dialog
       aria-labelledby={titleId}
       className={cx(
-        "flex-col overflow-hidden border border-line bg-surface p-0 text-fg shadow-float backdrop:bg-overlay open:flex",
+        "flex-col overflow-visible border border-line bg-surface p-0 text-fg shadow-float backdrop:bg-overlay open:flex",
         variant === "drawer"
           ? cx(
               "m-0 mt-auto max-h-[85svh] w-full max-w-none rounded-t-xl",
