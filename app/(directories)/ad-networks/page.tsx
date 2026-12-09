@@ -128,7 +128,7 @@ export default async function AdNetworksPage() {
         sorts={data.availableSorts}
       />
       <Prose className="mt-14 md:mt-16">
-        <Article />
+        <Article sites={formatCount(data.listed)} />
       </Prose>
     </Page>
   );
