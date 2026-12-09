@@ -1,9 +1,15 @@
 #!/bin/sh
 # Run one ad-network job against production. Usage: run-job.sh <job> [refresh.mjs options]
-# Only sync holds a database lock (refresh.mjs exits 75 when it is taken). Scheduled
-# jobs retry for up to 6 hours, and verification steps aside while one waits.
+# Only sync holds a database lock (refresh.mjs exits 75 when it is taken). Daily and
+# weekly jobs retry their sync for up to 6 hours. Hourly jobs never wait: the check-tier
+# runners and seller-file reads only write SQLite, and the hourly sync job publishes
+# them; if its lock is taken, the sync that holds it or the next hour's sync sends the rows.
 set -u
 job=$1; shift
+case "$job" in
+  sync|discovery-sellers|verification|verification-*) hourly=1 ;;
+  *) hourly= ;;
+esac
 # Fail visibly even after a hard-killed updater has released its OS locks.
 if [ -e /srv/stack127-data/checkout/update-in-progress ]; then
   exec >>"/srv/stack127-data/logs/$job.log" 2>&1
@@ -15,16 +21,8 @@ fi
 cd /srv/stack127 || exit 1
 set -a; . /srv/stack127-data/ad-networks.env; set +a
 pending=/tmp/adn-pending-$job-$$
-if [ "$job" = verification ]; then
-  for marker in /tmp/adn-pending-*; do
-    [ -f "$marker" ] || continue
-    IFS= read -r marker_pid < "$marker" || continue
-    case "$marker_pid" in ''|*[!0-9]*|0*) continue ;; esac
-    if kill -0 "$marker_pid" 2>/dev/null; then exit 0; fi
-  done
-fi
 exec >>"/srv/stack127-data/logs/$job.log" 2>&1
-if [ "$job" != verification ]; then
+if [ -z "$hourly" ]; then
   trap 'rm -f "$pending"' 0
   trap 'exit 130' INT
   trap 'exit 143' TERM
@@ -39,7 +37,7 @@ while :; do
     --job "$job" --environment production --confirm stack127-production --apply \
     --local-database "$AD_NETWORK_DB_PATH" --state-directory "$AD_NETWORKS_STATE_DIRECTORY" $sync_only "$@" || rc=$?
   [ "$rc" = 76 ] && { echo "already running"; break; }
-  [ "$rc" = 75 ] && [ "$job" != verification ] && [ "$tries" -lt 360 ] || break
+  [ "$rc" = 75 ] && [ -z "$hourly" ] && [ "$tries" -lt 360 ] || break
   sync_only=--sync-only
   tries=$((tries + 1)); sleep 60
 done

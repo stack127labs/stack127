@@ -1,10 +1,10 @@
 # Keep the shared OVH job checkout current
 
 An hourly cron job fast-forwards `/srv/stack127` to `origin/main`. It runs as
-`ubuntu` at minute 25 UTC, away from verification at minute 40. A missed or
+`ubuntu` at minute 25 UTC, away from the hourly check-tier runners, which start at :40–:44 and stop collecting by about :09, and the hourly sync at :10. A missed or
 skipped update is retried next hour, including after a restart. Both cron and
 manual runs start only at UTC minutes **15–28**. The ten-minute timeout plus
-30-second kill period then finishes before verification at :40, with at least
+30-second kill period then finishes before the check runners at :40, with at least
 30 seconds to spare. Other shared-checkout cron starts are at :00 and 00:10.
 This prevents the updater's non-blocking locks from costing a monthly or weekly
 job its only scheduled turn. Recheck this window against OVH's crontab whenever

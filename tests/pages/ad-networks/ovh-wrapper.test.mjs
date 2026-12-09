@@ -31,21 +31,17 @@ async function fixture(t) {
   return { directory, calls, launch, bin };
 }
 
-test('verification ignores empty, invalid and dead PID markers but yields to a live wrapper', async t => {
+test('hourly runners never step aside for a live wrapper and leave no pending marker', async t => {
   const { directory, calls, launch } = await fixture(t);
-  const exited = spawn('/bin/sh', ['-c', 'exit 0']);
-  await once(exited, 'close');
-  for (const [name, value] of [['old', ''], ['invalid', 'invalid\n'], ['zero', '0000\n'], ['dead', `${exited.pid}\n`]]) {
-    await writeFile(join(directory, `adn-pending-${name}`), value);
-  }
-  assert.deepEqual(await launch('verification').completed, [0, null]);
-  assert.equal(await readFile(calls, 'utf8'), 'run\n');
   await writeFile(join(directory, 'adn-pending-live'), `${process.pid}\n`);
-  assert.deepEqual(await launch('verification').completed, [0, null]);
-  assert.equal(await readFile(calls, 'utf8'), 'run\n');
+  for (const job of ['verification-new', 'verification-hot', 'discovery-sellers', 'sync']) {
+    assert.deepEqual(await launch(job).completed, [0, null]);
+  }
+  assert.equal(await readFile(calls, 'utf8'), 'run\nrun\nrun\nrun\n');
+  assert.deepEqual((await readdir(directory)).filter(name => name.startsWith('adn-pending-')), ['adn-pending-live']);
 });
 
-for (const signal of ['SIGKILL', 'SIGTERM']) test(`verification recovers after a scheduled wrapper receives ${signal}`, async t => {
+for (const signal of ['SIGKILL', 'SIGTERM']) test(`a scheduled wrapper stopped by ${signal} never blocked a tier runner`, async t => {
   const { directory, calls, launch } = await fixture(t);
   const scheduled = launch('traffic', true);
   for (let attempt = 0; ; attempt++) {
@@ -55,13 +51,11 @@ for (const signal of ['SIGKILL', 'SIGTERM']) test(`verification recovers after a
   }
   const marker = join(directory, `adn-pending-traffic-${scheduled.child.pid}`);
   assert.equal(await readFile(marker, 'utf8'), `${scheduled.child.pid}\n`);
-  assert.deepEqual(await launch('verification').completed, [0, null]);
-  assert.equal(await readFile(calls, 'utf8'), 'run\n');
+  assert.deepEqual(await launch('verification-warm').completed, [0, null]);
+  assert.equal(await readFile(calls, 'utf8'), 'run\nrun\n');
   process.kill(-scheduled.child.pid, signal);
   await scheduled.completed;
   assert.equal((await readdir(directory)).some(name => name.startsWith('adn-pending-')), signal === 'SIGKILL');
-  assert.deepEqual(await launch('verification').completed, [0, null]);
-  assert.equal(await readFile(calls, 'utf8'), 'run\nrun\n');
 });
 
 for (const code of [75, 76]) test(`wrapper preserves exit ${code} and retries only a busy scheduled sync`, async t => {
@@ -81,4 +75,11 @@ exit 0
   assert.equal(runs.length, code === 75 ? 2 : 1);
   assert.equal(runs[0].includes('--sync-only'), false);
   if (code === 75) assert.ok(runs[1].includes('--sync-only'));
+});
+
+test('a busy hourly sync gives up at once instead of queueing behind the lock', async t => {
+  const { bin, calls, launch } = await fixture(t);
+  await writeFile(join(bin, 'nice'), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$WRAPPER_CALLS"\nexit 75\n', { mode: 0o755 });
+  assert.deepEqual(await launch('sync').completed, [75, null]);
+  assert.equal((await readFile(calls, 'utf8')).trim().split('\n').length, 1);
 });

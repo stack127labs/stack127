@@ -1,6 +1,14 @@
 # stack127 ad-network jobs (server clock is UTC). Wrapper: /srv/stack127/scripts/ad-networks/ovh/run-job.sh
 # Plan: dev-space/ad-networks-ovh-cron-plan.md in the stack127 repo.
-40 * * * * /srv/stack127/scripts/ad-networks/ovh/run-job.sh verification --limit 1000 --time-budget-minutes 10
+# Hourly check-tier runners: collect between :40 and :09 and leave :15-:39 free for
+# the checkout updater at :25. They only write SQLite; the :10 sync publishes them.
+# Capacity math: content_docs/ad-networks/maintenance.md#check-tiers.
+40 * * * * /srv/stack127/scripts/ad-networks/ovh/run-job.sh discovery-sellers --time-budget-minutes 10; /srv/stack127/scripts/ad-networks/ovh/run-job.sh verification-new --limit 1000 --time-budget-minutes 15
+41 * * * * /srv/stack127/scripts/ad-networks/ovh/run-job.sh verification-hot --limit 1500 --time-budget-minutes 25
+42 * * * * /srv/stack127/scripts/ad-networks/ovh/run-job.sh verification-warm --limit 1500 --time-budget-minutes 25
+43 * * * * /srv/stack127/scripts/ad-networks/ovh/run-job.sh verification-cold --limit 750 --concurrency 2 --time-budget-minutes 24
+44 * * * * /srv/stack127/scripts/ad-networks/ovh/run-job.sh verification-frozen --limit 500 --concurrency 2 --time-budget-minutes 23
+10 * * * * /srv/stack127/scripts/ad-networks/ovh/run-job.sh sync
 10 0 * * *  /srv/stack127/scripts/ad-networks/ovh/run-job.sh snapshot --limit 5000 --time-budget-minutes 30
 0 1 * * *   /srv/stack127/scripts/ad-networks/ovh/run-job.sh platform --limit 5000 --time-budget-minutes 30
 0 2 * * *   /srv/stack127/scripts/ad-networks/ovh/run-job.sh domain-age --limit 5000 --time-budget-minutes 30

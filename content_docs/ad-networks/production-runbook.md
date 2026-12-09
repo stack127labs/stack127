@@ -41,14 +41,14 @@ Collectors use HTTP and SQLite without holding a production connection. Sync the
 Sync captures daily counts and arrival observations, then closes its connection. `revalidate.mjs` refreshes the 71 ad-network paths, including unpublished `/ad-networks/dokira`, which must answer 404. It leaves durable queue events for the Node cache worker to verify and acknowledge. Neither step publishes pages. A relationship batch checks and locks its target parents before writing. Missing parents fail the sync; use `sync --full` to repair them before retrying.
 
 - Exit 75 means the sync lock is held. Scheduled jobs retry every minute for up to six hours, skipping the collector on retries.
-- Verification yields while a scheduled job waits. Its local checkpoints will be picked up by the next sync.
+- Hourly jobs (`sync`, `discovery-sellers`, `verification`, `verification-*`) never wait or retry and write no pending marker. Daily and weekly jobs never make them step aside.
 - Exit 76 means the same job is already running under `flock`.
 - Niche imports use the reviewed-sync lock and preserve existing labels during collector syncs. Model calls retry once, then split failed batches from 100 to 50 to 25 sites. Valid partial answers are saved before retrying the missing sites.
 - Niche sorting stops on operator signals, database failures, login failures, or Claude usage limits. Wait for a subscription limit to reset; do not enable paid extra usage. Keep the existing checkpoint files when resuming.
 - Niche status reports `candidates`, `classified`, `imported`, `withheld`, and `unresolved`. A run with unresolved sites reports `partial` and keeps its failure alert open; those sites remain eligible for the next run. CLI diagnostics are bounded and sanitized.
 - Failures open one GitHub issue per job. The next successful run closes it.
 
-Verification runs at minute 40 each hour, with four workers, a 1,000-site limit, and a ten-minute budget. Daily jobs start at 00:10, 01:00, 02:00, 03:00, and 05:00 UTC. Weekly discovery and publisher-name jobs, and monthly traffic, start at 04:00 UTC.
+Since December 2026, site checks run as five [check-tier](maintenance.md#check-tiers) runners. At :40 `discovery-sellers` reads the seller files, then `verification-new` checks new sites and miss follow-ups. `verification-hot`, `-warm`, `-cold` and `-frozen` start at :41–:44. All of them only write SQLite and stop collecting by about :09. The hourly `sync` at :10 publishes their rows; it gives up at once (exit 75, shown as skipped) when another sync holds the lock. Daily jobs start at 00:10, 01:00, 02:00, 03:00, and 05:00 UTC. Weekly discovery and publisher-name jobs, and monthly traffic, start at 04:00 UTC.
 
 ## What stays in production
 
@@ -114,7 +114,7 @@ The coordinator performs these steps after review and release authorization. Kee
    ssh homelab 'systemctl --user enable --now stack127-ad-network-niche.timer && systemctl --user list-timers stack127-ad-network-niche.timer'
    ```
 
-   Confirm verification starts at minute 40. Do not install the saved five-minute schedule.
+   This 2026-10 step installed the old single verification line. For the current schedule, follow [Check tiers: release](#check-tiers-release-december-2026), which replaces only the ad-network lines.
 7. Check connections, table sizes, queue age, logs, and disk space after the first hour and first day. Collectors should hold no production session; each sync uses one. Compare the live revision and publication responses again.
 
 A local synthetic benchmark scanned 107,146 publishers and 114,284 relationships in 12.4 seconds with no changed rows, zero row payloads, and 12 SQL calls. PostgreSQL responses were simulated; this measures the SQLite scan and hash work. Measure actual OVH sync time during step 4. The old no-change sync took about 12 minutes.
@@ -122,7 +122,8 @@ A local synthetic benchmark scanned 107,146 publishers and 114,284 relationships
 ## Routine checks and recovery
 
 ```bash
-ssh ovh 'crontab -l; tail -3 /srv/stack127-data/logs/verification.log; ls -l /srv/stack127-data/state/backups'
+ssh ovh 'crontab -l; for job in discovery-sellers verification-new verification-hot verification-warm verification-cold verification-frozen sync; do tail -2 /srv/stack127-data/logs/$job.log; done; ls -l /srv/stack127-data/state/backups'
+ssh ovh 'cd /srv/stack127 && node --experimental-strip-types scripts/ad-networks/check-tiers-report.mjs --local-database /srv/stack127-data/ad-networks.sqlite'
 ssh homelab 'systemctl --user list-timers stack127-ad-network-niche.timer; cat ~/.local/state/stack127/ad-networks-niche/niche-status.json'
 ```
 
@@ -131,6 +132,59 @@ Pause OVH with `crontab -r` and wait for running jobs to finish. Pause homelab w
 After a code release, update the OVH checkout and reinstall the crontab if it changed. Keep `sync-state.sqlite`. If the target database was restored at the same address, run `run-job.sh sync --full` once to repair target drift. A changed host, database, or login gets a fresh baseline automatically. This reviewed sync projection also starts a new baseline, so older hash records cannot hide drift from the previous implementation. Losing the hash store safely causes a full replay; it never loses the working evidence.
 
 To rebuild OVH, install Node and dependencies, restore a checked SQLite backup, load the env file, and follow the resume sequence. Keep existing target niches. Use a separately reviewed `sync.mjs --seed-niches` only for an empty target; never use `--niches-only` during routine recovery.
+
+## Check tiers: release (December 2026)
+
+The single hourly `verification` line is replaced by the seller-file read, five tier runners and an hourly sync. See [Check tiers](maintenance.md#check-tiers) for the rules and capacity. The lead runs these steps after review, merge and release authorization; none were run during implementation. Run from the lead's local checkout; every `ssh ovh` command is in UTC.
+
+1. **Look first.** `ssh ovh 'crontab -l'`. Compare its ad-network lines with the old `crontab.txt` on `main` before this release. If a line is paused or differs on purpose, write it down: step 7 installs the repo lines and you must re-apply that pause after it.
+2. **Before merging, pause the ad-network lines** (other lines stay), then wait until no ad-network job runs. Once merged, the updater pulls the release at the next idle :25, and the first job to open the store would migrate it before you can preview. The OVH checkout does not have `cron-lines.py` yet, so use this one-liner; it saves the whole crontab once and prefixes each active `run-job.sh` line exactly as `cron-lines.py pause` does:
+
+   ```bash
+   ssh ovh 'saved=/srv/stack127-data/state/crontab-before-tiers.txt; [ -e "$saved" ] || crontab -l > "$saved"; crontab -l | sed "/^[^#].*\/srv\/stack127\/scripts\/ad-networks\/ovh\/run-job\.sh /s/^/# paused-for-tiers-release /" | crontab - && crontab -l'
+   ssh ovh 'ps -eo pid,etime,args | grep -E "[s]cripts/ad-networks/(ovh/run-job.sh|refresh.mjs|verify.mjs|sync.mjs|discover.mjs)"'
+   ```
+
+3. **Merge, then update the checkout** to the merged release with the [checkout updater](../../scripts/stack127/checkout/README.md), only at UTC minutes 15–28. Reinstall the updater itself from `scripts/stack127/checkout/update.sh` with that guide's install steps, because its job-lock list now names the new jobs.
+4. **Back up, then preview the tiers without writing:**
+
+   ```bash
+   ssh ovh '/srv/stack127/scripts/ad-networks/ovh/run-job.sh backup'
+   ssh ovh 'cd /srv/stack127 && node --experimental-strip-types scripts/ad-networks/check-tiers-report.mjs --local-database /srv/stack127-data/ad-networks.sqlite'
+   ```
+
+   `mode` must be `migration_preview`. Its due counts already use the dates the migration's caps will leave. Check the counts against [Capacity](maintenance.md#capacity): HOT plus WARM near the listed count, FROZEN near the never-related count. If any tier's due count is over about 100,000, stop and resize its limit first.
+5. **Migrate.** Opening the store with the new code runs the one-time migration in one transaction (about 3 seconds for 216,000 rows on a Mac; allow longer on OVH):
+
+   ```bash
+   ssh ovh 'cd /srv/stack127 && node scripts/ad-networks/status.mjs --local-database /srv/stack127-data/ad-networks.sqlite'
+   ```
+
+   The `Check tiers` line now shows the stored tiers; the report from step 4 shows `mode: stored`. Running either again changes nothing. The migration caps listed sites at 30 days and follow-ups at 2 days after their last check attempt, so sites last checked over 30 days ago become due at once; the HOT and WARM due counts rise accordingly. Every later open also runs the idempotent schedule reconciliation, which applies the same caps and normally changes nothing.
+6. **Smoke-run each new job once** through the wrapper and read its log:
+
+   ```bash
+   ssh ovh 'J=/srv/stack127/scripts/ad-networks/ovh/run-job.sh; $J discovery-sellers --time-budget-minutes 10; $J verification-new --limit 5 --time-budget-minutes 2; for t in hot warm cold frozen; do $J verification-$t --limit 5 --time-budget-minutes 2; done; $J sync'
+   ssh ovh 'for job in discovery-sellers verification-new verification-hot verification-warm verification-cold verification-frozen sync; do tail -3 /srv/stack127-data/logs/$job.log; done'
+   ```
+
+   Each run needs a `start` line and `end ... exit 0`; the sync must report `synced:true` and `revalidated:true`. `discovery-sellers` may log a single source warning (for example PubNation's shrink check); that is not a failure yet. This first hourly read must reach all 28 feeds: their last read was the weekly discovery run, so a feed left `deferred` with `overdue: true`, or one that fails, is already past 24 hours without a healthy read and turns the job red. If that happens only because the budget ran out, run it once more; the next run starts with the feeds it did not reach.
+7. **Install the new schedule**, keeping every other line, then re-apply any pause from step 1:
+
+   ```bash
+   ssh ovh 'python3 /srv/stack127/scripts/ad-networks/ovh/cron-lines.py install && crontab -l'
+   ```
+
+8. **Watch the first hours.** After the next :40–:10 cycle, all seven logs must show a new `end ... exit 0`. Check that the checkout updater at :25 logs no `job lock busy` caused by these jobs, that memory stays healthy (`free -m`), and that the dashboard lists the seven new `stack127-vps/` entries. After a day, run the tier report again: due counts should be falling in every tier, and no tier's due count should only grow. Follow-up `oldestDueHours` should stay under about 24, and `pastFailureLimit` shows follow-ups in the 7-day error backoff.
+
+**Rollback.** The new SQLite columns (`check_tier`, `tier_reason`, `tier_updated_at`, `tier_queue_version`, `publisher_sources.removed_at`, `source_state.healthy_at`, `source_state.attempted_at`) are additive; older code ignores them, so no data restore is needed.
+
+1. `ssh ovh 'python3 /srv/stack127/scripts/ad-networks/ovh/cron-lines.py restore && crontab -l'` puts back the saved ad-network lines (including the old hourly `verification`). Run it before the checkout goes back, while the script still exists.
+2. Revert the release on `main` through a pull request and let the checkout updater pull it; reinstall the previous `update.sh` if you want its old lock list back.
+3. Old code keeps using each row's `next_check_at`, which stays a valid date. Rows checked or added during the rollback keep their tier columns or get the default `new`. Old code can write dates past the tier caps, for example 90 days for an ever-listed site that is now without a network. If the tiers are released again later, the one-time migration does not rerun, but the schedule reconciliation does: every open of the store by the tier code caps an ever-listed site at 30 days, a pending follow-up at 2 days (until its failure limit), and any site at 90 days after its last check attempt, and keeps null or earlier dates. Step 5's `status.mjs` open applies it; run `check-tiers-report.mjs` before and after to see the due counts rise. A row whose tier is stale settles at its next check.
+4. Only if the store itself is damaged, restore the backup from step 4 with the [routine recovery](#routine-checks-and-recovery) steps.
+
+**Open decision.** `discovery-sellers` turns red once one source has gone 24 hours without a healthy read (a full read or an HTTP 304). PubNation's file currently fails the shrink check (58 to 1 domains). Within a day of release, either pause `sellers-json:pubnation` in `sources.mjs` through a reviewed change, or, if the smaller file is real, accept it once with `update source_state set candidate_count = 0 where source_key = 'sellers-json:pubnation'` on the OVH store (the next read then sends the 57 dropped domains to NEW). Otherwise that job stays red.
 
 ## Merge the homelab RDAP pass
 
@@ -179,6 +233,8 @@ Using the population's actual method mix gives approximately **4,067 history-pat
 `--limit` bounds distinct domains checked, default 100. `nextAfterDomain` supplies the next batch's `--after-domain` value. Use the same cursor for a preview and its apply. Advance only after that batch has applied. Failed or excluded rows remain unchanged; start again without a cursor to retry them later. History work has its own `--history-limit` domain bound (defaults to `--limit`). Both restoration and history selection honor `--after-domain`. Stats-only output uses `nextAfterDomain` for history progress. PostgreSQL records completed `(network, publisher, correction time, version)` repairs in `ad_network_homepage_miss_repairs`, in the same transaction as the history changes. This target-side checkpoint survives a later source sync. Interrupted source repair, sync and history stages can each be repeated without advancing their cursors. Completed history is skipped even when starting again without a cursor. Each store applies its batch in one write transaction. Network fetches happen before that transaction. Changed rows abort and roll back the batch.
 
 ### Release and apply order
+
+This November 2026 procedure was completed before the check tiers. Its crontab scripts match the old single `verification` line, which no longer exists. Pause the five `verification-*` lines and `discovery-sellers` instead if it is ever repeated.
 
 **Keep the hourly verification job paused until every source correction, sync, PostgreSQL finalization, and public check has finished.** Installing the matcher is not a reason to resume it. Verification can clear the miss fields and replace the evidence needed to select remaining rows. A read-only `ssh ovh 'crontab -l'` check on November 13, 2026 confirmed the current state: the lead resumed the eight other jobs (snapshot, platform, domain-age, ads-txt-summary, discovery, publisher-names, traffic, and backup) that day. Only verification remains commented, with `# paused-until-matcher-fix`. Preserve that pause through the whole sequence, including between batches. Do not change the runner configuration during implementation.
 
@@ -499,7 +555,7 @@ rollback;
 - Storage: `publishers.domain_rating` (integer 0–100 or null), `domain_rating_checked_on` (last successful UTC day), mirrored to `public.ad_network_publishers` by the existing incremental 500-row sync. Failed lookups keep both values; a separate `enrichment_state(kind='domain-rating')` checkpoint retries after 24 hours. Old snapshots without the columns leave target DR alone. Candidates are measured locally but become serving rows only after the existing reviewed-relationship admission.
 - Priority: never-checked confirmed/stale manager sites, other listed sites, other never-checked sites, then oldest successful checks older than 30 days. One request at a time, at least three seconds apart. Honor 429/Retry-After and stop on authentication failure or repeated rate limits. Budget 30 minutes, limit 500, at :05 during hours 07–23 UTC; at most 8,500 domains/day. OVH has 213,003 candidates, including 123,361 listed and 39,823 managed sites. Managed sites take about 5 days and full first coverage about 26 days before throttling or slow responses. Both Ahrefs jobs share a process-held SQLite request lock in `/srv/stack127-data/state/ahrefs.sqlite.lock` and durable state in `/srv/stack127-data/state/ahrefs.sqlite`. Each request commits its pacing reservation before HTTP starts. A 429 commits its cooldown before body cleanup or callbacks. A hard kill releases the lock and retains committed state; a kill before the cooldown commit retains only the pacing reservation. The job user must be able to write that directory. Stop both jobs before rolling out the new lock path, preserving the existing state file.
 - Env: add `AHREFS_API_KEY` to Infisical `stack127 /vps/ad-networks`. Cockpit's env sync writes `/srv/stack127-data/ad-networks.env`; there is no ad-network prepare-env step. Do not edit that file, the Mac mirrors, or the launch directory folder. This is a private job credential, never a build or public variable.
-- Migration: `20261114130000_ad_network_domain_rating.sql` adds PostgreSQL fields, private views and coverage, and excludes DR-only updates from frontend source revisions. Public pages now show per-site DR and network summaries with linked Ahrefs attribution. Collection finishes before one ordinary sync; DR never syncs after every lookup. Other writes retain their existing refresh behavior; DR-only changes queue no frontend build. The 00:10 UTC daily snapshot always inserts a dated row and queues a refresh, publishing new DR values daily even when counts are unchanged. Sync can occasionally overrun into :40 and make hourly verification skip once. This is acceptable because the next hourly run resumes due checks; repeated skips need investigation.
+- Migration: `20261114130000_ad_network_domain_rating.sql` adds PostgreSQL fields, private views and coverage, and excludes DR-only updates from frontend source revisions. Public pages now show per-site DR and network summaries with linked Ahrefs attribution. Collection finishes before one ordinary sync; DR never syncs after every lookup. Other writes retain their existing refresh behavior; DR-only changes queue no frontend build. The 00:10 UTC daily snapshot always inserts a dated row and queues a refresh, publishing new DR values daily even when counts are unchanged. Since December 2026 the check-tier runners never step aside for it, so a long sync no longer costs a verification run.
 - Access: private MCP and REST return per-site values/dates and network median/average/coverage, with [Domain Rating by Ahrefs](https://ahrefs.com), a third-party estimate caveat and explicit coverage. Public sites/checker APIs return per-site DR with attribution metadata, and page summaries show rated/total coverage. See [API rules](../../stack127_docs/mcp-and-api.md) and the [license](https://ahrefs.com/legal/domain-rating-license).
 
 The tiny local smoke check used a real key and two managed domains sampled from development in a temporary SQLite store. A second run processed zero. The schema migration was applied twice in development; both runs preserved all 106,685 publishers and the 25,159 development ratings dated 2026-11-12. API SQL fixtures run inside a rolled-back transaction. No migration, job, cron or credential was installed on production.

@@ -13,6 +13,7 @@ import {
   selectLocalPublishers,
 } from "./local-verifier-store.mjs";
 import { runVerificationBatch } from "./verification-batch.mjs";
+import { RUNNER_TIERS } from "./check-tiers.mjs";
 import { verifyPublisher } from "./verify-publisher.mjs";
 import {
   claimPublishers,
@@ -24,6 +25,7 @@ import {
 const { values } = parseArgs({
   options: {
     "unchecked-only": { type: "boolean", default: false },
+    tier: { type: "string" },
     apply: { type: "boolean", default: false },
     store: { type: "string", default: "local" },
     "local-database": { type: "string", default: defaultLocalDatabasePath },
@@ -68,6 +70,9 @@ const pool = values.store === "postgres" ? new pg.Pool({
   application_name: apply ? "stack127-ad-network-verifier" : "stack127-ad-network-verifier-dry-run",
 }) : null;
 if (values["unchecked-only"] && values.store !== "local") throw new Error("--unchecked-only requires --store local");
+const tier = values.tier ?? null;
+if (tier && !RUNNER_TIERS[tier]) throw new Error(`--tier must be one of ${Object.keys(RUNNER_TIERS).join(", ")}`);
+if (tier && values.store !== "local") throw new Error("--tier requires --store local");
 const localDatabase = values.store === "local" ? openLocalDatabase(values["local-database"]) : null;
 
 async function loadNetworks() {
@@ -89,11 +94,13 @@ async function loadNetworks() {
 
 function claim(args) {
   args.uncheckedOnly = values["unchecked-only"];
+  args.tier = tier;
   return localDatabase ? claimLocalPublishers(localDatabase, args) : claimPublishers(pool, args);
 }
 
 function select(args) {
   args.uncheckedOnly = values["unchecked-only"];
+  args.tier = tier;
   return localDatabase ? selectLocalPublishers(localDatabase, args) : selectPublishers(pool, args);
 }
 
@@ -110,6 +117,7 @@ function release(publisherId) {
 function createSummary() {
   return {
     mode: apply ? "apply" : "dry_run",
+    tier,
     startedAt: new Date().toISOString(),
     requested: limit,
     attempted: 0,
@@ -170,7 +178,10 @@ async function processBatch(publishers, networks, summary) {
         }));
       } else if (summary.processed % 100 === 0) {
         const elapsed = (Date.now() - Date.parse(summary.startedAt)) / 1000;
-        const remaining = localDatabase?.prepare("select count(*) n from publishers where last_check_outcome is null").get().n;
+        const remaining = !localDatabase ? null : tier
+          ? localDatabase.prepare(`select count(*) n from publishers where check_tier in (${RUNNER_TIERS[tier].map(() => "?").join(",")})
+              and (next_check_at is null or next_check_at <= ?)`).get(...RUNNER_TIERS[tier], new Date().toISOString()).n
+          : localDatabase.prepare("select count(*) n from publishers where last_check_outcome is null").get().n;
         const progress = { ...summary, outcomes: {...summary.outcomes}, status: "progress", remaining, elapsedSeconds: Math.round(elapsed),
           sitesPerSecond: summary.processed / elapsed, etaSeconds: remaining == null ? null : Math.round(remaining * elapsed / summary.processed) };
         const file = resolve(values["summary-file"]);

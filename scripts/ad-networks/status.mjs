@@ -2,6 +2,7 @@
 
 import { parseArgs } from "node:util";
 import { defaultLocalDatabasePath, openLocalDatabase } from "./local-db.mjs";
+import { tierCounts } from "./check-tiers.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -22,6 +23,7 @@ try {
       leased: scalar("select count(*) value from publishers where lease_until >= ?", now),
       checked: scalar("select count(*) value from publishers where last_checked_at is not null"),
     },
+    tiers: tierCounts(database),
     relationships: Object.fromEntries(database.prepare(`
       select status, count(*) count from relationships group by status order by status
     `).all().map((row) => [row.status, Number(row.count)])),
@@ -30,7 +32,7 @@ try {
       from publishers group by last_check_outcome order by count(*) desc
     `).all().map((row) => [row.outcome, Number(row.count)])),
     sources: database.prepare(`
-      select source_key, candidate_count, completed_at, last_status, last_error
+      select source_key, candidate_count, completed_at, healthy_at, attempted_at, last_status, last_error
       from source_state order by source_key
     `).all(),
     phase2: {
@@ -50,6 +52,9 @@ try {
   else {
     console.log(`Local ad network database: ${summary.database}`);
     console.log(`Domains: ${summary.domains.total} total, ${summary.domains.checked} checked, ${summary.domains.due} due, ${summary.domains.leased} leased`);
+    console.log(`Check tiers (total/due/overdue a week): ${Object.entries(summary.tiers).map(([tier, row]) => `${tier} ${row.total}/${row.due}/${row.overdueWeek}`).join(", ")}`);
+    const followup = summary.tiers.followup;
+    console.log(`Follow-ups: ${followup.total} pending, ${followup.due} due, oldest due ${followup.oldestDueHours === null ? "none" : `${followup.oldestDueHours}h ago`}, ${followup.pastFailureLimit} in error backoff`);
     console.log(`Outcomes: ${JSON.stringify(summary.outcomes)}`);
     console.log(`Relationships: ${JSON.stringify(summary.relationships)}`);
     console.log(`Recurring sources: ${summary.sources.length}`);

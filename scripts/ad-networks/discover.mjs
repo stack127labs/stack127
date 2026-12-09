@@ -22,6 +22,9 @@ const { values } = parseArgs({
   options: {
     source: { type: "string", multiple: true },
     kind: { type: "string" },
+    "exclude-kind": { type: "string", multiple: true },
+    "time-budget-minutes": { type: "string" },
+    "failure-grace-hours": { type: "string", default: "0" },
     apply: { type: "boolean", default: false },
     store: { type: "string", default: "local" },
     "local-database": { type: "string", default: defaultLocalDatabasePath },
@@ -40,9 +43,18 @@ if (!new Set(["local", "postgres"]).has(values.store)) throw new Error("--store 
 const explicitlySelectedMajestic = (values.source ?? []).includes("majestic-million");
 const selected = selectSources(values.source ?? [])
   .filter((source) => !values.kind || source.kind === values.kind)
+  .filter((source) => !(values["exclude-kind"] ?? []).includes(source.kind))
   .filter((source) => values["include-majestic"] || explicitlySelectedMajestic || source.kind !== "majestic-csv");
 if (!selected.length) throw new Error(`No active sources match kind ${values.kind}`);
 const apply = values.apply;
+const budgetMinutes = values["time-budget-minutes"] == null ? null : Number(values["time-budget-minutes"]);
+if (budgetMinutes != null && !(Number.isInteger(budgetMinutes) && budgetMinutes >= 1 && budgetMinutes <= 45)) {
+  throw new Error("--time-budget-minutes must be 1 to 45");
+}
+const graceHours = Number(values["failure-grace-hours"]);
+if (!Number.isInteger(graceHours) || graceHours < 0 || graceHours > 168) throw new Error("--failure-grace-hours must be 0 to 168");
+// With a budget, runDiscoverySources takes the sources with the oldest read
+// attempt first, so a slow source can only delay the rest until the next run.
 const stateFile = resolve(values["state-file"]);
 const databaseUrl = process.env.DATABASE_POOLER_URL || process.env.DATABASE_URL;
 if (apply && values.store === "postgres" && !databaseUrl) {
@@ -196,20 +208,31 @@ async function processSource(source, storage, state) {
   };
 
   if (source.kind === "sellers-json") {
-    const uniqueDomains = new Set();
+    // Read the whole file before writing anything, so a shrunken or broken
+    // file changes nothing.
+    const uniqueDomains = new Map();
     try {
       for await (const candidate of sellerDomainsStream(response.body)) {
         if (uniqueDomains.has(candidate.domain)) continue;
-        uniqueDomains.add(candidate.domain);
-        stats.candidates += 1;
-        batch.push(candidate);
-        if (batch.length === 2000) await flush();
+        uniqueDomains.set(candidate.domain, candidate.supplied);
       }
     } finally {
       await response.cleanup?.();
     }
+    stats.candidates = uniqueDomains.size;
     if (previous?.candidates && uniqueDomains.size < previous.candidates / 2) {
       throw new Error(`Seller feed shrank from ${previous.candidates} to ${uniqueDomains.size} domains; review before accepting`);
+    }
+    if (storage?.applySellerSnapshot) {
+      let result;
+      try { result = storage.applySellerSnapshot(source, uniqueDomains, seenAt); }
+      catch (error) { error.discoveryStorage = true; throw error; }
+      Object.assign(stats, result);
+    } else {
+      for (const [domain, supplied] of uniqueDomains) {
+        batch.push({ domain, supplied });
+        if (batch.length === 2000) await flush();
+      }
     }
   } else if (source.kind === "publisher-list-html") {
     const html = await response.text();
@@ -268,15 +291,22 @@ try {
   const state = apply ? (localStore ? localStore.readState() : await readState()) : {};
   process.exitCode = await runDiscoverySources({
     sources: selected, state,
+    deadline: budgetMinutes == null ? null : Date.now() + budgetMinutes * 60_000,
+    graceMs: graceHours * 3_600_000,
     processSource: source => processSource(source, storage, state),
     saveSuccess: async (source, entry) => {
       if (!apply) return;
       if (localStore) localStore.saveSourceState(source.key, entry);
       else await saveState(state);
     },
-    saveFailure: async (source, error) => {
+    saveAttempt: async (source, entry) => {
       if (!apply) return;
-      if (localStore) localStore.saveSourceFailure(source, error);
+      if (localStore) localStore.saveSourceAttempt(source, entry.attemptedAt);
+      else await saveState(state);
+    },
+    saveFailure: async (source, error, entry) => {
+      if (!apply) return;
+      if (localStore) localStore.saveSourceFailure(source, error, entry);
       else await saveState(state);
     },
   });

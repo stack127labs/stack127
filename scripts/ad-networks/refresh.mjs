@@ -10,7 +10,12 @@ import { defaultLocalDatabasePath } from './local-db.mjs';
 import { jobAlert, safeError } from './alerts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-export const refreshJobs = ['sync', 'snapshot', 'verification', 'discovery', 'catalog', 'backup',
+// One runner per check tier, so no tier can starve another.
+export const tierJobs = ['verification-new', 'verification-hot', 'verification-warm', 'verification-cold', 'verification-frozen'];
+// These only write SQLite. The hourly `sync` job publishes their results, so
+// several frequent runners never queue up behind the production sync lock.
+export const collectOnlyJobs = ['discovery-sellers', ...tierJobs];
+export const refreshJobs = ['sync', 'snapshot', 'verification', ...tierJobs, 'discovery', 'discovery-sellers', 'catalog', 'backup',
   'platform', 'publisher-names', 'traffic', 'domain-age', 'domain-rating', 'ads-txt-summary', 'niche-export', 'rdap-import'];
 
 export function refreshArgs(argv) {
@@ -46,11 +51,18 @@ export function refreshCommand(options) {
   if (options.job === 'catalog') return { script: 'catalog', args: [...local, '--apply'] };
   if (options.job === 'backup') return { script: 'backup-local', args: [...local, '--backup-directory', join(state, 'backups'), '--keep', '7'] };
   if (options.job === 'rdap-import') return { script: 'merge-rdap', args: [...local, '--source-sqlite', options['source-sqlite'], '--apply'] };
-  if (options.job === 'verification') return { script: 'verify', args: [...local, '--store', 'local', '--apply',
+  if (options.job === 'verification' || tierJobs.includes(options.job)) return { script: 'verify', args: [...local, '--store', 'local', '--apply',
+    ...(options.job === 'verification' ? [] : ['--tier', options.job.slice('verification-'.length)]),
     '--concurrency', options.concurrency, '--limit', options.limit, '--time-budget-minutes', options['time-budget-minutes'],
-    '--lease-minutes', '70', '--summary-file', join(state, 'verification.json')] };
+    '--lease-minutes', '70', '--summary-file', join(state, `${options.job}.json`)] };
+  // Seller files are read hourly by discovery-sellers; weekly discovery reads the rest.
   if (options.job === 'discovery') return { script: 'discover', args: [...local, '--apply', '--store', 'local',
-    '--state-file', join(state, 'discovery.json')] };
+    '--exclude-kind', 'sellers-json', '--state-file', join(state, 'discovery.json')] };
+  if (options.job === 'discovery-sellers') return { script: 'discover', args: [...local, '--apply', '--store', 'local',
+    '--kind', 'sellers-json', '--time-budget-minutes', options['time-budget-minutes'], '--failure-grace-hours', '24',
+    '--state-file', join(state, 'discovery-sellers.json')],
+    // A stuck download must not push the new-site checks that follow it into the checkout update window.
+    deadlineMinutes: Number(options['time-budget-minutes']) + 5 };
   if (options.job === 'niche-export') return { script: 'niche-export', args: [...local, '--incremental', '--flush',
     '--run-directory', join(state, 'niche/input'), '--progress-file', join(state, 'niche-export.json')] };
   return { script: options.job, args: [...local, '--concurrency', options.concurrency, '--limit', options.limit,
@@ -60,7 +72,7 @@ export function refreshCommand(options) {
     ...(options.job === 'publisher-names' ? ['--refresh'] : [])] };
 }
 
-export function run(script, args, env, signal) {
+export function run(script, args, env, signal, deadlineMinutes = script === 'sync' ? 120 : 50) {
   return new Promise((resolveRun, reject) => {
     if (signal?.aborted) { reject(new Error('Heavy-job lock was lost')); return; }
     const child = spawn(process.execPath, ['--experimental-strip-types', join(root, 'scripts/ad-networks', `${script}.mjs`), ...args],
@@ -70,7 +82,7 @@ export function run(script, args, env, signal) {
     let killTimer;
     const stop = () => { child.kill('SIGTERM'); killTimer ??= setTimeout(() => child.kill('SIGKILL'), 120000); };
     // A broken feed or child must not hold all later schedules forever.
-    const deadline = setTimeout(stop, (script === 'sync' ? 120 : 50) * 60000);
+    const deadline = setTimeout(stop, deadlineMinutes * 60000);
     signal?.addEventListener('abort', stop, { once: true });
     process.once('SIGINT', stop); process.once('SIGTERM', stop);
     const clean = () => { clearTimeout(deadline); clearTimeout(killTimer); signal?.removeEventListener('abort', stop); process.off('SIGINT', stop); process.off('SIGTERM', stop); };
@@ -107,8 +119,9 @@ export async function refresh(options, dependencies = {}) {
   const command = refreshCommand(options);
   const sync = refreshCommand({ ...options, job: 'sync' });
   const revalidation = { script: 'revalidate', args: [...targetArgs(options), '--apply', ...(options.site ? ['--site', options.site] : [])] };
+  const collectOnly = collectOnlyJobs.includes(options.job);
   if (!options.apply) return { applied: false, environment: options.environment, collector: command,
-    final_steps: [...(options.job === 'sync' ? [] : [sync]), revalidation], ...command };
+    final_steps: collectOnly ? [] : [...(options.job === 'sync' ? [] : [sync]), revalidation], ...command };
   if (options.environment === 'production' && options.confirm !== 'stack127-production') throw new Error('Production confirmation missing');
   await mkdir(options['state-directory'], { recursive: true, mode: 0o700 });
   const execute = dependencies.run ?? run;
@@ -129,8 +142,15 @@ export async function refresh(options, dependencies = {}) {
     // The sync already captures daily counts. All remaining collectors use
     // only SQLite and HTTP, with no production session or advisory lock held.
     if (!options['sync-only'] && !['sync', 'snapshot'].includes(options.job)) {
-      try { collector = await execute(command.script, command.args, env); } catch (error) { collectorError = error; collector = error.result; }
+      try { collector = await execute(command.script, command.args, env, undefined, command.deadlineMinutes); }
+      catch (error) { collectorError = error; collector = error.result; }
       publication.counts.collector = jobCounts(collector);
+    }
+    if (collectOnly) {
+      if (collectorError) throw collectorError;
+      await (dependencies.alert ?? jobAlert)(options, false);
+      return { applied: true, environment: options.environment, job: options.job, synced: false,
+        publishedBy: 'hourly sync job', counts: { collector: jobCounts(collector) } };
     }
     const published = await publish();
     if (collectorError) throw collectorError;

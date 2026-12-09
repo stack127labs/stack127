@@ -3,7 +3,7 @@ import test from 'node:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { refreshArgs, refreshCommand, refresh, refreshJobs, lastJobResult, jobCounts } from '../../../scripts/ad-networks/refresh.mjs';
+import { refreshArgs, refreshCommand, refresh, refreshJobs, collectOnlyJobs, lastJobResult, jobCounts } from '../../../scripts/ad-networks/refresh.mjs';
 import { targetDatabaseUrl, withJobLock, sessionDatabaseUrl } from '../../../scripts/ad-networks/runtime-db.mjs';
 import { revalidateAdNetworks } from '../../../scripts/ad-networks/revalidate.mjs';
 import { jobAlert } from '../../../scripts/ad-networks/alerts.mjs';
@@ -16,7 +16,8 @@ test('every automatic job plans without opening storage and rejects unconfirmed 
     assert.throws(() => refreshArgs([...args, '--environment', 'production', '--apply']), /confirm/);
     const plan = await refresh(options, { run: () => assert.fail('execute'), snapshot: () => assert.fail('snapshot'), lock: () => assert.fail('lock') });
     assert.equal(plan.applied, false);
-    assert.equal(plan.final_steps.at(-1).script, 'revalidate');
+    if (collectOnlyJobs.includes(job)) assert.deepEqual(plan.final_steps, []);
+    else assert.equal(plan.final_steps.at(-1).script, 'revalidate');
   }
   assert.throws(() => refreshArgs(['--job', 'platform', '--concurrency', '100']), /concurrency/);
   assert.throws(() => targetDatabaseUrl({ environment: 'development' }, { AD_NETWORKS_RUNTIME_ENVIRONMENT: 'production', DATABASE_URL: 'production' }), /mismatch/);
@@ -206,4 +207,29 @@ test('DR job forwards a safe pace and publishes partial checkpoints once after a
   const calls=[];
   await assert.rejects(refresh(options,{run:async script=>{calls.push(script);if(script==='domain-rating')throw Error('authentication_failed');},alert:async()=>{}}),/authentication_failed/);
   assert.deepEqual(calls,['domain-rating','sync','revalidate']);
+});
+
+test('tier runners and seller reads only collect; the hourly sync publishes them', async t => {
+  const state = await mkdtemp(join(tmpdir(), 's127-refresh-tiers-'));
+  t.after(() => rm(state, { recursive: true, force: true }));
+  for (const job of collectOnlyJobs) {
+    const options = refreshArgs(['--job', job, '--state-directory', state, '--apply', '--time-budget-minutes', '10']);
+    const command = refreshCommand(options);
+    if (job.startsWith('verification-')) {
+      assert.equal(command.args[command.args.indexOf('--tier') + 1], job.slice('verification-'.length));
+      assert.equal(command.args[command.args.indexOf('--summary-file') + 1], join(state, `${job}.json`));
+    } else {
+      assert.deepEqual(command.args.slice(command.args.indexOf('--kind'), command.args.indexOf('--kind') + 2), ['--kind', 'sellers-json']);
+      assert.equal(command.deadlineMinutes, 15);
+    }
+    const calls = [];
+    const result = await refresh(options, { run: async (script, args, env, signal, deadline) => { calls.push([script, deadline]); return { processed: 3 }; },
+      alert: async () => {} });
+    assert.deepEqual(calls.map(([script]) => script), [command.script]);
+    assert.equal(calls[0][1], command.deadlineMinutes);
+    assert.equal(result.synced, false);
+    await assert.rejects(refresh(options, { run: async () => { throw Error('collector broke'); }, alert: async () => {} }), /collector broke/);
+  }
+  const weekly = refreshCommand(refreshArgs(['--job', 'discovery', '--state-directory', state]));
+  assert.deepEqual(weekly.args.slice(weekly.args.indexOf('--exclude-kind'), weekly.args.indexOf('--exclude-kind') + 2), ['--exclude-kind', 'sellers-json']);
 });
