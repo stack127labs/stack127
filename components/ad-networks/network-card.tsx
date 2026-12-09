@@ -99,7 +99,7 @@ export function NetworkCard({
         </span>
       </p>
       {topNiches.length ? (
-        <dl className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-t border-line pt-2.5 text-[0.8125rem] text-muted">
+        <dl className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-t border-line pt-2.5 text-[0.8125rem] text-muted">
           {topNiches.map((niche) => (
             <div className="contents" key={niche.slug}>
               <dt className="flex min-w-0 items-center gap-2">

@@ -330,7 +330,13 @@
 
   .prose h2 + *,
   .prose h3 + * {
-    margin-top: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  /* The first block sits right at the top; the page sets the space above it. */
+  .prose > :first-child,
+  .prose section:first-child > :first-child {
+    margin-top: 0;
   }
 
   .prose a {

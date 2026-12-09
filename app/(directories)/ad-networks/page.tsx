@@ -127,7 +127,7 @@ export default async function AdNetworksPage() {
         publishedNiches={publishedNiches}
         sorts={data.availableSorts}
       />
-      <Prose className="mt-16 md:mt-20">
+      <Prose className="mt-14 md:mt-16">
         <Article />
       </Prose>
     </Page>
