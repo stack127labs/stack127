@@ -1,0 +1,135 @@
+import type { ReactNode } from "react";
+import { cx } from "./styles";
+
+// What a tool or report shows back: the main answer, supporting numbers,
+// label/value rows and short status words.
+
+export type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger";
+
+const badgeTones: Record<BadgeTone, string> = {
+  neutral: "border-line-strong text-muted",
+  accent: "border-accent-text/40 text-accent-text",
+  success: "border-success/40 text-success",
+  warning: "border-warning/40 text-warning",
+  danger: "border-danger/40 text-danger",
+};
+
+/** A short status word: Pass, Fail, New, Beta. One or two words only. */
+export function Badge({
+  tone = "neutral",
+  children,
+  className,
+}: {
+  tone?: BadgeTone;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cx(
+        "inline-flex h-5.5 shrink-0 items-center rounded-full border px-2 font-mono text-[0.6875rem] leading-none font-semibold tracking-wide uppercase",
+        badgeTones[tone],
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+const valueTones = {
+  neutral: "text-fg",
+  accent: "text-accent-text",
+  success: "text-success",
+  warning: "text-warning",
+  danger: "text-danger",
+};
+
+/**
+ * The main answer of a tool: a small label, a big value, and an optional one-line lead
+ * that says what the value means. Set `live` when it updates as the visitor types.
+ */
+export function PrimaryResult({
+  label,
+  value,
+  unit,
+  lead,
+  tone = "neutral",
+  live,
+  className,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  unit?: ReactNode;
+  lead?: ReactNode;
+  tone?: BadgeTone;
+  live?: boolean;
+  className?: string;
+}) {
+  return (
+    <div aria-live={live ? "polite" : undefined} className={cx("flex flex-col gap-1", className)}>
+      <p className="text-sm text-muted">{label}</p>
+      <p className="flex flex-wrap items-baseline gap-x-2">
+        <span
+          className={cx(
+            "tabular font-display text-[2.5rem] leading-none font-semibold tracking-tight md:text-5xl",
+            valueTones[tone],
+          )}
+        >
+          {value}
+        </span>
+        {unit ? <span className="text-lg text-muted">{unit}</span> : null}
+      </p>
+      {lead ? <p className="mt-1 max-w-prose text-[0.9375rem] text-muted">{lead}</p> : null}
+    </div>
+  );
+}
+
+export type Stat = { label: ReactNode; value: ReactNode; note?: ReactNode };
+
+/** A row of numbers with labels. Wraps to as many columns as fit. */
+export function Stats({ items, className }: { items: Stat[]; className?: string }) {
+  return (
+    <dl
+      className={cx(
+        "grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-px overflow-hidden rounded-md border border-line bg-line",
+        className,
+      )}
+    >
+      {items.map((item, index) => (
+        <div className="flex flex-col gap-1 bg-bg px-4 py-3" key={index}>
+          <dt className="text-[0.8125rem] text-muted">{item.label}</dt>
+          <dd className="tabular font-display text-xl font-semibold">{item.value}</dd>
+          {item.note ? <dd className="text-xs text-faint">{item.note}</dd> : null}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export type Detail = { label: ReactNode; value: ReactNode };
+
+/** Label and value rows: record facts, DNS answers, settings. `mono` for technical values. */
+export function DetailList({
+  items,
+  mono,
+  className,
+}: {
+  items: Detail[];
+  mono?: boolean;
+  className?: string;
+}) {
+  return (
+    // Sized by its own width (container query), so it also fits in a half-width column.
+    <dl className={cx("@container divide-y divide-line border-y border-line", className)}>
+      {items.map((item, index) => (
+        <div className="grid gap-1 py-2.5 @sm:grid-cols-[9rem_minmax(0,1fr)] @sm:gap-4" key={index}>
+          <dt className="text-sm text-muted">{item.label}</dt>
+          <dd className={cx("min-w-0 text-[0.9375rem] break-words", mono && "font-mono text-sm")}>
+            {item.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

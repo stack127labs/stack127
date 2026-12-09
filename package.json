@@ -1,0 +1,39 @@
+{
+  "name": "stack127-ui",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0 -p 3440",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0 -p 3440",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "check": "npm run lint && npm run typecheck && npm run icons:check && npm run bars:check",
+    "icons": "node scripts/icons/generate-sketch-icons.mjs",
+    "icons:check": "node scripts/icons/generate-sketch-icons.mjs --check",
+    "art": "node scripts/marker-art/generate.mjs",
+    "bars:check": "npm run bars:test && node scripts/section-bars/check.mjs",
+    "bars:test": "node --test scripts/section-bars/section-bars.test.mjs",
+    "prebuild": "npm run bars:check"
+  },
+  "dependencies": {
+    "@internationalized/date": "^3.12.4",
+    "echarts": "^6.1.0",
+    "lucide-react": "^1.89.0",
+    "next": "16.2.9",
+    "react": "19.2.1",
+    "react-aria-components": "^1.23.0",
+    "react-dom": "19.2.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "roughjs": "^4.6.6",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
+  }
+}

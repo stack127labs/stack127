@@ -1,0 +1,91 @@
+import {
+  Activity,
+  Bookmark,
+  BookOpen,
+  Bot,
+  Box,
+  BriefcaseBusiness,
+  CalendarDays,
+  Code2,
+  Database,
+  FileText,
+  FolderSync,
+  Gamepad2,
+  HardDrive,
+  HeartPulse,
+  House,
+  HousePlug,
+  Images,
+  KeyRound,
+  LayoutDashboard,
+  Mail,
+  Map as MapIcon,
+  MessageCircle,
+  Music,
+  Network,
+  Newspaper,
+  PencilRuler,
+  PenTool,
+  ScreenShare,
+  Search,
+  ServerCog,
+  Shield,
+  type SketchIcon,
+  type SketchIconProps,
+  Tv,
+  Users,
+  Utensils,
+  Video,
+  WalletCards,
+} from "@/components/icons";
+
+/**
+ * Icon keys stored with pages and records (stack127's card_icon_key /
+ * category icon keys) mapped to icons. Unknown keys get a box.
+ */
+export const categoryIcons: Record<string, SketchIcon> = {
+  activity: Activity,
+  "book-open": BookOpen,
+  bookmark: Bookmark,
+  bot: Bot,
+  briefcase: BriefcaseBusiness,
+  calendar: CalendarDays,
+  "code-2": Code2,
+  database: Database,
+  "file-text": FileText,
+  "folder-sync": FolderSync,
+  gamepad: Gamepad2,
+  "hard-drive": HardDrive,
+  "heart-pulse": HeartPulse,
+  home: House,
+  "house-plug": HousePlug,
+  images: Images,
+  "key-round": KeyRound,
+  "layout-dashboard": LayoutDashboard,
+  mail: Mail,
+  map: MapIcon,
+  message: MessageCircle,
+  music: Music,
+  network: Network,
+  newspaper: Newspaper,
+  "pen-tool": PenTool,
+  "pencil-ruler": PencilRuler,
+  "screen-share": ScreenShare,
+  search: Search,
+  "server-cog": ServerCog,
+  shield: Shield,
+  tv: Tv,
+  utensils: Utensils,
+  users: Users,
+  video: Video,
+  wallet: WalletCards,
+};
+
+/** The icon for a stored icon key. Use it in LinkCard, PageTitleIcon and table name cells. */
+export function CategoryIcon({
+  iconKey,
+  ...props
+}: { iconKey: string | null | undefined } & SketchIconProps) {
+  const Icon = categoryIcons[iconKey ?? ""] ?? Box;
+  return <Icon aria-hidden {...props} />;
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!.next",
+      "!node_modules",
+      "!next-env.d.ts",
+      "!scripts/marker-art",
+      "!components/icons/sketch-icons.generated.tsx",
+      "!art/*.ts"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "css": { "parser": { "tailwindDirectives": true, "cssModules": true } },
+  "linter": {
+    "rules": {
+      "style": { "noDescendingSpecificity": "off" },
+      "performance": { "noImgElement": "off" }
+    }
+  },
+  "assist": { "actions": { "source": { "organizeImports": "on" } } }
+}

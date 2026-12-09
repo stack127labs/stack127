@@ -1,0 +1,84 @@
+"use client";
+
+import { type ReactNode, useEffect, useRef } from "react";
+import { X } from "@/components/icons";
+import { cx } from "./styles";
+
+/**
+ * A panel over the page: record details, filters on phones, a confirmation.
+ * `drawer` slides in from the right (from the bottom on phones); `center` is a
+ * centered box. Escape, the close button and a tap outside all close it, and
+ * focus returns to what opened it. Controlled: pass `open` and `onOpenChange`.
+ */
+export function Dialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  footer,
+  variant = "drawer",
+  children,
+  className,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: ReactNode;
+  description?: ReactNode;
+  /** Buttons at the bottom (Apply, Cancel). Stays in view while the body scrolls. */
+  footer?: ReactNode;
+  variant?: "drawer" | "center";
+  children: ReactNode;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the backdrop tap mirrors Escape, which <dialog> handles itself
+    <dialog
+      aria-label={typeof title === "string" ? title : undefined}
+      className={cx(
+        "flex-col overflow-hidden border border-line bg-surface p-0 text-fg shadow-float backdrop:bg-overlay open:flex",
+        variant === "drawer"
+          ? cx(
+              "m-0 mt-auto max-h-[85svh] w-full max-w-none rounded-t-xl",
+              "sm:mt-0 sm:ml-auto sm:h-svh sm:max-h-none sm:w-[min(28rem,100vw)] sm:rounded-none sm:border-y-0 sm:border-r-0",
+            )
+          : "m-auto max-h-[85svh] w-[min(32rem,calc(100vw-2rem))] max-w-none rounded-lg",
+        className,
+      )}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onOpenChange(false);
+      }}
+      onClose={() => onOpenChange(false)}
+      ref={ref}
+    >
+      <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line py-3 pr-2 pl-5">
+        <div className="min-w-0 pt-1.5">
+          <h2 className="text-lg leading-snug">{title}</h2>
+          {description ? <p className="mt-0.5 text-sm text-muted">{description}</p> : null}
+        </div>
+        <button
+          aria-label="Close"
+          className="grid size-10 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent-text"
+          onClick={() => onOpenChange(false)}
+          type="button"
+        >
+          <X aria-hidden className="size-5" />
+        </button>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">{children}</div>
+      {footer ? (
+        <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line px-5 py-3 pb-[max(0.75rem,var(--safe-bottom))]">
+          {footer}
+        </footer>
+      ) : null}
+    </dialog>
+  );
+}

@@ -1,0 +1,512 @@
+/* The app frame: a fixed sidebar on desktop (an icon rail that expands), a
+ * top bar and bottom tab bar on phones, and the page in between. The page
+ * scrolls with the window, so browser features (find, anchors, back/forward
+ * scroll) behave normally.
+ *
+ * Sidebar states, set on <html> by lib/preferences.ts:
+ *   data-sidebar="rail" (default): 56px of icons; expands over the page while
+ *     hovered or while keyboard focus is inside it.
+ *   data-sidebar="open": kept at full width; the page moves over. */
+
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip:focus-visible {
+  transform: none;
+}
+
+/* ---------- desktop sidebar ---------- */
+
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: var(--rail-width);
+  overflow: hidden;
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+  transition:
+    width 180ms ease,
+    box-shadow 180ms ease;
+}
+
+:global(html[data-sidebar="open"]) .sidebar,
+.sidebar:hover,
+.sidebar:has(:focus-visible) {
+  width: var(--sidebar-open-width);
+}
+
+/* Expanded over the page (not pinned): lift it off the content. */
+:global(html:not([data-sidebar="open"])) .sidebar:hover,
+:global(html:not([data-sidebar="open"])) .sidebar:has(:focus-visible) {
+  box-shadow: var(--shadow-float);
+}
+
+.header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 56px;
+  flex-shrink: 0;
+}
+
+.brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  margin: 0 8px;
+  padding: 0 9px;
+  border-radius: var(--radius-md);
+  flex: 1;
+  min-width: 0;
+}
+
+.brand:hover {
+  background: var(--surface-2);
+}
+
+/* The "127." mark in the rail; the full wordmark when expanded. */
+.mark,
+.wordmark {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  translate: 0 -50%;
+  transition: opacity 140ms ease;
+}
+
+.mark {
+  height: 13px;
+  width: auto;
+}
+
+.wordmark {
+  height: 17px;
+  width: auto;
+  opacity: 0;
+}
+
+:global(html[data-sidebar="open"]) .sidebar .mark,
+.sidebar:hover .mark,
+.sidebar:has(:focus-visible) .mark {
+  opacity: 0;
+}
+
+:global(html[data-sidebar="open"]) .sidebar .wordmark,
+.sidebar:hover .wordmark,
+.sidebar:has(:focus-visible) .wordmark {
+  opacity: 1;
+}
+
+/* Light and dark artwork for the logo. */
+.onDark {
+  display: none;
+}
+
+:global([data-theme="dark"]) .onDark {
+  display: block;
+}
+
+:global([data-theme="dark"]) .onLight {
+  display: none;
+}
+
+.pin {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  color: var(--text-faint);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 140ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.pin:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+:global(html[data-sidebar="open"]) .sidebar .pin,
+.sidebar:hover .pin,
+.sidebar:has(:focus-visible) .pin {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Which icon the pin button shows. */
+.pinOpen {
+  display: none;
+}
+
+:global(html[data-sidebar="open"]) .pinOpen {
+  display: block;
+}
+
+:global(html[data-sidebar="open"]) .pinRail {
+  display: none;
+}
+
+.divider {
+  height: 1px;
+  margin: 0 12px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+.nav {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer {
+  flex-shrink: 0;
+  padding: 8px 0 12px;
+}
+
+/* One row: an icon that stays put in the rail, and a label that fades in. */
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 16px);
+  height: 36px;
+  margin: 0 8px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.item:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.item[data-active="true"] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.item[data-active="true"] .icon {
+  color: var(--accent-text);
+}
+
+.icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+:global(html[data-sidebar="open"]) .sidebar .label,
+.sidebar:hover .label,
+.sidebar:has(:focus-visible) .label {
+  opacity: 1;
+}
+
+/* The shortcut hint at the end of the Search row. */
+.kbd {
+  margin-left: auto;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+
+/* Theme button: the icon and label for the theme it switches to. */
+.swapRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+:global([data-theme="dark"]) .toDark,
+:global(html:not([data-theme="dark"])) .toLight {
+  display: none;
+}
+
+/* ---------- page column ---------- */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding-left: var(--rail-width);
+  transition: padding-left 180ms ease;
+}
+
+:global(html[data-sidebar="open"]) .page {
+  padding-left: var(--sidebar-open-width);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+
+.siteFooter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  justify-content: space-between;
+  /* Same box as <Page>: the text lines up with the page content. */
+  max-width: var(--content-max);
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px var(--gutter) 32px;
+  color: var(--text-faint);
+  font-size: 0.8125rem;
+}
+
+/* On full-width pages the footer spans the full width too. */
+.page:has([data-width="full"]) .siteFooter {
+  max-width: none;
+}
+
+.siteFooter nav {
+  display: flex;
+  gap: 16px;
+}
+
+.siteFooter a:hover {
+  color: var(--text);
+}
+
+/* ---------- phones (below 768px) ---------- */
+
+.topbar,
+.tabbar {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .sidebar {
+    display: none;
+  }
+
+  .page,
+  :global(html[data-sidebar="open"]) .page {
+    padding-left: 0;
+    padding-top: calc(var(--topbar-height) + var(--safe-top));
+    padding-bottom: calc(var(--tabbar-height) + var(--safe-bottom));
+  }
+
+  .topbar,
+  .tabbar {
+    position: fixed;
+    inset-inline: 0;
+    z-index: 40;
+    display: block;
+    background: color-mix(in srgb, var(--sidebar) 88%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  .topbar {
+    top: 0;
+    padding-top: var(--safe-top);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tabbar {
+    bottom: 0;
+    padding-bottom: var(--safe-bottom);
+    border-top: 1px solid var(--border);
+  }
+}
+
+.topbarInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--topbar-height);
+  padding: 0 8px 0 16px;
+}
+
+.topbarActions {
+  display: flex;
+  align-items: center;
+}
+
+.topbarBrand {
+  display: flex;
+  align-items: center;
+  height: 40px;
+}
+
+.topbarBrand img {
+  height: 17px;
+  width: auto;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.iconButton:hover,
+.iconButton:active {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(var(--tab-count), minmax(0, 1fr));
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: var(--tabbar-height);
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  transition: color 120ms ease;
+}
+
+.tab:active {
+  color: var(--text);
+}
+
+.tab[data-active="true"] {
+  color: var(--accent-text);
+}
+
+/* ---------- phone "More" sheet ---------- */
+
+.sheet {
+  width: 100%;
+  max-width: 100%;
+  max-height: 80svh;
+  margin: auto 0 0;
+  padding: 0 0 var(--safe-bottom);
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 14px 14px 0 0;
+  background: var(--sidebar);
+  color: var(--text);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet::backdrop {
+  background: var(--overlay);
+}
+
+.sheet[open] {
+  animation: sheet-in 200ms ease-out;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.sheetHandle {
+  width: 36px;
+  height: 4px;
+  margin: 8px auto 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+.sheetHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 8px 20px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.sheetList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 16px;
+  list-style: none;
+}
+
+/* In the sheet, rows are taller and labels always show. */
+.sheet .item {
+  height: 44px;
+  font-size: 0.9375rem;
+}
+
+.sheet .label {
+  opacity: 1;
+}

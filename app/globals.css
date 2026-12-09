@@ -1,0 +1,404 @@
+@import "tailwindcss";
+
+/* `dark:` follows the site theme (data-theme on <html>), not the OS setting. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ------------------------------------------------------------------------
+ * Design tokens. stack127's colors and type. Every color in the app comes
+ * from here; components use the Tailwind names in @theme below.
+ * --------------------------------------------------------------------- */
+
+:root {
+  color-scheme: light;
+
+  /* neutrals */
+  --bg: #f4f2ec;
+  --sidebar: #efede6;
+  --surface: #fdfcf9;
+  --surface-2: #e8e5dc;
+  --text: #141414;
+  --text-muted: #5f5d57;
+  --text-faint: #8a8880;
+  --border: rgba(20, 20, 20, 0.11);
+  --border-strong: rgba(20, 20, 20, 0.24);
+
+  /* accent: --accent only fills, --accent-text only colors text and icons */
+  --accent: #bafc3c;
+  --accent-text: #3a7000;
+  --accent-contrast: #141414;
+
+  /* status text */
+  --success-text: #2f7a1d;
+  --warning-text: #a05a00;
+  --danger-text: #b3261e;
+
+  --overlay: rgba(0, 0, 0, 0.36);
+  --shadow-float: 0 8px 28px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+
+  /* layout sizes */
+  --rail-width: 56px;
+  --sidebar-open-width: 248px;
+  --topbar-height: 48px;
+  --tabbar-height: 56px;
+  --content-max: 1160px;
+  --prose-max: 700px;
+  --gutter: clamp(16px, 3vw, 32px);
+
+  /* data colors: charts and split bars only, never status text. In this order. */
+  --data-1: #8fc51f;
+  --data-2: #1596a3;
+  --data-3: #4f6fd1;
+  --data-4: #c78a14;
+  --data-5: #c8554f;
+  --data-6: #865fc2;
+  --data-7: #3f8f52;
+
+  /* marker art tones (light). The art's SVGs read these; their fallbacks are the dark values. */
+  --ma-ink: #141414;
+  --ma-sub: #5f5d57;
+  --ma-primary: #3f7a00;
+  --ma-good: #2f7a1d;
+  --ma-warn: #b3261e;
+  --ma-note: #a05a00;
+  --ma-bg: var(--bg);
+  --ma-grid: rgba(0, 0, 0, 0.16);
+
+  /* phone notch and home bar (viewport-fit=cover) */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #101010;
+  --sidebar: #141414;
+  --surface: #191919;
+  --surface-2: #222222;
+  --text: #f2f2ee;
+  --text-muted: #9d9c95;
+  --text-faint: #6c6b66;
+  --border: rgba(242, 242, 238, 0.09);
+  --border-strong: rgba(242, 242, 238, 0.2);
+
+  --accent: #bafc3c;
+  --accent-text: #bafc3c;
+  --accent-contrast: #141414;
+
+  --success-text: #7ddc64;
+  --warning-text: #ffb757;
+  --danger-text: #ff8a80;
+
+  --overlay: rgba(0, 0, 0, 0.55);
+
+  --data-1: #bafc3c;
+  --data-2: #45cbd3;
+  --data-3: #7691f2;
+  --data-4: #efb84f;
+  --data-5: #ed746c;
+  --data-6: #aa82df;
+  --data-7: #65bd76;
+
+  --ma-ink: #f2f2ee;
+  --ma-sub: #9d9c95;
+  --ma-primary: #bafc3c;
+  --ma-good: #7ddc64;
+  --ma-warn: #ff8a80;
+  --ma-note: #ffb757;
+  --ma-bg: var(--bg);
+  --ma-grid: rgba(255, 255, 255, 0.12);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+/* The Tailwind names: bg-bg, bg-surface, text-fg, text-muted, border-line, … */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-sidebar: var(--sidebar);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-fg: var(--text);
+  --color-muted: var(--text-muted);
+  --color-faint: var(--text-faint);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-success: var(--success-text);
+  --color-warning: var(--warning-text);
+  --color-danger: var(--danger-text);
+  --color-overlay: var(--overlay);
+
+  /* next/font sets these three variables on <html> (app/layout.tsx). */
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --shadow-float: var(--shadow-float);
+
+  --container-content: var(--content-max);
+  --container-prose: var(--prose-max);
+}
+
+/* Radii: emitted on :root too (static), because the shell's CSS module uses them. */
+@theme static {
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+/* ------------------------------------------------------------------------
+ * Base
+ * --------------------------------------------------------------------- */
+
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    border-color: var(--border);
+  }
+
+  html {
+    min-width: 320px;
+    background: var(--bg);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-contrast);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+  }
+
+  /* No text selection on controls, so long presses on phones don't select labels. */
+  button,
+  [role="button"],
+  summary {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* Reduced motion: transitions finish at once. */
+/* biome-ignore-start lint/complexity/noImportantStyles: must win over every component's own timing */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: - */
+
+/* Figures that sit in columns line up. */
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------------
+ * Shared content styles: the DataTable component and tables in Markdown use
+ * the same .data-table look; <Prose> uses .prose.
+ * --------------------------------------------------------------------- */
+
+@layer components {
+  .data-table,
+  .prose table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+
+  .data-table th,
+  .data-table td,
+  .prose th,
+  .prose td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    font-weight: 400;
+  }
+
+  .data-table thead th,
+  .prose thead th {
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
+
+  .data-table tbody tr:last-child > *,
+  .prose tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  .data-table tbody tr:hover > * {
+    background: color-mix(in srgb, var(--surface-2) 45%, transparent);
+  }
+
+  .data-table tbody th {
+    color: var(--text);
+  }
+
+  /* Reading text. */
+  .prose {
+    max-width: var(--prose-max);
+    color: var(--text);
+    font-size: 1rem;
+    line-height: 1.7;
+  }
+
+  .prose > * + * {
+    margin-top: 1rem;
+  }
+
+  .prose > .lede {
+    color: var(--text-muted);
+    font-size: 1.125rem;
+    line-height: 1.6;
+  }
+
+  .prose h2 {
+    margin-top: 2.5rem;
+    font-size: 1.375rem;
+  }
+
+  .prose h3 {
+    margin-top: 2rem;
+    font-size: 1.125rem;
+  }
+
+  .prose h2 + *,
+  .prose h3 + * {
+    margin-top: 0.5rem;
+  }
+
+  .prose a {
+    color: var(--accent-text);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  .prose a:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .prose strong {
+    font-weight: 600;
+  }
+
+  .prose ul,
+  .prose ol {
+    padding-left: 1.25rem;
+  }
+
+  .prose ul {
+    list-style: disc;
+  }
+
+  .prose ol {
+    list-style: decimal;
+  }
+
+  .prose li + li {
+    margin-top: 0.375rem;
+  }
+
+  .prose li::marker {
+    color: var(--text-faint);
+  }
+
+  .prose blockquote {
+    padding-left: 1rem;
+    border-left: 2px solid var(--border-strong);
+    color: var(--text-muted);
+  }
+
+  .prose :not(pre) > code {
+    padding: 0.1em 0.35em;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    font-size: 0.875em;
+  }
+
+  .prose pre {
+    overflow-x: auto;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+  }
+
+  .prose hr {
+    margin-block: 2.5rem;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .prose img {
+    border-radius: var(--radius-md);
+  }
+
+  /* Separate borders, so the frame can have round corners. */
+  .prose table {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-collapse: separate;
+    border-spacing: 0;
+    border-radius: var(--radius-md);
+  }
+}

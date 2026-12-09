@@ -1,0 +1,52 @@
+# stack127 UI
+
+The new stack127 website: a clean, minimal redesign in the style of Pragnatics, with stack127's colors and fonts. Built here from scratch, then stack127's pages move over one at a time. URLs stay the same as the live site.
+
+## Run it
+
+```sh
+npm install
+npm run dev      # http://localhost:3440 (also on the Tailscale IP)
+npm run check    # Biome lint + TypeScript
+npm run build    # production build; every page should be static (○)
+npm run icons    # redraw the sketch icons after importing a new one from @/components/icons
+npm run art      # draw marker art from art/*.spec.json into .svg and .ts
+npm run bars:check  # section bar tests, and no page matches two bars (also runs before every build)
+```
+
+Settings: copy `.env.example` to `.env.local`. Search engines are blocked (`noindex`, `robots.txt` disallow) until `SITE_INDEXING=true`.
+
+## How it is organized
+
+| Path                         | What it is                                                                                                                                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/globals.css`            | Design tokens (colors, fonts, sizes) and base styles. The only place colors are defined. Tailwind names: `bg-bg`, `bg-surface`, `text-fg`, `text-muted`, `border-line`, `text-accent-text`, … |
+| `app/layout.tsx`             | Root layout: fonts, site metadata, theme script, the app shell.                                                                                                                               |
+| `components/shell/`          | The frame: desktop sidebar (icon rail that expands on hover, pin to keep open), phone top bar, bottom tab bar and "More" sheet, footer.                                                       |
+| `components/layout/page.tsx` | Page frames: `Page` (default, `prose`, `full`), `PageHeader`, `PageWithAside`, `PageWithNav`. Every page uses one.                                                                            |
+| `components/ui/`             | The shared components (buttons, fields, tables, results, …). See them all at `/components-ui` on the dev server; it is a 404 in production.                                                   |
+| `components/icons/`          | The sketch icon set (generated) and `category.tsx`. Import icons from `@/components/icons`, never from `lucide-react`.                                                                        |
+| `art/`                       | Marker art: `*.spec.json` in, generated `.svg` and `.ts` out. Import the `.ts` from `@/art/...`.                                                                                              |
+| `scripts/`                   | The icon and marker art generators, ported from stack127.                                                                                                                                     |
+| `app/components-ui/`         | The components page. Add an example here for every new component.                                                                                                                             |
+| `lib/navigation.ts`          | The one navigation list for sidebar, tab bar, sheet and sitemap.                                                                                                                              |
+| `lib/metadata.ts`            | `pageMetadata()`: title, description and canonical URL for each page.                                                                                                                         |
+| `lib/preferences.ts`         | Theme and sidebar preferences (localStorage, applied before first paint).                                                                                                                     |
+| `lib/site.ts`                | Site name, address and the indexing switch.                                                                                                                                                   |
+| `dev-space/`                 | Working notes. `components.md` is the components to-do tracker.                                                                                                                               |
+
+## Rules
+
+- Server-rendered and static by default. A page only becomes dynamic on purpose.
+- Colors only through the tokens. No hex values in components.
+- Short pages: a title, at most one line of description, then the content. No filler text.
+- `components/layout/placeholder.tsx`, the section pages (`/tools`, `/directories`, `/courses`, `/labs`, `/about`) and `/sample-tool` are layout previews.
+- Tool and directory pages are full width (`<Page width="full">`). Tool pages live at `/<tool-slug>`; list them in the Tools item's `also` in `lib/navigation.ts` so the sidebar marks Tools as current. They are replaced as real pages move over.
+
+## Section bars
+
+A section bar is the thin row of related links at the top of some pages (for example Directory, Niches, Stats, Checker). Pages never add it themselves. `lib/section-bars.ts` lists each bar and its links, and any page whose URL matches a link gets that bar, wherever its file is. Tools stay at the site root.
+
+- A link matches its own `href`. `also` adds more pages to it: `*` is any one part of the URL (like a `[slug]` folder), a last `**` is any depth.
+- Inside one bar, an exact page beats a `*` pattern. That is the only tie-break.
+- A page can match only one bar. `npm run bars:check` (part of `npm run check`, and run before `npm run build`) fails if two bars can match the same page, and the build fails on its own if a page does.
