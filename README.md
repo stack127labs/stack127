@@ -34,6 +34,7 @@ Settings: copy `.env.example` to `.env.local`. Search engines are blocked (`noin
 | `lib/preferences.ts`         | Theme and sidebar preferences (localStorage, applied before first paint).                                                                                                                     |
 | `lib/site.ts`                | Site name, address and the indexing switch.                                                                                                                                                   |
 | `dev-space/`                 | Working notes. `components.md` is the components to-do tracker.                                                                                                                               |
+| `stack127_docs/`             | Long-term docs. Start with `page-guide.md` before building a page.                                                                                                                            |
 
 ## Rules
 
