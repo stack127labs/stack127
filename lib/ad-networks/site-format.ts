@@ -84,7 +84,11 @@ export type SitesTableRow = Pick<
   | "last_checked_at"
   | "managed_by"
   | "manager_domain"
-> & { domain_rating: number | null };
+> & {
+  domain_rating: number | null;
+  /** Niche tables only: the networks the site runs. */
+  networks?: { slug: string; name: string }[];
+};
 
 /** One page of the sites table: only what it draws, so the page's HTML stays small. */
 export type SitesTablePage = Pick<
@@ -103,8 +107,12 @@ export type SitesTablePage = Pick<
   niches: { slug: string; name: string }[];
 };
 
-/** The sites API's answer (or the loader's) cut down to what the table draws. */
-export function toSitesTablePage(response: AdNetworkSitesResponse): SitesTablePage {
+/** The sites API's answer (or the loader's) cut down to what the table draws. `networks` keeps
+ * each site's networks, for niche tables. */
+export function toSitesTablePage(
+  response: AdNetworkSitesResponse,
+  { networks = false }: { networks?: boolean } = {},
+): SitesTablePage {
   return {
     rows: response.rows.map((row) => ({
       domain: row.domain,
@@ -117,6 +125,9 @@ export function toSitesTablePage(response: AdNetworkSitesResponse): SitesTablePa
       managed_by: row.managed_by ? { slug: row.managed_by.slug, name: row.managed_by.name } : null,
       manager_domain: row.manager_domain,
       domain_rating: row.domain_rating ?? null,
+      ...(networks
+        ? { networks: (row.networks ?? []).map(({ slug, name }) => ({ slug, name })) }
+        : {}),
     })),
     total: response.total,
     page: response.page,

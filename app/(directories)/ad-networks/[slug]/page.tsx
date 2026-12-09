@@ -11,6 +11,7 @@ import { formatCount } from "@/lib/ad-networks/format";
 import { networkLogo } from "@/lib/ad-networks/logos";
 import { getAdNetworkPageData } from "@/lib/ad-networks/network-page";
 import { listAdNetworks } from "@/lib/ad-networks/networks";
+import { publishedNichePages } from "@/lib/ad-networks/niche-pages";
 import { toSitesTablePage } from "@/lib/ad-networks/site-format";
 import {
   getPublicationState,
@@ -47,7 +48,10 @@ export default async function AdNetworkPage({ params }: Props) {
     getAdNetworkPageData(slug),
   ]);
   if (!data) notFound();
-  const structuredData = await getRegistryStructuredData(state);
+  const [structuredData, nichePages] = await Promise.all([
+    getRegistryStructuredData(state),
+    publishedNichePages(),
+  ]);
   const { network, sites, stats } = data;
   const Intro = networkIntros[slug];
   const site = network.official_url ? new URL(network.official_url) : null;
@@ -156,7 +160,7 @@ export default async function AdNetworkPage({ params }: Props) {
           </section>
         )}
         <NetworkTerms slug={slug} />
-        <NetworkStats name={network.name} stats={stats} />
+        <NetworkStats name={network.name} nichePages={nichePages} stats={stats} />
       </div>
     </Page>
   );

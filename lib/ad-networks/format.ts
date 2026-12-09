@@ -9,3 +9,8 @@ export function formatPercent(value: number) {
   if (value >= 99.5 && value < 100) return `${Math.min(99.9, Math.floor(value * 10) / 10)}%`;
   return `${Math.round(value)}%`;
 }
+
+/** The short names charts use where space is tight: "AdSense", "Journey". */
+export function shortNetworkName(name: string) {
+  return name.replace(/^Google /, "").replace(/ by Mediavine$/, "");
+}

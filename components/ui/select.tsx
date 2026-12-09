@@ -16,6 +16,7 @@ import {
   Text,
 } from "react-aria-components";
 import { Check, ChevronDown } from "@/components/icons";
+import { useDialogPortal } from "./dialog";
 import { controlBox, controlSize, cx, hintText, labelText, popoverBox } from "./styles";
 
 export type SelectOption = { value: string; label: string; description?: string };
@@ -100,6 +101,8 @@ export function Select({
   className,
 }: Props) {
   const wrapper = cx("flex min-w-0 flex-col gap-1.5", className);
+  // Inside a Dialog the list must open in the dialog, or it lands behind it.
+  const portal = useDialogPortal() ?? undefined;
   const labelEl = <Label className={cx(labelText, hideLabel && "sr-only")}>{label}</Label>;
   const change = (key: unknown) => onChange?.(key === null ? null : String(key));
 
@@ -139,7 +142,12 @@ export function Select({
           </AriaButton>
         </Group>
         <Messages error={error} hint={hint} />
-        <Popover className={popover} offset={4} placement="bottom start">
+        <Popover
+          UNSTABLE_portalContainer={portal}
+          className={popover}
+          offset={4}
+          placement="bottom start"
+        >
           <Options />
         </Popover>
       </ComboBox>
@@ -176,7 +184,12 @@ export function Select({
         <ChevronDown aria-hidden className="size-4 shrink-0 text-faint" />
       </AriaButton>
       <Messages error={error} hint={hint} />
-      <Popover className={popover} offset={4} placement="bottom start">
+      <Popover
+        UNSTABLE_portalContainer={portal}
+        className={popover}
+        offset={4}
+        placement="bottom start"
+      >
         <Options items={options} />
       </Popover>
     </AriaSelect>

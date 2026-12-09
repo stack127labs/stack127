@@ -42,6 +42,7 @@ import {
   useLocale,
 } from "react-aria-components";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock } from "@/components/icons";
+import { useDialogPortal } from "./dialog";
 import { cx, hintText, labelText, popoverBox } from "./styles";
 
 type Mode = "date" | "time" | "datetime";
@@ -291,6 +292,8 @@ export function DateTimeField({
   className,
 }: Props) {
   const wrapper = cx("flex min-w-0 flex-col gap-1.5", className);
+  // Inside a Dialog the popover must open in the dialog, or it lands behind it.
+  const portal = useDialogPortal() ?? undefined;
   const labelEl = <Label className={cx(labelText, hideLabel && "sr-only")}>{label}</Label>;
   const shared = {
     className: wrapper,
@@ -318,7 +321,12 @@ export function DateTimeField({
             <AriaButton aria-label="Choose a time" className={iconButton} isDisabled={disabled}>
               <Clock aria-hidden className="size-4" />
             </AriaButton>
-            <Popover className={cx(popoverBox, "w-36 p-1")} offset={6} placement="bottom end">
+            <Popover
+              UNSTABLE_portalContainer={portal}
+              className={cx(popoverBox, "w-36 p-1")}
+              offset={6}
+              placement="bottom end"
+            >
               <Dialog aria-label="Times" className="outline-none">
                 {({ close }) => (
                   <TimeList
@@ -364,7 +372,12 @@ export function DateTimeField({
         </AriaButton>
       </Group>
       <Messages error={error} hint={hint} />
-      <Popover className={cx(popoverBox, "p-3")} offset={6} placement="bottom end">
+      <Popover
+        UNSTABLE_portalContainer={portal}
+        className={cx(popoverBox, "p-3")}
+        offset={6}
+        placement="bottom end"
+      >
         <Dialog aria-label="Calendar" className="flex flex-col gap-2 outline-none sm:flex-row">
           <MonthCalendar />
           {withTime ? <PickerTimeList step={minuteStep} /> : null}

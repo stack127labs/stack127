@@ -130,7 +130,7 @@ export function AdNetworksExamples() {
       </Example>
       <Example
         components={["SitesTable", "TrafficMeter", "DrValue"]}
-        note="A network's sites, one page at a time. The server renders the first page (toSitesTablePage cuts the loader's answer to what the table draws); search, the Filters drawer (niche, Domain Rating), sort and pages load from /api/ad-networks/sites and stay in the address. Columns show only when some site has the fact; the Ahrefs credit shows under the table whenever DR does. This demo's sample rows are replaced by real Mediavine rows once you search or filter."
+        note="A network's sites, one page at a time. The server renders the first page (toSitesTablePage cuts the loader's answer to what the table draws); search, the Filters drawer (niche, Domain Rating), sort and pages load from /api/ad-networks/sites and stay in the address. Columns show only when some site has the fact; the Ahrefs credit shows under the table whenever DR does. Scoped to a niche instead (scope={{ niche }}, as on /ad-networks/niches/[niche]), it filters by network, shows each site's networks and hides the niche column; pass toSitesTablePage(sites, { networks: true }) and the niche's networks. This demo's sample rows are replaced by real Mediavine rows once you search or filter."
         source="components/ad-networks/sites-table.tsx"
         title="Sites table"
         usage={`<SitesTable route="/ad-networks/mediavine" heading="Sites using Mediavine" initial={toSitesTablePage(sites)} defaultSort={sites.effectiveSort} scope={{ network: "mediavine" }} />`}

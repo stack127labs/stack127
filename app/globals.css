@@ -255,6 +255,11 @@
  * --------------------------------------------------------------------- */
 
 @layer components {
+  /* Heatmap cells: --heat (0 to 1) is how strong the accent color is. Set per cell. */
+  .heat {
+    background: color-mix(in srgb, var(--accent-text) calc(var(--heat, 0) * 100%), transparent);
+  }
+
   .data-table,
   .prose table {
     width: 100%;

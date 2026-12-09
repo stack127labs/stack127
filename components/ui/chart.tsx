@@ -17,6 +17,9 @@ type Props = {
   format?: (value: number) => string;
   /** Height in px. */
   height?: number;
+  /** Line charts: start the value axis near the data instead of at zero, so small changes in
+   * big numbers show. Leave it off for bars, whose length must start at zero. */
+  scaled?: boolean;
   /** Extra ECharts options, merged over the defaults, for anything not covered here. */
   option?: EChartsOption;
   className?: string;
@@ -53,6 +56,7 @@ function buildOption({
   labels,
   series,
   format = (v) => String(v),
+  scaled,
   option,
 }: Props): EChartsOption {
   const palette = [1, 2, 3, 4, 5, 6, 7].map((n) => css(`--data-${n}`));
@@ -111,6 +115,7 @@ function buildOption({
     },
     yAxis: {
       type: "value",
+      scale: Boolean(scaled),
       splitLine: { lineStyle: { color: line } },
       axisLabel: { color: text, formatter: (value: number) => format(value) },
     },
@@ -193,31 +198,34 @@ export function Chart(props: Props) {
   return (
     <figure className={cx("m-0", className)}>
       <div aria-hidden className="w-full" ref={box} style={{ height }} />
-      <table className="sr-only">
-        <caption>{label}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{props.type === "donut" ? "Part" : "Label"}</th>
-            {series.map((s) => (
-              <th key={s.name} scope="col">
-                {s.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {labels.map((name, i) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
+      {/* A table ignores sr-only's 1px width, so the wrapper hides it. */}
+      <div className="sr-only">
+        <table>
+          <caption>{label}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{props.type === "donut" ? "Part" : "Label"}</th>
               {series.map((s) => (
-                <td key={s.name}>
-                  {s.values[i] === null ? "Unknown" : format(s.values[i] as number)}
-                </td>
+                <th key={s.name} scope="col">
+                  {s.name}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {labels.map((name, i) => (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                {series.map((s) => (
+                  <td key={s.name}>
+                    {s.values[i] === null ? "Unknown" : format(s.values[i] as number)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

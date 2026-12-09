@@ -290,6 +290,19 @@ export const getPublishedDirectoryLabels = memo(
   },
 );
 
+/** Of these slugs, the published directory pages, with their card names ("Food ad networks"). */
+export const getPublishedDirectoryCardNames = memo(
+  async (slugs: string[]): Promise<Map<string, string>> => {
+    const result = await query<{ slug: string; card_name: string }>(
+      `select page.slug, content.card_name from public.stack127_directory_pages content
+      join public.stack127_pages page on page.id = content.page_id
+      where page.slug = any($1::text[]) and page.page_family = 'directory' and page.is_published`,
+      [slugs],
+    );
+    return new Map(result.rows.map((row) => [row.slug, resolvePageText(row).card_name]));
+  },
+);
+
 /** Published, indexable pages among these slugs, for the sitemap. */
 export const getSitemapPages = memo(async (slugs: string[]) => {
   const result = await query<{ slug: string; updated_at: Date | string }>(

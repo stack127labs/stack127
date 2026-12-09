@@ -1,8 +1,28 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { X } from "@/components/icons";
 import { cx } from "./styles";
+
+/**
+ * The open dialog's element. A native modal dialog sits in the browser's top layer and makes the
+ * rest of the page inert, so dropdowns inside it (Select, DateTimeField) must open inside it too.
+ */
+const DialogPortal = createContext<Element | null>(null);
+
+/** Where a dropdown should open: the dialog it is in, or null for the page (React Aria's default). */
+export function useDialogPortal() {
+  return useContext(DialogPortal);
+}
 
 /**
  * A panel over the page: record details, filters on phones, a confirmation.
@@ -31,6 +51,11 @@ export function Dialog({
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [portal, setPortal] = useState<HTMLDialogElement | null>(null);
+  const setRef = useCallback((node: HTMLDialogElement | null) => {
+    ref.current = node;
+    setPortal(node);
+  }, []);
   const titleId = useId();
 
   useEffect(() => {
@@ -58,7 +83,7 @@ export function Dialog({
         if (event.target === event.currentTarget) onOpenChange(false);
       }}
       onClose={() => onOpenChange(false)}
-      ref={ref}
+      ref={setRef}
     >
       <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line py-3 pr-2 pl-5">
         <div className="min-w-0 pt-1.5">
@@ -76,7 +101,9 @@ export function Dialog({
           <X aria-hidden className="size-5" />
         </button>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+        <DialogPortal value={portal}>{children}</DialogPortal>
+      </div>
       {footer ? (
         <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line px-5 py-3 pb-[max(0.75rem,var(--safe-bottom))]">
           {footer}

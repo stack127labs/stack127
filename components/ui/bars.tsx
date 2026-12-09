@@ -143,3 +143,96 @@ export function ColumnBars({
     </figure>
   );
 }
+
+export type StackBarsRow = {
+  /** The group, such as "Top 10k". */
+  label: string;
+  /** A few words under the label, such as "77 sites". */
+  note?: string;
+  /** One value per series, in the order of `series`. Drawn as shares of the row's total. */
+  values: number[];
+};
+
+/**
+ * Rows of one bar each, split into the same series: what each group is made of, such as the
+ * main ad network of sites in each traffic group. Every bar fills the width (its own 100%), so
+ * groups of different sizes compare by mix. One legend under the bars names the series; a muted
+ * series (like "Other") is drawn in a quiet color. Shares of 10% or more are written inside.
+ */
+export function StackBars({
+  label,
+  series,
+  rows,
+  className,
+}: {
+  /** What the chart shows, in one sentence. Read by screen readers. */
+  label: string;
+  series: { label: string; muted?: boolean }[];
+  rows: StackBarsRow[];
+  className?: string;
+}) {
+  // Data colors 1 to 7 in order; a muted series is grey.
+  const color = (index: number) =>
+    series[index]?.muted ? "var(--surface-2)" : `var(--data-${(index % 7) + 1})`;
+  const percent = (value: number, total: number) => (total ? (value / total) * 100 : 0);
+  const text = (share: number) => (share > 0 && share < 1 ? "<1%" : `${Math.round(share)}%`);
+  return (
+    <figure className={cx("m-0 flex flex-col gap-3", className)}>
+      <figcaption className="sr-only">{label}</figcaption>
+      <ul className="flex flex-col gap-2.5">
+        {rows.map((row) => {
+          const total = row.values.reduce((sum, value) => sum + value, 0);
+          return (
+            <li
+              className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3"
+              key={row.label}
+            >
+              <span className="flex flex-col leading-tight">
+                <span className="text-sm">{row.label}</span>
+                {row.note ? (
+                  <span className="tabular font-mono text-[0.6875rem] text-faint">{row.note}</span>
+                ) : null}
+              </span>
+              <span className="sr-only">
+                {series
+                  .flatMap((item, index) =>
+                    row.values[index]
+                      ? [`${item.label} ${text(percent(row.values[index], total))}`]
+                      : [],
+                  )
+                  .join(", ")}
+              </span>
+              <span aria-hidden className="flex h-6 gap-px overflow-hidden rounded-sm">
+                {row.values.map((value, index) => {
+                  const share = percent(value, total);
+                  if (share <= 0) return null;
+                  return (
+                    <span
+                      className={cx(
+                        "tabular grid place-items-center overflow-hidden font-mono text-[0.6875rem] font-semibold",
+                        series[index]?.muted ? "text-muted" : "text-accent-contrast",
+                      )}
+                      key={index}
+                      style={{ width: `${share}%`, background: color(index) }}
+                      title={`${series[index]?.label}: ${text(share)}`}
+                    >
+                      {share >= 10 ? text(share) : null}
+                    </span>
+                  );
+                })}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <ul aria-hidden className="flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-muted">
+        {series.map((item, index) => (
+          <li className="flex items-center gap-1.5" key={item.label}>
+            <span className="size-2.5 rounded-sm" style={{ background: color(index) }} />
+            {item.label}
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}

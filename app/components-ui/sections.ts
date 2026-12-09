@@ -82,9 +82,9 @@ export const gallerySections: GallerySection[] = [
     slug: "charts",
     label: "Charts",
     description:
-      "Line, area, bar and donut charts in the site's colors, and small HTML bar charts.",
+      "Line, area, bar and donut charts in the site's colors, small HTML bar charts and a heatmap.",
     icon: ChartColumn,
-    components: ["Chart", "BarList", "ColumnBars"],
+    components: ["Chart", "BarList", "ColumnBars", "StackBars", "Heatmap"],
   },
   {
     slug: "content",
@@ -119,9 +119,9 @@ export const gallerySections: GallerySection[] = [
   {
     slug: "cards",
     label: "Cards",
-    description: "Cards that link to a page.",
+    description: "Cards that link to a page, and panels for one finding each.",
     icon: SquareStack,
-    components: ["LinkCard"],
+    components: ["LinkCard", "Panel"],
   },
   {
     slug: "navigation",

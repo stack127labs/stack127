@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AhrefsCredit } from "@/components/ad-networks/ahrefs-credit";
 import { NicheIcon } from "@/components/ad-networks/niche-icon";
 import { BarList, type BarListRow, ColumnBars } from "@/components/ui/bars";
+import { Panel, PanelFigure, PanelGrid, PanelNote } from "@/components/ui/panel";
 import { formatCount, formatPercent } from "@/lib/ad-networks/format";
 import { type AdNetworkNicheSlug, getAdNetworkNiche } from "@/lib/ad-networks/niches";
 import {
@@ -31,28 +32,6 @@ function medianIndex(counts: readonly number[]) {
   });
 }
 
-/** One card in the stats grid. */
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="mb-3 flex break-inside-avoid flex-col gap-3 rounded-lg border border-line bg-surface p-4">
-      <h3 className="text-[0.9375rem]">{title}</h3>
-      {children}
-    </div>
-  );
-}
-
-/** The panel's main number with a few words after it. */
-function Figure({ value, words }: { value: ReactNode; words?: ReactNode }) {
-  return (
-    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-      <span className="tabular font-display text-[1.75rem] leading-none font-semibold tracking-tight">
-        {value}
-      </span>
-      {words ? <span className="text-sm text-muted">{words}</span> : null}
-    </p>
-  );
-}
-
 /** A thin bar for one share of a whole. */
 function ShareBar({ value }: { value: number }) {
   return (
@@ -63,10 +42,6 @@ function ShareBar({ value }: { value: number }) {
       />
     </span>
   );
-}
-
-function Detail({ children }: { children: ReactNode }) {
-  return <p className="text-[0.8125rem] text-muted">{children}</p>;
 }
 
 /** A share of the network's sites: the number, the words, its bar and one detail line. */
@@ -83,9 +58,9 @@ function SharePanel({
 }) {
   return (
     <Panel title={title}>
-      <Figure value={pct(value)} words={words} />
+      <PanelFigure value={pct(value)} words={words} />
       <ShareBar value={value} />
-      {detail ? <Detail>{detail}</Detail> : null}
+      {detail ? <PanelNote>{detail}</PanelNote> : null}
     </Panel>
   );
 }
@@ -95,7 +70,16 @@ function SharePanel({
  * Domain Rating, and what else their ads.txt names. Every panel hides when its data is missing
  * or too thin (the gates in lib/ad-networks/report.ts), and the section hides with no panels.
  */
-export function NetworkStats({ name, stats }: { name: string; stats: AdNetworkStatsReport }) {
+export function NetworkStats({
+  name,
+  stats,
+  nichePages,
+}: {
+  name: string;
+  stats: AdNetworkStatsReport;
+  /** Niches whose own page is published. Their bars link to it. */
+  nichePages?: ReadonlySet<string>;
+}) {
   const { listed } = stats;
   if (!listed) return null;
   const panels: ReactNode[] = [];
@@ -112,6 +96,8 @@ export function NetworkStats({ name, stats }: { name: string; stats: AdNetworkSt
           label: niche?.name ?? row.label,
           value: row.share ?? 0,
           display: pct(row.share),
+          href:
+            niche && nichePages?.has(niche.slug) ? `/ad-networks/niches/${niche.slug}` : undefined,
           icon: niche ? (
             <NicheIcon className="size-3.5" slug={niche.slug as AdNetworkNicheSlug} />
           ) : undefined,
@@ -122,7 +108,7 @@ export function NetworkStats({ name, stats }: { name: string; stats: AdNetworkSt
     panels.push(
       <Panel key="niches" title="Top niches">
         <BarList rows={rows} />
-        <Detail>Of {formatCount(classified)} sites sorted by niche.</Detail>
+        <PanelNote>Of {formatCount(classified)} sites sorted by niche.</PanelNote>
       </Panel>,
     );
   }
@@ -207,7 +193,7 @@ export function NetworkStats({ name, stats }: { name: string; stats: AdNetworkSt
     panels.push(
       <Panel key="age" title="Domain age">
         {medianAge !== null ? (
-          <Figure value={`${medianAge} ${medianAge === 1 ? "yr" : "yrs"}`} words="median" />
+          <PanelFigure value={`${medianAge} ${medianAge === 1 ? "yr" : "yrs"}`} words="median" />
         ) : null}
         <ColumnBars
           items={ageBuckets.map((key, index) => ({
@@ -219,11 +205,11 @@ export function NetworkStats({ name, stats }: { name: string; stats: AdNetworkSt
           }))}
           label={`${name} sites by domain age, in years`}
         />
-        <Detail>
+        <PanelNote>
           {pct(shareOf(ageCounts[0], aged))}
           {aged < listed ? ` of ${formatCount(aged)} sites with a known age` : ""} are under 3 years
           old.
-        </Detail>
+        </PanelNote>
       </Panel>,
     );
   }
@@ -235,7 +221,7 @@ export function NetworkStats({ name, stats }: { name: string; stats: AdNetworkSt
     const underTwenty = sum(dr.bands.filter((band) => band.min < 20));
     panels.push(
       <Panel key="dr" title="Domain Rating">
-        <Figure value={Math.round(dr.average)} words="average" />
+        <PanelFigure value={Math.round(dr.average)} words="average" />
         <ColumnBars
           items={dr.bands.map((band) => ({
             label: `DR ${band.label}`,
@@ -246,11 +232,11 @@ export function NetworkStats({ name, stats }: { name: string; stats: AdNetworkSt
           }))}
           label={`${name} sites by Domain Rating`}
         />
-        <Detail>
+        <PanelNote>
           {pct(shareOf(underTwenty, rated))}
           {rated < dr.listed ? " of rated sites" : ""} are under DR 20. {formatCount(dr.rated)} of{" "}
           {formatCount(dr.listed)} sites rated.
-        </Detail>
+        </PanelNote>
         <AhrefsCredit />
       </Panel>,
     );
@@ -311,7 +297,7 @@ export function NetworkStats({ name, stats }: { name: string; stats: AdNetworkSt
         What kind of sites use {name}?
       </h2>
       {/* Columns, so cards of different heights pack without gaps. */}
-      <div className="columns-[17rem] gap-3">{panels}</div>
+      <PanelGrid>{panels}</PanelGrid>
     </section>
   );
 }
