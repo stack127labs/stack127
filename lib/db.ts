@@ -108,6 +108,12 @@ export function withQueryBounds<T>(work: () => Promise<T>): Promise<T> {
   return bounds.run(true, work);
 }
 
+/** Run work outside any request's bounds. Shared cached loaders use this, so one busy request
+ * can't fail work that other requests are waiting on too. */
+export function withoutQueryBounds<T>(work: () => Promise<T>): Promise<T> {
+  return bounds.exit(work);
+}
+
 function takeTurn(bounded: boolean) {
   return new Promise<void>((resolve, reject) => {
     if (running < queryLimit) {

@@ -99,6 +99,8 @@ export const getAdNetworkSitesAvailability = memo(
     }, 0);
     return adNetworkSiteAvailability({ ...coverage.rows[0], manager, networks: networks.rows });
   },
+  // Every network alone and with each niche, plus each niche alone, with room to spare.
+  { limit: 1_200 },
 );
 
 const siteSort: Record<AdNetworkSitesQuery["sort"], string> = {
