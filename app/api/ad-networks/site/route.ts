@@ -1,9 +1,9 @@
 // GET /api/ad-networks/site?domain=: what the ad network checker shows for one domain. The same
 // address and parameter as stack127's route, with a smaller answer (lib/ad-networks/checker.ts).
 //
-// The domain is checked and normalized by lib/ad-networks/input.ts before any query runs, the
-// database is read through lib/db.ts (read-only), and no answer ever echoes the request or
-// carries database details.
+// The domain is checked and normalized by lib/ad-networks/input.ts before any query runs, and the
+// database is read through lib/db.ts (read-only). An answer carries only that normalized domain,
+// never the raw request text, and never database details.
 import { NextResponse } from "next/server";
 import { getCheckerSite } from "@/lib/ad-networks/checker";
 import { AdNetworkInputError, parseAdNetworkSiteParams } from "@/lib/ad-networks/input";
@@ -33,8 +33,10 @@ export async function GET(request: Request) {
       if (!(await getPublishedPage("ad-network-checker"))) return fail(404, "Tool not found.");
       const site = await getCheckerSite(domain);
       // Only the canonical address of a found site is cached, so each site has one cache key
-      // and an unknown domain is checked fresh next time.
-      const cacheable = site.found && params.get("domain") === domain;
+      // and an unknown domain is checked fresh next time. Next rewrites the query before this
+      // runs (`?domain=bloxodes%2Ecom&` arrives as `?domain=bloxodes.com`), so an encoded variant
+      // can't be told apart here; a CDN in front must normalize the query for one key per site.
+      const cacheable = site.found && new URL(request.url).search === `?domain=${domain}`;
       return NextResponse.json(site, {
         headers: cacheable
           ? {

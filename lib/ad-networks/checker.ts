@@ -1,9 +1,10 @@
 // The ad network checker: what /ad-network-checker shows for one domain, and nothing more.
 // One query reads the site and its public networks; the network identities (for the manager)
-// and the published niche pages come from memoized loaders. `domain` must already be normalized
-// by parseAdNetworkSiteParams, so request text never reaches a memo key.
+// come from a memoized loader. `domain` must already be normalized by parseAdNetworkSiteParams,
+// so request text never reaches a memo key. Nothing here imports next/*, so
+// `npm run data:check` can run it under plain Node. Whether the niche has a published page is
+// decided by the static page, not here.
 import { query } from "../db.ts";
-import { publishedNichePages } from "./niche-pages.ts";
 import { getAdNetworkNiche } from "./niches.ts";
 import { deriveManagedBy, type ManagerRelationship } from "./site-facts.ts";
 import { iso, loadNetworkIdentities, PUBLIC_AD_NETWORKS, PUBLIC_RELATIONSHIPS } from "./sql.ts";
@@ -31,8 +32,7 @@ export type CheckerSite = {
   traffic: string | null;
   /** Domain Rating by Ahrefs; null when unknown. */
   dr: number | null;
-  /** `page` is true when /ad-networks/niches/<slug> is published. */
-  niche: { slug: string; name: string; page: boolean } | null;
+  niche: { slug: string; name: string } | null;
 };
 
 export type CheckerResponse = CheckerSite | { domain: string; found: false };
@@ -102,7 +102,6 @@ export async function getCheckerSite(domain: string): Promise<CheckerResponse> {
   );
 
   const niche = getAdNetworkNiche(row.niche);
-  const nichePages = niche ? await publishedNichePages() : null;
   return {
     domain: row.domain,
     found: true,
@@ -110,8 +109,6 @@ export async function getCheckerSite(domain: string): Promise<CheckerResponse> {
     networks,
     traffic: row.traffic,
     dr: typeof row.dr === "number" ? row.dr : null,
-    niche: niche
-      ? { slug: niche.slug, name: niche.name, page: nichePages?.has(niche.slug) ?? false }
-      : null,
+    niche: niche ? { slug: niche.slug, name: niche.name } : null,
   };
 }

@@ -4,6 +4,7 @@ import { Prose } from "@/components/ui/content";
 import { PageMeta } from "@/components/ui/page-parts";
 import { networkLogo } from "@/lib/ad-networks/logos";
 import { listAdNetworks } from "@/lib/ad-networks/networks";
+import { publishedNichePages } from "@/lib/ad-networks/niche-pages";
 import {
   getPublicationState,
   getRegistryMetadata,
@@ -22,10 +23,11 @@ export function generateMetadata() {
 // Static: the form and the FAQ are built with the site. The result is read in the browser from
 // /api/ad-networks/site, so a shared ?site= link works without making this page dynamic.
 export default async function AdNetworkCheckerPage() {
-  const [page, state, networks] = await Promise.all([
+  const [page, state, networks, nichePages] = await Promise.all([
     requireToolPage("ad-network-checker"),
     getPublicationState(path),
     listAdNetworks(),
+    publishedNichePages(),
   ]);
   const structuredData = await getRegistryStructuredData(state);
   const logos = Object.fromEntries(
@@ -40,7 +42,7 @@ export default async function AdNetworkCheckerPage() {
         description="Enter a website to see which ad networks run its ads."
         title={<MarkedTitle title={page.title} />}
       />
-      <Checker logos={logos} />
+      <Checker logos={logos} nichePages={[...nichePages]} />
       <Prose className="mt-14 md:mt-16">
         <Faq />
       </Prose>

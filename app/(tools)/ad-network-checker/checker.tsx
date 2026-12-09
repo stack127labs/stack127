@@ -22,16 +22,19 @@ import { formatDay, trafficText } from "@/lib/ad-networks/site-format";
 
 type Logos = Record<string, string | null>;
 
-/** What the tool shows under the form. `focus` moves focus to the answer once it is shown. */
+/** What the tool shows under the form. `focus` is true after the visitor's own submit: focus
+ * then moves to the answer, or back to the field on an error. */
 type View =
   | { kind: "idle" }
   | { kind: "found"; site: CheckerSite; focus: boolean }
   | { kind: "unknown"; domain: string; focus: boolean }
-  | { kind: "invalid" }
-  | { kind: "failed" };
+  | { kind: "invalid"; focus: boolean }
+  | { kind: "failed"; focus: boolean };
 
 /** A check to run: a new object each time, so checking the same site again runs again. */
 type Request = { site: string; focus: boolean } | null;
+
+type Props = { logos: Logos; nichePages: string[] };
 
 const example = "bloxodes.com";
 
@@ -68,19 +71,19 @@ function toDomain(text: string): string | null {
   }
 }
 
-async function lookUp(domain: string, signal: AbortSignal): Promise<View> {
+async function lookUp(domain: string, focus: boolean, signal: AbortSignal): Promise<View> {
   try {
     const response = await fetch(`/api/ad-networks/site?domain=${encodeURIComponent(domain)}`, {
       signal,
     });
-    if (response.status === 400) return { kind: "invalid" };
-    if (!response.ok) return { kind: "failed" };
+    if (response.status === 400) return { kind: "invalid", focus };
+    if (!response.ok) return { kind: "failed", focus };
     const body = (await response.json()) as CheckerSite | { domain: string; found: false };
     return body.found
-      ? { kind: "found", site: body, focus: false }
-      : { kind: "unknown", domain: body.domain, focus: false };
+      ? { kind: "found", site: body, focus }
+      : { kind: "unknown", domain: body.domain, focus };
   } catch {
-    return { kind: "failed" };
+    return { kind: "failed", focus };
   }
 }
 
@@ -89,32 +92,39 @@ async function lookUp(domain: string, signal: AbortSignal): Promise<View> {
  * the state, so a shared link, reload, and back and forward all show the right site. A legacy
  * `?domain=` link is accepted and rewritten to `?site=`.
  */
-export function Checker({ logos }: { logos: Logos }) {
+export function Checker(props: Props) {
   return (
     // The static HTML has the form; the URL is read once the page runs in the browser.
-    <Suspense fallback={<Tool logos={logos} site={null} />}>
-      <FromUrl logos={logos} />
+    <Suspense fallback={<Tool {...props} site={null} />}>
+      <FromUrl {...props} />
     </Suspense>
   );
 }
 
-function FromUrl({ logos }: { logos: Logos }) {
+function FromUrl(props: Props) {
   const params = useSearchParams();
   const site = params.get("site");
-  const legacy = params.get("domain");
+  const raw = params.get("domain");
+  // Normalized once and used both for the check and the new URL, so rewriting the URL doesn't
+  // change the site the tool is checking.
+  const legacy = raw === null ? null : (toDomain(raw) ?? raw);
   useEffect(() => {
     if (site === null && legacy !== null)
       window.history.replaceState(null, "", `?site=${encodeURIComponent(legacy)}`);
   }, [site, legacy]);
-  return <Tool logos={logos} site={site ?? legacy} />;
+  return <Tool {...props} site={site ?? legacy} />;
 }
 
-function Tool({ logos, site }: { logos: Logos; site: string | null }) {
+function Tool({ logos, nichePages, site }: Props & { site: string | null }) {
   const [value, setValue] = useState(site ?? "");
-  const [request, setRequest] = useState<Request>(null);
+  // A ?site= link starts checking on the first render, so it shows "Checking…", not the idle hint.
+  const [request, setRequest] = useState<Request>(() =>
+    site === null ? null : { site, focus: false },
+  );
   const [view, setView] = useState<View>({ kind: "idle" });
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(site !== null);
   const answer = useRef<HTMLHeadingElement>(null);
+  const form = useRef<HTMLFormElement>(null);
 
   // The URL changed (first load, back or forward, or a submit): check that site, without moving
   // focus unless the visitor's own submit asked for it.
@@ -133,31 +143,35 @@ function Tool({ logos, site }: { logos: Logos; site: string | null }) {
     }
     const domain = toDomain(request.site);
     if (!domain) {
-      setView({ kind: "invalid" });
+      setView({ kind: "invalid", focus: request.focus });
       setBusy(false);
       return;
     }
     const controller = new AbortController();
     setBusy(true);
-    lookUp(domain, controller.signal).then((next) => {
+    lookUp(domain, request.focus, controller.signal).then((next) => {
       // A newer check replaced this one.
       if (controller.signal.aborted) return;
-      setView(
-        next.kind === "found" || next.kind === "unknown" ? { ...next, focus: request.focus } : next,
-      );
+      setView(next);
       setBusy(false);
     });
     return () => controller.abort();
   }, [request]);
 
   useEffect(() => {
-    if ((view.kind === "found" || view.kind === "unknown") && view.focus) answer.current?.focus();
+    if (view.kind === "idle" || !view.focus) return;
+    if (view.kind === "found" || view.kind === "unknown") answer.current?.focus();
+    else {
+      const field = form.current?.elements.namedItem("site");
+      if (field instanceof HTMLInputElement) field.focus();
+    }
   }, [view]);
 
   function check(text: string) {
     const domain = toDomain(text);
     if (!domain) {
-      setView({ kind: "invalid" });
+      // Through the request, so a check still loading is cancelled and can't replace this error.
+      setRequest({ site: text, focus: true });
       return;
     }
     setValue(domain);
@@ -175,7 +189,7 @@ function Tool({ logos, site }: { logos: Logos; site: string | null }) {
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <form className="flex flex-wrap items-start gap-2" noValidate onSubmit={submit}>
+      <form className="flex flex-wrap items-start gap-2" noValidate onSubmit={submit} ref={form}>
         <TextField
           autoCapitalize="none"
           autoComplete="off"
@@ -208,17 +222,17 @@ function Tool({ logos, site }: { logos: Logos; site: string | null }) {
         </p>
       ) : null}
 
-      {view.kind === "found" || view.kind === "unknown" ? (
+      {busy ? (
+        <p className="text-sm text-muted" role="status">
+          Checking…
+        </p>
+      ) : view.kind === "found" || view.kind === "unknown" ? (
         <section
-          aria-busy={busy || undefined}
           aria-label="Result"
-          className={cx(
-            "flex flex-col gap-5 rounded-lg border border-line bg-surface p-5 transition-opacity md:p-6",
-            busy && "opacity-60",
-          )}
+          className="flex flex-col gap-5 rounded-lg border border-line bg-surface p-5 md:p-6"
         >
           {view.kind === "found" ? (
-            <Found answer={answer} logos={logos} site={view.site} />
+            <Found answer={answer} logos={logos} nichePages={nichePages} site={view.site} />
           ) : (
             <div className="flex flex-col gap-1">
               <h2
@@ -265,31 +279,40 @@ function NetworkNames({ networks }: { networks: CheckerNetwork[] }) {
 function Found({
   site,
   logos,
+  nichePages,
   answer,
 }: {
   site: CheckerSite;
   logos: Logos;
+  nichePages: string[];
   answer: RefObject<HTMLHeadingElement | null>;
 }) {
-  // Stale networks are still listed by the site, so the answer counts them as running.
-  const live = site.networks.filter((network) => network.status !== "ended");
+  // Stale networks are still listed by the site. With at least one live network the answer says
+  // "runs" for all of them; with only stale ones it says the site lists them.
+  const current = site.networks.filter((network) => network.status !== "ended");
+  const seen = current.some((network) => network.status === "live");
   const checked = formatDay(site.checked, true);
   const niche = site.niche;
   return (
     <>
       <div className="flex flex-col gap-1">
         <h2
-          className="text-xl font-normal text-pretty outline-none md:text-2xl"
+          className="text-xl font-normal text-pretty outline-none md:text-2xl [&_strong]:font-semibold"
           ref={answer}
           tabIndex={-1}
         >
-          {site.domain}{" "}
-          {live.length ? (
+          <strong>{site.domain}</strong>{" "}
+          {!current.length ? (
+            "no longer runs a network we track."
+          ) : seen ? (
             <>
-              runs <NetworkNames networks={live} />
+              runs <NetworkNames networks={current} />.
             </>
           ) : (
-            "no longer runs a network we track."
+            <>
+              lists <NetworkNames networks={current} />, but we haven't seen{" "}
+              {current.length === 1 ? "it" : "them"} lately.
+            </>
           )}
         </h2>
         {checked ? (
@@ -304,13 +327,18 @@ function Found({
           <li className="flex items-center gap-3 py-2.5" key={network.slug}>
             <NetworkLogo name={network.name} size="sm" src={logos[network.slug] ?? null} />
             <div className="grid min-w-0 flex-1 gap-x-4 gap-y-0.5 sm:grid-cols-[minmax(0,1fr)_8rem_8rem] sm:items-center">
-              <Link
-                className={cx("w-fit font-medium [overflow-wrap:anywhere]", textLink)}
-                href={`/ad-networks/${network.slug}`}
-                prefetch={false}
-              >
-                {network.name}
-              </Link>
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <Link
+                  className={cx("font-medium", textLink)}
+                  href={`/ad-networks/${network.slug}`}
+                  prefetch={false}
+                >
+                  {network.name}
+                </Link>
+                {network.manager ? (
+                  <span className="text-sm text-muted"> · Manages ads</span>
+                ) : null}
+              </span>
               <span className="flex flex-wrap items-center gap-x-3 text-sm sm:contents">
                 <span
                   className={cx(
@@ -357,7 +385,7 @@ function Found({
             {
               label: "Niche",
               value: niche ? (
-                niche.page ? (
+                nichePages.includes(niche.slug) ? (
                   <Link
                     className={textLink}
                     href={`/ad-networks/niches/${niche.slug}`}

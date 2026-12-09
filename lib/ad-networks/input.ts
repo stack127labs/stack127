@@ -2,7 +2,7 @@
 // routes). Anything outside these rules is refused before it reaches the database.
 import { isIP } from "node:net";
 import { domainToASCII } from "node:url";
-import { getDomain } from "tldts";
+import { parse } from "tldts";
 import { type AdNetworkNicheSlug, getAdNetworkNiche } from "./niches.ts";
 import { AD_NETWORK_DR_FILTER_STEPS, AD_NETWORK_SITES_PAGE_SIZE } from "./report.ts";
 import type { AdNetworkDrFilter, AdNetworkSitesQuery, AdNetworkSitesSort } from "./types.ts";
@@ -79,6 +79,9 @@ export function parseAdNetworkSiteParams(params: URLSearchParams): string {
   }
   const domain = domainToASCII(url.hostname.toLowerCase().replace(/\.$/, "")).replace(/^www\./, "");
   const labels = domain.split(".");
+  // A suffix on the public suffix list only (not `.lan` or `.corp`), and a registrable domain
+  // under it, never the bare suffix (`co.uk`).
+  const suffix = parse(domain, { allowPrivateDomains: true });
   if (
     !/^https?:$/.test(url.protocol) ||
     url.username ||
@@ -88,7 +91,8 @@ export function parseAdNetworkSiteParams(params: URLSearchParams): string {
     domain.length > 253 ||
     labels.length < 2 ||
     labels.some((label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) ||
-    !getDomain(domain, { allowPrivateDomains: true }) ||
+    !(suffix.isIcann || suffix.isPrivate) ||
+    !suffix.domain ||
     /\.(?:local|localhost|internal|invalid|test|example)$/.test(domain)
   ) {
     throw new AdNetworkInputError("Enter a public website domain.");
