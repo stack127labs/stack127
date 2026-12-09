@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SearchDialog } from "@/components/ui/search-dialog";
 import { footerNav, mainNav, type NavItem, sitePages } from "@/lib/navigation";
+import type { SearchEntry } from "@/lib/search";
 import { siteName } from "@/lib/site";
 import { Mark, Wordmark } from "./logo";
 import { MobileMore } from "./mobile-more";
@@ -16,7 +17,14 @@ import { ThemeIconButton, ThemeRow } from "./theme-toggle";
 // section bar, the pin button, the theme button and the phone sheet run in
 // the browser. Which pages get a section bar is set in lib/section-bars.ts.
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  searchEntries,
+}: {
+  children: ReactNode;
+  /** Search entries read from data, added to lib/search.ts's own. */
+  searchEntries: SearchEntry[];
+}) {
   return (
     <>
       <a className={styles.skip} href="#content">
@@ -33,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <SiteFooter />
       </div>
       <MobileTabBar />
-      <SearchDialog />
+      <SearchDialog extra={searchEntries} />
     </>
   );
 }

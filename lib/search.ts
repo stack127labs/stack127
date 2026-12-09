@@ -1,6 +1,6 @@
-// What site search can find. For now: the sections in the navigation and the
-// layout previews. Moved stack127 pages add their entries here (or this
-// becomes a generated index, like stack127's app/search-index.json).
+// What site search can find: the sections in the navigation and the moved stack127 pages. Pages
+// built from data (one per ad network) are read on the server when the site is built and passed
+// to the search dialog as props, so search never fetches anything (see app/layout.tsx).
 
 import { allNav } from "./navigation";
 
@@ -13,6 +13,7 @@ export type SearchEntry = {
   keywords?: string;
 };
 
+/** The entries that need no data. */
 export const searchIndex: SearchEntry[] = [
   ...allNav
     .filter((item) => item.href !== "/ad-networks")
@@ -26,10 +27,14 @@ export const searchIndex: SearchEntry[] = [
 ];
 
 /** Entries whose title or keywords contain every word typed, best matches first. */
-export function searchEntries(query: string, limit = 8) {
+export function searchEntries(
+  query: string,
+  index: readonly SearchEntry[] = searchIndex,
+  limit = 8,
+) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return searchIndex.slice(0, limit);
-  return searchIndex
+  if (!words.length) return index.slice(0, limit);
+  return index
     .map((entry) => {
       const title = entry.title.toLowerCase();
       const text = `${title} ${entry.keywords ?? ""} ${entry.kind}`.toLowerCase();

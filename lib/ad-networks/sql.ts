@@ -62,17 +62,23 @@ export const siteProjection = `p.normalized_domain as domain, p.publisher_name, 
 
 // Reports need the same evidence as individual rows, but must aggregate the
 // relationship table once instead of running JSON subqueries per publisher.
-export const reportMemberships = `with relationship_facts as (
+const membershipsFor = (scope: string) => `with relationship_facts as (
   select r.publisher_id,n.slug,r.status,r.relationship_type,
     case when r.status='confirmed' and r.relationship_type='primary_or_exclusive_manager'
       then jsonb_build_object('manager_domain',r.report_retained_manager) end as manager_evidence
   from ${PUBLIC_RELATIONSHIPS} r join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id
-  where r.status in ('confirmed','stale')
+  where r.status in ('confirmed','stale')${scope}
 ) select r.publisher_id,array_agg(r.slug order by r.slug) as network_slugs,
   coalesce(jsonb_agg(jsonb_build_object('slug',r.slug,'status',r.status,'relationship_type',r.relationship_type,
     'evidence',r.manager_evidence) order by r.slug)
     filter(where r.status='confirmed' and r.relationship_type='primary_or_exclusive_manager'),'[]'::jsonb) as manager_relationships
   from relationship_facts r group by r.publisher_id`;
+export const reportMemberships = membershipsFor("");
+/** The same memberships, only for the publishers in a `sites` CTE the query defines first. One
+ * network or niche then aggregates its own sites' relationships instead of every public one. */
+export const scopedReportMemberships = membershipsFor(
+  " and r.publisher_id in (select id from sites)",
+);
 export const reportManagerEvidence = `jsonb_build_object('manager_domains',p.last_check_evidence->'manager_domains') as evidence,m.manager_relationships`;
 
 /** Listed sites, optionally in one network ($1) and niche ($2), matching a search ($3). */

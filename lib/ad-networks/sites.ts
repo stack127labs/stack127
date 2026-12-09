@@ -1,7 +1,10 @@
 // The sites table and the ad network checker. Both are read per request (the table pages and
-// searches, the checker looks up one domain), so they use React's per-request cache only.
+// searches, the checker looks up one domain). Per-request input (search, page, domain) only ever
+// reaches React's per-request cache; the per-scope availability and the network identities come
+// from a fixed set, so they are kept for ten minutes in lib/memo.ts.
 import { cache } from "react";
 import { query } from "../db.ts";
+import { memo } from "../memo.ts";
 import { ahrefsAttribution } from "./ahrefs.ts";
 import type { AdNetworkNicheSlug } from "./niches.ts";
 import {
@@ -15,13 +18,14 @@ import {
 import { buildAdsTxtPreview, deriveManagedBy } from "./site-facts.ts";
 import {
   iso,
+  loadNetworkIdentities,
   PUBLIC_AD_NETWORKS,
   PUBLIC_EVENTS,
   PUBLIC_RELATIONSHIPS,
   queryNetworkIdentities,
   reportManagerEvidence,
-  reportMemberships,
   type SiteRecord,
+  scopedReportMemberships,
   share,
   siteProjection,
   siteWhere,
@@ -54,8 +58,10 @@ const scopedManagerSites = `with sites as materialized (select p.id,
     and ($2::text is null or p.niche=$2))`;
 
 /** Which columns, sorts and filters the table can offer for a network/niche scope, independent
- * of search and page. A column shows only once some site in scope has the value. */
-export const getAdNetworkSitesAvailability = cache(
+ * of search and page. A column shows only once some site in scope has the value. Kept per scope
+ * for ten minutes: callers pass only a published network slug and a known niche (the API route
+ * checks both before calling), so the keys stay within the fixed set of scopes. */
+export const getAdNetworkSitesAvailability = memo(
   async (network: string | null, niche: string | null): Promise<AdNetworkSitesAvailability> => {
     const [coverage, networks, managerGroups, identities] = await Promise.all([
       query<Omit<AdNetworkSiteCoverage, "networks">>(
@@ -79,12 +85,12 @@ export const getAdNetworkSitesAvailability = cache(
         count: number;
       }>(
         `${scopedManagerSites},
-      memberships as materialized (${reportMemberships}),
+      memberships as materialized (${scopedReportMemberships}),
       records as (select ${reportManagerEvidence} from sites p join memberships m on m.publisher_id=p.id)
       select evidence,manager_relationships,count(*)::int as count from records group by 1,2`,
         [network, niche],
       ),
-      queryNetworkIdentities(),
+      loadNetworkIdentities(),
     ]);
     // data-gate: use the same resolver as rows so ambiguous evidence cannot expose an empty manager column.
     const manager = managerGroups.rows.reduce((sum, row) => {
@@ -148,7 +154,7 @@ export async function getAdNetworkSites(
       order by ${siteSort[effectiveSort]}`,
       [...values, input.pageSize, (page - 1) * input.pageSize],
     ),
-    queryNetworkIdentities(),
+    loadNetworkIdentities(),
   ]);
   return {
     ...ahrefsAttribution(result.rows.map((row) => row.domain_rating)),

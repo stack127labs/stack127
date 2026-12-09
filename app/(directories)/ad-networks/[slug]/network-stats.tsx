@@ -127,7 +127,7 @@ export function NetworkStats({ name, stats }: { name: string; stats: AdNetworkSt
     );
   }
 
-  // Traffic: every ranked group together, out of every listed site.
+  // Traffic: every ranked group together, out of the sites with traffic data.
   const trafficTotal = sum(stats.traffic);
   if (hasAdNetworkBreakdownCoverage(trafficTotal)) {
     const ranked = stats.traffic.filter((row) => row.key.toLowerCase().startsWith("top-"));
@@ -144,8 +144,12 @@ export function NetworkStats({ name, stats }: { name: string; stats: AdNetworkSt
         )}
         key="traffic"
         title="Traffic"
-        value={shareOf(sum(ranked), Math.max(listed, trafficTotal))}
-        words="are in Chrome's top 1 million sites"
+        value={shareOf(sum(ranked), trafficTotal)}
+        words={
+          trafficTotal < listed
+            ? `of ${formatCount(trafficTotal)} sites with traffic data are in Chrome's top 1 million sites`
+            : "are in Chrome's top 1 million sites"
+        }
       />,
     );
   }
@@ -215,7 +219,11 @@ export function NetworkStats({ name, stats }: { name: string; stats: AdNetworkSt
           }))}
           label={`${name} sites by domain age, in years`}
         />
-        <Detail>{pct(shareOf(ageCounts[0], Math.max(listed, aged)))} are under 3 years old.</Detail>
+        <Detail>
+          {pct(shareOf(ageCounts[0], aged))}
+          {aged < listed ? ` of ${formatCount(aged)} sites with a known age` : ""} are under 3 years
+          old.
+        </Detail>
       </Panel>,
     );
   }
@@ -239,8 +247,9 @@ export function NetworkStats({ name, stats }: { name: string; stats: AdNetworkSt
           label={`${name} sites by Domain Rating`}
         />
         <Detail>
-          {pct(shareOf(underTwenty, Math.max(dr.listed, rated)))} are under DR 20.{" "}
-          {formatCount(dr.rated)} of {formatCount(dr.listed)} sites rated.
+          {pct(shareOf(underTwenty, rated))}
+          {rated < dr.listed ? " of rated sites" : ""} are under DR 20. {formatCount(dr.rated)} of{" "}
+          {formatCount(dr.listed)} sites rated.
         </Detail>
         <AhrefsCredit />
       </Panel>,

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
+import { adNetworkSearchEntries } from "@/lib/ad-networks/search";
 import { preferencesScript } from "@/lib/preferences";
 import { siteDescription, siteIndexing, siteName, siteUrl } from "@/lib/site";
 import "./globals.css";
@@ -70,7 +71,9 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Read when the site is built (once per process, see lib/memo.ts), so search stays static.
+  const searchEntries = await adNetworkSearchEntries();
   return (
     <html
       className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable} ${markerFont.variable}`}
@@ -84,7 +87,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: preferencesScript }} />
       </head>
       <body>
-        <AppShell>{children}</AppShell>
+        <AppShell searchEntries={searchEntries}>{children}</AppShell>
       </body>
     </html>
   );

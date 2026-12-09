@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CornerDownLeft, Search } from "@/components/icons";
-import { searchEntries } from "@/lib/search";
+import { type SearchEntry, searchEntries, searchIndex } from "@/lib/search";
 import { cx } from "./styles";
 
 const OPEN_EVENT = "stack127:open-search";
@@ -16,14 +16,16 @@ export function openSearch() {
 /**
  * Site search. Mounted once, in the app shell. Opens with ⌘K / Ctrl+K, "/",
  * or openSearch(). Arrow keys move through the results, Enter opens one.
+ * `extra` holds entries read from data on the server, like the ad network pages.
  */
-export function SearchDialog() {
+export function SearchDialog({ extra = [] }: { extra?: readonly SearchEntry[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const results = useMemo(() => searchEntries(query), [query]);
+  const index = useMemo(() => [...searchIndex, ...extra], [extra]);
+  const results = useMemo(() => searchEntries(query, index), [query, index]);
   const listId = useId();
 
   useEffect(() => {

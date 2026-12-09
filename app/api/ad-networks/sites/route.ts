@@ -12,6 +12,7 @@ import {
   AD_NETWORK_SITES_PAGE_SIZE,
 } from "@/lib/ad-networks/report";
 import { getAdNetworkSites } from "@/lib/ad-networks/sites";
+import { DatabaseBusyError, withQueryBounds } from "@/lib/db";
 import { getPublishedPage } from "@/lib/pages/registry";
 
 export const dynamic = "force-dynamic";
@@ -21,8 +22,33 @@ const pageSizes = new Set([AD_NETWORK_SITES_PAGE_SIZE, AD_NETWORK_PAGE_SITES_PAG
 
 const noStore = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 
-function fail(status: 400 | 404 | 503, error: string) {
-  return NextResponse.json({ error }, { status, headers: noStore });
+function fail(status: 400 | 404 | 503, error: string, headers: Record<string, string> = {}) {
+  return NextResponse.json({ error }, { status, headers: { ...noStore, ...headers } });
+}
+
+/** Check every scope against the published pages, then answer with one page of sites. */
+async function respond(query: ReturnType<typeof parseAdNetworkSitesParams>) {
+  // Look the network up in the published list first, so request text never reaches a cache key.
+  // The niche is already one of the known niches (the parser checks it).
+  const network = query.network
+    ? (await listAdNetworks()).find((row) => row.slug === query.network)
+    : null;
+  if (query.network && !network) return fail(404, "Network not found.");
+  // Every scope supplied must have its own published page, network and niche alike.
+  const pages = await Promise.all([
+    network ? getPublishedPage(`ad-networks/${network.slug}`) : true,
+    query.niche ? getPublishedPage(`ad-networks/niches/${query.niche}`) : true,
+  ]);
+  if (pages.some((page) => !page)) return fail(404, "Page not found.");
+
+  const result = await getAdNetworkSites({ ...query, network: network?.slug ?? null });
+  return NextResponse.json(result, {
+    headers: {
+      // Data changes a few times a day: browsers keep a view 5 minutes, shared caches an hour.
+      "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+      "X-Robots-Tag": "noindex",
+    },
+  });
 }
 
 export async function GET(request: Request) {
@@ -45,25 +71,14 @@ export async function GET(request: Request) {
   if (!query.network && !query.niche) return fail(400, "Choose a network or a niche.");
 
   try {
-    // Look the network up in the published list first, so request text never reaches a cache key.
-    const network = query.network
-      ? (await listAdNetworks()).find((row) => row.slug === query.network)
-      : null;
-    if (query.network && !network) return fail(404, "Network not found.");
-    const page = network
-      ? await getPublishedPage(`ad-networks/${network.slug}`)
-      : await getPublishedPage(`ad-networks/niches/${query.niche}`);
-    if (!page) return fail(404, "Page not found.");
-
-    const result = await getAdNetworkSites(query);
-    return NextResponse.json(result, {
-      headers: {
-        // Data changes a few times a day: browsers keep a view 5 minutes, shared caches an hour.
-        "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
-        "X-Robots-Tag": "noindex",
-      },
-    });
+    // Every query below fails fast with a 503 when the database queue is full or slow, rather
+    // than queueing without limit.
+    return await withQueryBounds(() => respond(query));
   } catch (error) {
+    if (error instanceof DatabaseBusyError) {
+      console.error(JSON.stringify({ event: "ad_network_sites_busy", code: error.code }));
+      return fail(503, "Could not load sites.", { "Retry-After": "5" });
+    }
     // Log the kind of failure only: never the query, its values or the connection.
     const code = (error as { code?: unknown }).code;
     console.error(

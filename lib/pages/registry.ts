@@ -277,6 +277,19 @@ export async function requireDirectoryPage(slug: string): Promise<DirectoryPage>
   return resolvePageText(row);
 }
 
+/** Of these slugs, the published directory pages, with their labels. One query. */
+export const getPublishedDirectoryLabels = memo(
+  async (slugs: string[]): Promise<Map<string, string>> => {
+    const result = await query<{ slug: string; label: string }>(
+      `select page.slug, page.label from public.stack127_directory_pages content
+      join public.stack127_pages page on page.id = content.page_id
+      where page.slug = any($1::text[]) and page.page_family = 'directory' and page.is_published`,
+      [slugs],
+    );
+    return new Map(result.rows.map((row) => [row.slug, resolvePageText(row).label]));
+  },
+);
+
 /** Published, indexable pages among these slugs, for the sitemap. */
 export const getSitemapPages = memo(async (slugs: string[]) => {
   const result = await query<{ slug: string; updated_at: Date | string }>(

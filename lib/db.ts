@@ -1,5 +1,6 @@
 // The stack127 Postgres database, read-only. This app shares stack127's login, so every
 // connection is opened with read-only transactions: a bug here cannot write.
+import { AsyncLocalStorage } from "node:async_hooks";
 import dns from "node:dns";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -82,23 +83,66 @@ export function getPool() {
 // rather than in the pool, where waiting counts against the connection timeout.
 const queryLimit = 3;
 let running = 0;
-const waiting: (() => void)[] = [];
+type Waiter = { start: () => void; bounded: boolean };
+const waiting: Waiter[] = [];
+
+/** Request work (the API routes) may queue at most this many queries behind the running three… */
+const boundedQueueLimit = 12;
+/** …and wait at most this long for a turn. The static build never sets these bounds. */
+const boundedWaitMs = 5_000;
+
+/** Thrown when bounded request work finds the queue full or waits too long. Routes answer 503. */
+export class DatabaseBusyError extends Error {
+  readonly code: "QUEUE_FULL" | "QUEUE_TIMEOUT";
+  constructor(code: "QUEUE_FULL" | "QUEUE_TIMEOUT") {
+    super("The database is busy.");
+    this.code = code;
+  }
+}
+
+const bounds = new AsyncLocalStorage<true>();
+
+/** Run request work whose queries fail fast with DatabaseBusyError instead of queueing without
+ * limit. Pages built ahead of time don't use this, so their many parallel queries still wait. */
+export function withQueryBounds<T>(work: () => Promise<T>): Promise<T> {
+  return bounds.run(true, work);
+}
+
+function takeTurn(bounded: boolean) {
+  return new Promise<void>((resolve, reject) => {
+    if (running < queryLimit) {
+      running++;
+      return resolve();
+    }
+    if (!bounded) return void waiting.push({ start: resolve, bounded });
+    if (waiting.filter((waiter) => waiter.bounded).length >= boundedQueueLimit)
+      return reject(new DatabaseBusyError("QUEUE_FULL"));
+    const waiter: Waiter = {
+      start: () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      bounded,
+    };
+    const timer = setTimeout(() => {
+      const index = waiting.indexOf(waiter);
+      if (index >= 0) waiting.splice(index, 1);
+      reject(new DatabaseBusyError("QUEUE_TIMEOUT"));
+    }, boundedWaitMs);
+    waiting.push(waiter);
+  });
+}
 
 export async function query<Row extends QueryResultRow>(
   sql: string,
   values?: unknown[],
 ): Promise<QueryResult<Row>> {
-  await new Promise<void>((resolve) => {
-    if (running < queryLimit) {
-      running++;
-      resolve();
-    } else waiting.push(resolve);
-  });
+  await takeTurn(bounds.getStore() === true);
   try {
     return await getPool().query<Row>(sql, values);
   } finally {
     const next = waiting.shift();
-    if (next) next();
+    if (next) next.start();
     else running--;
   }
 }
