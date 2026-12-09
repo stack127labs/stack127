@@ -205,9 +205,10 @@
     font-family: var(--font-mono);
   }
 
+  /* Selected text: white on dark pages, black on light ones. */
   ::selection {
-    background: var(--accent);
-    color: var(--accent-contrast);
+    background: var(--text);
+    color: var(--bg);
   }
 
   :focus-visible {
