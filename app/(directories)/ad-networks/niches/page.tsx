@@ -4,8 +4,8 @@ import { Page, PageHeader } from "@/components/layout/page";
 import { MarkedTitle, RegistryJsonLd } from "@/components/layout/registry";
 import { Prose } from "@/components/ui/content";
 import { PageMeta } from "@/components/ui/page-parts";
-import { formatCount, shortNetworkName } from "@/lib/ad-networks/format";
-import { shortTrafficRule } from "@/lib/ad-networks/join-rules";
+import { formatCount } from "@/lib/ad-networks/format";
+import { networkFacts, shortTrafficRule } from "@/lib/ad-networks/join-rules";
 import { networkLogo } from "@/lib/ad-networks/logos";
 import { publishedNichePages } from "@/lib/ad-networks/niche-pages";
 import { getAdNetworkNichesPageData } from "@/lib/ad-networks/niches-page";
@@ -17,7 +17,7 @@ import {
 } from "@/lib/pages/registry";
 import Article from "./content/article.mdx";
 import Intro from "./content/intro.mdx";
-import { NichesTable, type NicheTableRow } from "./niches-table";
+import { type NicheNetwork, type NicheRow, NichesTable } from "./niches-table";
 
 const path = "/ad-networks/niches";
 
@@ -41,25 +41,38 @@ export default async function AdNetworkNichesPage() {
   const nicheHref = (slug: string) =>
     nichePages.has(slug) ? `/ad-networks/niches/${slug}` : undefined;
 
-  const rows: NicheTableRow[] = niches.map((niche) => ({
+  // Per niche, the networks with at least 0.5% of its sites, or its top 8 if that is more, so the
+  // filters can re-rank without sending every network.
+  const rows: NicheRow[] = niches.map((niche) => ({
     slug: niche.slug,
     name: niche.name,
     href: nicheHref(niche.slug),
     sites: niche.listed,
-    top: niche.networks.slice(0, 3).map((network) => ({
-      slug: network.slug,
-      name: shortNetworkName(network.name),
-      logo: networkLogo(network.slug),
-      share: network.share,
-    })),
-    easiest: niche.easiest_to_join
-      ? {
-          slug: niche.easiest_to_join.slug,
-          name: shortNetworkName(niche.easiest_to_join.name),
-          rule: shortTrafficRule(niche.easiest_to_join),
-        }
-      : null,
+    networks: niche.networks
+      .filter((network, index) => network.share >= 0.5 || index < 8)
+      .map((network) => ({
+        slug: network.slug,
+        share: Math.round(network.share * 100) / 100,
+        count: network.count,
+      })),
   }));
+  // Every network those rows mention, with its stored traffic minimum. A revenue rule or no public
+  // rule is null, so the traffic filter keeps the network in.
+  const names = new Map(niches.flatMap((niche) => niche.networks.map((n) => [n.slug, n.name])));
+  const networks: NicheNetwork[] = [
+    ...new Set(rows.flatMap((row) => row.networks.map((n) => n.slug))),
+  ]
+    .map((slug) => {
+      const minimum = networkFacts(slug)?.minTraffic ?? null;
+      return {
+        slug,
+        name: names.get(slug) ?? slug,
+        logo: networkLogo(slug),
+        min: minimum ? { amount: minimum.amount, unit: minimum.unit } : null,
+        rule: minimum ? shortTrafficRule(minimum) : null,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <Page width="full">
@@ -89,7 +102,7 @@ export default async function AdNetworkNichesPage() {
         icon={<Shapes strokeWidth={2.2} />}
         title={<MarkedTitle title={page.title} />}
       />
-      {niches.length ? <NichesTable rows={rows} /> : null}
+      {niches.length ? <NichesTable networks={networks} rows={rows} /> : null}
       <Prose className="mt-14 md:mt-16">
         <Article />
       </Prose>
