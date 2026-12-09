@@ -82,7 +82,8 @@ export function joinSentence(rule: string) {
 
 /** 25000 → "25K", 2000000 → "2M", 1500 → "1.5K". */
 function compactAmount(amount: number) {
-  if (amount >= 1_000_000) return `${Number((amount / 1_000_000).toFixed(1))}M`;
+  // 999,950 rounds to "1000.0K", so anything that rounds up to a million reads as M.
+  if (amount >= 999_950) return `${Number((amount / 1_000_000).toFixed(1))}M`;
   if (amount >= 1_000) return `${Number((amount / 1_000).toFixed(1))}K`;
   return String(amount);
 }
