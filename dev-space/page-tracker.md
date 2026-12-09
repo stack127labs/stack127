@@ -1,0 +1,168 @@
+# Page tracker
+
+Every page in stack127's page registry (`stack127_pages`), so we can bring them over one at a
+time. Built from the database on 2026-12-09: 672 pages, including pages that aren't indexed or
+published yet.
+
+How to use it:
+
+- **Working**: tick it when work on the page starts.
+- **Done**: tick it when Teja approves the page.
+- A row marked "N pages" is one template that makes many pages (for example the 45 network pages).
+  It is built once and ticked once.
+- **State** is the page's state in stack127 today: Indexed, Not indexed (published but hidden from
+  search engines), or Not published (a draft).
+
+## Site pages
+
+| Page    | Address    | Pages | State   | Working | Done |
+| ------- | ---------- | ----- | ------- | ------- | ---- |
+| Home    | `/`        | 1     | Indexed | [x]     | [ ]  |
+| About   | `/about`   | 1     | Indexed | [x]     | [x]  |
+| Labs    | `/labs`    | 1     | Indexed | [ ]     | [ ]  |
+| Privacy | `/privacy` | 1     | Indexed | [x]     | [x]  |
+| Terms   | `/terms`   | 1     | Indexed | [x]     | [x]  |
+
+## Directories
+
+| Page                                          | Address                               | Pages     | State                       | Working | Done |
+| --------------------------------------------- | ------------------------------------- | --------- | --------------------------- | ------- | ---- |
+| Ad networks                                   | `/ad-networks`                        | 1         | Indexed                     | [x]     | [ ]  |
+| Niches                                        | `/ad-networks/niches`                 | 1         | Indexed                     | [x]     | [ ]  |
+| Stats                                         | `/ad-networks/stats`                  | 1         | Indexed                     | [x]     | [ ]  |
+| Network pages                                 | `/ad-networks/[network]`              | 46 pages  | 45 indexed, 1 not published | [x]     | [ ]  |
+| Niche pages (e.g. Automotive)                 | `/ad-networks/niches/[niche]`         | 20 pages  | Indexed                     | [x]     | [ ]  |
+| CLI apps                                      | `/cli-apps`                           | 1         | Indexed                     | [ ]     | [ ]  |
+| CLI app categories (e.g. AI and agents)       | `/cli-apps/categories/[slug]`         | 12 pages  | Indexed                     | [ ]     | [ ]  |
+| Domain status codes                           | `/epp-status-codes`                   | 1         | Indexed                     | [ ]     | [ ]  |
+| Keyboard shortcuts                            | `/keyboard-shortcuts`                 | 1         | Indexed                     | [ ]     | [ ]  |
+| Keyboard shortcut pages (e.g. 1Password)      | `/keyboard-shortcuts/[slug]`          | 218 pages | Not indexed                 | [ ]     | [ ]  |
+| Launch directories                            | `/launch-directories`                 | 1         | Indexed                     | [ ]     | [ ]  |
+| Launch directory pages (e.g. AEO Tools Space) | `/launch-directories/[slug]`          | 156 pages | Not indexed                 | [ ]     | [ ]  |
+| Platform fees                                 | `/platform-fees`                      | 1         | Indexed                     | [ ]     | [ ]  |
+| Platform fee pages (e.g. 3D models)           | `/platform-fees/[slug]`               | 56 pages  | 48 not published, 8 indexed | [ ]     | [ ]  |
+| Self-host apps                                | `/self-host-apps`                     | 1         | Indexed                     | [ ]     | [ ]  |
+| Self-host app categories (e.g. AI and ML)     | `/self-host-apps/categories/[slug]`   | 42 pages  | Indexed                     | [ ]     | [ ]  |
+| Software licenses                             | `/software-licenses-for-self-hosting` | 1         | Indexed                     | [ ]     | [ ]  |
+| TLD Directory                                 | `/tld-directory`                      | 1         | Indexed                     | [ ]     | [ ]  |
+
+## Catalogs
+
+| Page                       | Address                | Pages | State   | Working | Done |
+| -------------------------- | ---------------------- | ----- | ------- | ------- | ---- |
+| Developer and system tools | `/developer-tools`     | 1     | Indexed | [ ]     | [ ]  |
+| DNS tools                  | `/dns-tools`           | 1     | Indexed | [ ]     | [ ]  |
+| Domain tools               | `/domain-tools`        | 1     | Indexed | [ ]     | [ ]  |
+| Hosting and cloud tools    | `/hosting-cloud-tools` | 1     | Indexed | [ ]     | [ ]  |
+| KDP tools                  | `/kdp-tools`           | 1     | Indexed | [ ]     | [ ]  |
+| Productivity tools         | `/productivity-tools`  | 1     | Indexed | [ ]     | [ ]  |
+| Publisher tools            | `/publisher-tools`     | 1     | Indexed | [ ]     | [ ]  |
+| SaaS tools                 | `/saas-tools`          | 1     | Indexed | [ ]     | [ ]  |
+| Storage tools              | `/storage-tools`       | 1     | Indexed | [ ]     | [ ]  |
+
+## Courses
+
+| Page                       | Address                                                           | Pages | State   | Working | Done |
+| -------------------------- | ----------------------------------------------------------------- | ----- | ------- | ------- | ---- |
+| Self-hosting for beginners | `/self-hosting-for-beginners`                                     | 1     | Indexed | [ ]     | [ ]  |
+| Remote access              | `/self-hosting-for-beginners/access-apps-remotely-with-tailscale` | 1     | Indexed | [ ]     | [ ]  |
+| Access at home             | `/self-hosting-for-beginners/access-apps-safely-at-home`          | 1     | Indexed | [ ]     | [ ]  |
+| Backups                    | `/self-hosting-for-beginners/backups-before-serious-apps`         | 1     | Indexed | [ ]     | [ ]  |
+| The basic setup            | `/self-hosting-for-beginners/basic-setup`                         | 1     | Indexed | [ ]     | [ ]  |
+| Best first apps            | `/self-hosting-for-beginners/best-first-apps`                     | 1     | Indexed | [ ]     | [ ]  |
+| Full walkthrough           | `/self-hosting-for-beginners/full-walkthrough`                    | 1     | Indexed | [ ]     | [ ]  |
+| Meet Docker                | `/self-hosting-for-beginners/install-docker`                      | 1     | Indexed | [ ]     | [ ]  |
+| Install first app          | `/self-hosting-for-beginners/install-your-first-app`              | 1     | Indexed | [ ]     | [ ]  |
+| Install the OS             | `/self-hosting-for-beginners/install-your-os`                     | 1     | Indexed | [ ]     | [ ]  |
+| Linux + SSH                | `/self-hosting-for-beginners/linux-ssh-basics`                    | 1     | Indexed | [ ]     | [ ]  |
+| Pick a server              | `/self-hosting-for-beginners/pick-your-first-server`              | 1     | Indexed | [ ]     | [ ]  |
+| Pick an OS                 | `/self-hosting-for-beginners/pick-your-operating-system`          | 1     | Indexed | [ ]     | [ ]  |
+| Storage & volumes          | `/self-hosting-for-beginners/storage-and-volumes`                 | 1     | Indexed | [ ]     | [ ]  |
+| Docker Compose             | `/self-hosting-for-beginners/understand-docker-compose`           | 1     | Indexed | [ ]     | [ ]  |
+| What I host                | `/self-hosting-for-beginners/what-you-can-host`                   | 1     | Indexed | [ ]     | [ ]  |
+
+## Tools
+
+| Page                                      | Address                                      | Pages | State   | Working | Done |
+| ----------------------------------------- | -------------------------------------------- | ----- | ------- | ------- | ---- |
+| Ad network checker                        | `/ad-network-checker`                        | 1     | Indexed | [ ]     | [ ]  |
+| Ad network requirements                   | `/ad-network-requirements-checker`           | 1     | Indexed | [ ]     | [ ]  |
+| Ad revenue calculator                     | `/ad-revenue-calculator`                     | 1     | Indexed | [ ]     | [ ]  |
+| Annual plan discount                      | `/annual-plan-discount-calculator`           | 1     | Indexed | [ ]     | [ ]  |
+| ARPU / ARPA calculator                    | `/arpu-arpa-calculator`                      | 1     | Indexed | [ ]     | [ ]  |
+| ARR calculator                            | `/arr-calculator`                            | 1     | Indexed | [ ]     | [ ]  |
+| Backup 3-2-1 calculator                   | `/backup-321-calculator`                     | 1     | Indexed | [ ]     | [ ]  |
+| Break-even MRR calculator                 | `/break-even-mrr-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
+| Burn multiple calculator                  | `/burn-multiple-calculator`                  | 1     | Indexed | [ ]     | [ ]  |
+| CAA Policy Checker                        | `/caa-checker`                               | 1     | Indexed | [ ]     | [ ]  |
+| CAC payback calculator                    | `/cac-payback-calculator`                    | 1     | Indexed | [ ]     | [ ]  |
+| Ceph capacity planner                     | `/ceph-capacity-calculator`                  | 1     | Indexed | [ ]     | [ ]  |
+| Chmod calculator                          | `/chmod-calculator`                          | 1     | Indexed | [ ]     | [ ]  |
+| Churn rate converter                      | `/churn-rate-converter`                      | 1     | Indexed | [ ]     | [ ]  |
+| Customer acquisition cost calculator      | `/customer-acquisition-cost-calculator`      | 1     | Indexed | [ ]     | [ ]  |
+| Customer churn calculator                 | `/customer-churn-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
+| Customer lifetime value calculator        | `/customer-lifetime-value-calculator`        | 1     | Indexed | [ ]     | [ ]  |
+| DNS Change Checker                        | `/dns-change-checker`                        | 1     | Indexed | [ ]     | [ ]  |
+| DNS lookup                                | `/dns-lookup`                                | 1     | Indexed | [ ]     | [ ]  |
+| DNSSEC Chain Checker                      | `/dnssec-checker`                            | 1     | Indexed | [ ]     | [ ]  |
+| DNS Trace Explorer                        | `/dns-trace`                                 | 1     | Indexed | [ ]     | [ ]  |
+| Docker Compose checker                    | `/docker-compose-checker`                    | 1     | Indexed | [ ]     | [ ]  |
+| .dockerignore tester                      | `/dockerignore-tester`                       | 1     | Indexed | [ ]     | [ ]  |
+| Domain Age Checker                        | `/domain-age`                                | 1     | Indexed | [ ]     | [ ]  |
+| Domain Availability Checker               | `/domain-availability`                       | 1     | Indexed | [ ]     | [ ]  |
+| Domain Expiry Checker                     | `/domain-expiry`                             | 1     | Indexed | [ ]     | [ ]  |
+| Domain Registration Lookup                | `/domain-lookup`                             | 1     | Indexed | [ ]     | [ ]  |
+| Domain Registrant Lookup                  | `/domain-owner`                              | 1     | Indexed | [ ]     | [ ]  |
+| Registrar Lookup                          | `/domain-registrar`                          | 1     | Indexed | [ ]     | [ ]  |
+| Domain Registration Report                | `/domain-report`                             | 1     | Indexed | [ ]     | [ ]  |
+| Drive reliability explorer                | `/drive-reliability`                         | 1     | Indexed | [ ]     | [ ]  |
+| Free trial conversion                     | `/free-trial-conversion-calculator`          | 1     | Indexed | [ ]     | [ ]  |
+| IP and ASN lookup                         | `/ip-asn-lookup`                             | 1     | Indexed | [ ]     | [ ]  |
+| ISBN barcode generator                    | `/isbn-barcode-generator`                    | 1     | Indexed | [ ]     | [ ]  |
+| KDP backend keywords builder              | `/kdp-backend-keywords-builder`              | 1     | Indexed | [ ]     | [ ]  |
+| KDP book description formatter            | `/kdp-book-description-formatter`            | 1     | Indexed | [ ]     | [ ]  |
+| KDP book setup calculator                 | `/kdp-book-setup-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
+| KDP book title analyzer                   | `/kdp-book-title-analyzer`                   | 1     | Indexed | [ ]     | [ ]  |
+| KDP Break-Even ACoS Calculator            | `/kdp-break-even-acos-calculator`            | 1     | Indexed | [ ]     | [ ]  |
+| KDP image DPI checker                     | `/kdp-image-dpi-checker`                     | 1     | Indexed | [ ]     | [ ]  |
+| KDP metadata checker                      | `/kdp-metadata-checker`                      | 1     | Indexed | [ ]     | [ ]  |
+| KDP Minimum List Price Calculator         | `/kdp-minimum-list-price-calculator`         | 1     | Indexed | [ ]     | [ ]  |
+| KDP page count estimator                  | `/kdp-page-count-estimator`                  | 1     | Indexed | [ ]     | [ ]  |
+| KDP payment date calculator               | `/kdp-payment-date-calculator`               | 1     | Indexed | [ ]     | [ ]  |
+| KDP PDF preflight checker                 | `/kdp-pdf-preflight-checker`                 | 1     | Indexed | [ ]     | [ ]  |
+| KDP Price & Profit Calculator             | `/kdp-price-profit-calculator`               | 1     | Indexed | [ ]     | [ ]  |
+| KDP royalty calculator                    | `/kdp-royalty-calculator`                    | 1     | Indexed | [ ]     | [ ]  |
+| Kindle Unlimited KENP Earnings Calculator | `/kindle-unlimited-kenp-earnings-calculator` | 1     | Indexed | [ ]     | [ ]  |
+| LTV:CAC calculator                        | `/ltv-cac-calculator`                        | 1     | Indexed | [ ]     | [ ]  |
+| LXC ID mapping checker                    | `/lxc-idmap-checker`                         | 1     | Indexed | [ ]     | [ ]  |
+| MRR calculator                            | `/mrr-calculator`                            | 1     | Indexed | [ ]     | [ ]  |
+| MRR goal                                  | `/mrr-goal-calculator`                       | 1     | Indexed | [ ]     | [ ]  |
+| MRR waterfall calculator                  | `/mrr-waterfall-calculator`                  | 1     | Indexed | [ ]     | [ ]  |
+| Multi-TLD Availability                    | `/multi-tld-availability`                    | 1     | Indexed | [ ]     | [ ]  |
+| Nameserver Delegation Checker             | `/nameserver-checker`                        | 1     | Indexed | [ ]     | [ ]  |
+| Net Revenue Retention Calculator          | `/net-revenue-retention-calculator`          | 1     | Indexed | [ ]     | [ ]  |
+| NFS firewall planner                      | `/nfs-firewall-rules`                        | 1     | Indexed | [ ]     | [ ]  |
+| NGINX proxy_pass calculator               | `/nginx-proxy-pass-calculator`               | 1     | Indexed | [ ]     | [ ]  |
+| Pixels to print size                      | `/pixels-to-print-size-calculator`           | 1     | Indexed | [ ]     | [ ]  |
+| Punycode and IDN Converter                | `/punycode-converter`                        | 1     | Indexed | [ ]     | [ ]  |
+| RAID calculator                           | `/raid-calculator`                           | 1     | Indexed | [ ]     | [ ]  |
+| RAIDZ expansion                           | `/raidz-expansion-planner`                   | 1     | Indexed | [ ]     | [ ]  |
+| Rebuild calculator                        | `/rebuild-calculator`                        | 1     | Indexed | [ ]     | [ ]  |
+| Restic retention simulator                | `/restic-retention-simulator`                | 1     | Indexed | [ ]     | [ ]  |
+| Revenue Churn Calculator                  | `/revenue-churn-calculator`                  | 1     | Indexed | [ ]     | [ ]  |
+| Rsync filter tester                       | `/rsync-filter-tester`                       | 1     | Indexed | [ ]     | [ ]  |
+| SaaS gross margin calculator              | `/saas-gross-margin-calculator`              | 1     | Indexed | [ ]     | [ ]  |
+| SaaS metrics calculator                   | `/saas-metrics-calculator`                   | 1     | Indexed | [ ]     | [ ]  |
+| Self-hosted app resource planner          | `/self-hosted-app-resource-planner`          | 1     | Indexed | [ ]     | [ ]  |
+| KDP series read-through calculator        | `/series-read-through-calculator`            | 1     | Indexed | [ ]     | [ ]  |
+| Keyboard shortcuts cheat sheet generator  | `/shortcuts-cheatsheet-generator`            | 1     | Indexed | [ ]     | [ ]  |
+| SHR capacity calculator                   | `/shr-calculator`                            | 1     | Indexed | [ ]     | [ ]  |
+| Snapraid and mergerfs planner             | `/snapraid-mergerfs-planner`                 | 1     | Indexed | [ ]     | [ ]  |
+| SOA Consistency Checker                   | `/soa-checker`                               | 1     | Indexed | [ ]     | [ ]  |
+| Startup runway calculator                 | `/startup-runway-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
+| Storage growth planner                    | `/storage-growth-planner`                    | 1     | Indexed | [ ]     | [ ]  |
+| Storage layout advisor                    | `/storage-layout-advisor`                    | 1     | Indexed | [ ]     | [ ]  |
+| Domain Transfer Readiness                 | `/transfer-readiness`                        | 1     | Indexed | [ ]     | [ ]  |
+| Unraid calculator                         | `/unraid-calculator`                         | 1     | Indexed | [ ]     | [ ]  |
+| ZFS capacity calculator                   | `/zfs-capacity-calculator`                   | 1     | Indexed | [ ]     | [ ]  |
+| ZFS padding calculator                    | `/zfs-padding-calculator`                    | 1     | Indexed | [ ]     | [ ]  |
