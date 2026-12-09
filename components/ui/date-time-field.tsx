@@ -315,7 +315,7 @@ export function DateTimeField({
         <Group className={box}>
           <Segments />
           <DialogTrigger>
-            <AriaButton aria-label="Choose a time" className={iconButton}>
+            <AriaButton aria-label="Choose a time" className={iconButton} isDisabled={disabled}>
               <Clock aria-hidden className="size-4" />
             </AriaButton>
             <Popover className={cx(popoverBox, "w-36 p-1")} offset={6} placement="bottom end">

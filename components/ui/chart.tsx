@@ -179,14 +179,16 @@ export function Chart(props: Props) {
     };
   }, []);
 
-  // Redraw when the data changes.
+  // Redraw when anything that is drawn changes. An inline `format` or `option`
+  // is new on every render, so define those outside the component (or memoize
+  // them) to avoid redrawing on every parent render.
   useEffect(() => {
     if (!box.current) return;
     loadECharts().then((echarts) => {
       const chart = box.current && echarts.getInstanceByDom(box.current);
       chart?.setOption(buildOption(latest.current), true);
     });
-  }, [labels, series, props.type]);
+  }, [labels, series, props.type, props.format, props.option]);
 
   return (
     <figure className={cx("m-0", className)}>

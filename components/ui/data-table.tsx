@@ -169,7 +169,11 @@ export function DataTable<Row>({
   rows: Row[];
   /** What the table lists, for screen readers ("Ad networks"). */
   label: string;
-  rowKey: (row: Row) => string;
+  /**
+   * Each row's unique key: a field name ("id"), or a function. Use the field
+   * name from server pages; functions can't be passed to this client component.
+   */
+  rowKey: (keyof Row & string) | ((row: Row) => string);
   defaultSort?: Sort;
   className?: string;
 }) {
@@ -258,7 +262,13 @@ export function DataTable<Row>({
         </thead>
         <tbody>
           {sorted.map((row) => (
-            <tr key={rowKey(row)}>
+            <tr
+              key={
+                typeof rowKey === "function"
+                  ? rowKey(row)
+                  : String((row as Record<string, unknown>)[rowKey])
+              }
+            >
               {columns.map((column, index) => {
                 const Tag = index === 0 ? "th" : "td";
                 return (

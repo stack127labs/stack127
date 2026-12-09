@@ -55,7 +55,11 @@ export function Pagination({
           <span className="max-sm:sr-only">Previous</span>
         </span>
       )}
-      <ol className="flex items-center gap-1">
+      {/* Phones: just where you are. The numbered links need more room. */}
+      <p className="tabular text-sm text-muted sm:hidden">
+        Page {page} of {totalPages}
+      </p>
+      <ol className="flex items-center gap-1 max-sm:hidden">
         {pages(page, totalPages).map((p, index) =>
           p === "gap" ? (
             <li aria-hidden className="px-1 text-faint" key={`gap-${index}`}>

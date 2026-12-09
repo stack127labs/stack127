@@ -1,4 +1,6 @@
-import { type InputHTMLAttributes, type ReactNode, useId } from "react";
+"use client";
+
+import { type InputHTMLAttributes, type ReactNode, useId, useRef } from "react";
 import { Check } from "@/components/icons";
 import { cx, hintText, labelText } from "./styles";
 
@@ -114,11 +116,13 @@ export function ChoiceGroup({
   const selected = (v: string, source?: string | string[]) =>
     source === undefined ? undefined : Array.isArray(source) ? source.includes(v) : source === v;
 
-  function change(choice: string, checked: boolean) {
+  const group = useRef<HTMLFieldSetElement>(null);
+  function change(choice: string) {
     if (!onChange) return;
     if (!multiple) return onChange(choice);
-    const current = Array.isArray(value) ? value : [];
-    onChange(checked ? [...current, choice] : current.filter((v) => v !== choice));
+    // Read what is ticked now, so this works with `value` or `defaultValue`.
+    const ticked = group.current?.querySelectorAll<HTMLInputElement>("input:checked") ?? [];
+    onChange(Array.from(ticked, (input) => input.value));
   }
 
   const listItem = "flex cursor-pointer items-start gap-2.5";
@@ -134,7 +138,7 @@ export function ChoiceGroup({
   );
 
   return (
-    <fieldset className={cx("flex min-w-0 flex-col gap-2", className)}>
+    <fieldset className={cx("flex min-w-0 flex-col gap-2", className)} ref={group}>
       <legend className={cx(labelText, "mb-2", hideLabel && "sr-only")}>{label}</legend>
       <div
         className={cx(
@@ -152,7 +156,7 @@ export function ChoiceGroup({
               defaultChecked={selected(choice.value, defaultValue)}
               disabled={choice.disabled}
               name={groupName}
-              onChange={(event) => change(choice.value, event.target.checked)}
+              onChange={() => change(choice.value)}
               type={multiple ? "checkbox" : "radio"}
               value={choice.value}
             />

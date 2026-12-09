@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Database, HardDrive, Server } from "@/components/icons";
-import { Prose } from "@/components/ui/content";
+import { Prose, ProseTable } from "@/components/ui/content";
 import { type Column, DataTable, type NameCell } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/results";
 import { Example } from "../gallery";
@@ -127,12 +127,12 @@ export function TablesExamples() {
 
       <Example
         components={["Prose"]}
-        note="Tables written in Markdown get the same look inside Prose."
-        source="app/globals.css (.prose table)"
+        note="Tables written in Markdown get the same look inside Prose. MDX maps them to ProseTable (proseComponents), so a wide table scrolls sideways inside the column."
+        source="components/ui/content.tsx (ProseTable), app/globals.css (.prose table)"
         title="Markdown table"
       >
         <Prose>
-          <table>
+          <ProseTable>
             <thead>
               <tr>
                 <th>Level</th>
@@ -157,7 +157,7 @@ export function TablesExamples() {
                 <td>n − 3</td>
               </tr>
             </tbody>
-          </table>
+          </ProseTable>
         </Prose>
       </Example>
     </>

@@ -74,6 +74,7 @@ export function NumberField({
               aria-label="Unit"
               className="h-full appearance-none bg-transparent pr-8 pl-3 text-sm text-fg outline-none focus-visible:bg-surface-2"
               defaultValue={unitValue === undefined ? defaultUnit : undefined}
+              disabled={input.disabled}
               onChange={(event) => onUnitChange?.(event.target.value)}
               value={unitValue}
             >

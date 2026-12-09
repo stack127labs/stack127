@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { cx } from "./styles";
 
 const fills = {
@@ -30,15 +30,18 @@ export function ProgressBar({
 }) {
   const percent = Math.max(0, Math.min(100, (value / max) * 100));
   const text = valueText ?? `${Math.round(percent)}%`;
+  const labelId = useId();
   return (
     <div className={cx("flex flex-col gap-1.5", className)}>
       <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span className="text-muted">{label}</span>
+        <span className="text-muted" id={labelId}>
+          {label}
+        </span>
         <span className="tabular font-medium">{text}</span>
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: <meter> can't be styled the same in every browser */}
       <div
-        aria-label={typeof label === "string" ? label : undefined}
+        aria-labelledby={labelId}
         aria-valuemax={max}
         aria-valuemin={0}
         aria-valuenow={value}

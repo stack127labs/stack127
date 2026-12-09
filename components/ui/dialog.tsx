@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { X } from "@/components/icons";
 import { cx } from "./styles";
 
@@ -31,6 +31,7 @@ export function Dialog({
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -42,7 +43,7 @@ export function Dialog({
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the backdrop tap mirrors Escape, which <dialog> handles itself
     <dialog
-      aria-label={typeof title === "string" ? title : undefined}
+      aria-labelledby={titleId}
       className={cx(
         "flex-col overflow-hidden border border-line bg-surface p-0 text-fg shadow-float backdrop:bg-overlay open:flex",
         variant === "drawer"
@@ -61,7 +62,9 @@ export function Dialog({
     >
       <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line py-3 pr-2 pl-5">
         <div className="min-w-0 pt-1.5">
-          <h2 className="text-lg leading-snug">{title}</h2>
+          <h2 className="text-lg leading-snug" id={titleId}>
+            {title}
+          </h2>
           {description ? <p className="mt-0.5 text-sm text-muted">{description}</p> : null}
         </div>
         <button

@@ -54,6 +54,11 @@ export function SearchDialog() {
     };
   }, []);
 
+  // Keep the highlighted result visible when the arrow keys move past the edge.
+  useEffect(() => {
+    document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [active, listId]);
+
   function go(href: string) {
     dialog.current?.close();
     router.push(href);

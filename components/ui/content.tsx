@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { CircleAlert, Info, Lightbulb, TriangleAlert } from "@/components/icons";
 import { JsonLd } from "./json-ld";
 import { cx } from "./styles";
@@ -11,6 +11,21 @@ import { cx } from "./styles";
 export function Prose({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cx("prose", className)}>{children}</div>;
 }
+
+/**
+ * A table inside Prose that scrolls sideways when it is wider than the
+ * column. Map Markdown/MDX tables to it (`proseComponents`).
+ */
+export function ProseTable(props: ComponentProps<"table">) {
+  return (
+    <div className="table-frame">
+      <table {...props} />
+    </div>
+  );
+}
+
+/** Pass to the MDX renderer so Markdown output uses the components above. */
+export const proseComponents = { table: ProseTable };
 
 export type CalloutTone = "note" | "tip" | "warning" | "danger";
 
