@@ -36,10 +36,11 @@ export function createLocalDiscoveryStore(database) {
     where id = ?
   `);
   // A seller-file change sends the site to the new runner, checked within the hour.
+  // The queue version tells a check claimed before this change to leave it in NEW.
   const markNewTier = database.prepare(`
     update publishers set
       tier_updated_at = case when check_tier = 'new' then tier_updated_at else ? end,
-      check_tier = 'new', tier_reason = ?,
+      check_tier = 'new', tier_reason = ?, tier_queue_version = tier_queue_version + 1,
       next_check_at = case when next_check_at is null or next_check_at > ? then ? else next_check_at end,
       updated_at = ?
     where id = ?
@@ -152,6 +153,7 @@ export function createLocalDiscoveryStore(database) {
           lastModified: row.last_modified,
           candidates: row.candidate_count,
           completedAt: row.completed_at,
+          healthyAt: row.healthy_at ?? row.completed_at,
           lastStatus: row.last_status,
           lastError: row.last_error,
         };
@@ -163,14 +165,15 @@ export function createLocalDiscoveryStore(database) {
       database.prepare(`
         insert into source_state (
           source_key, source_url, etag, last_modified, candidate_count,
-          completed_at, last_status, last_error
-        ) values (?, ?, ?, ?, ?, ?, 'complete', null)
+          completed_at, healthy_at, last_status, last_error
+        ) values (?, ?, ?, ?, ?, ?, ?, 'complete', null)
         on conflict(source_key) do update set
           source_url = excluded.source_url,
           etag = excluded.etag,
           last_modified = excluded.last_modified,
           candidate_count = excluded.candidate_count,
           completed_at = excluded.completed_at,
+          healthy_at = excluded.healthy_at,
           last_status = 'complete',
           last_error = null
       `).run(
@@ -180,6 +183,7 @@ export function createLocalDiscoveryStore(database) {
         state.lastModified ?? null,
         state.candidates,
         state.completedAt,
+        state.healthyAt ?? state.completedAt,
       );
     },
 

@@ -28,9 +28,22 @@ function runnerTiers(tier) {
   return RUNNER_TIERS[tier];
 }
 
+// Spreads `extra` evenly through `main`, so workers that take rows in order
+// reach both lists before a time budget ends.
+function interleave(main, extra) {
+  const total = main.length + extra.length, rows = [];
+  let taken = 0;
+  for (let index = 0; index < total; index++) {
+    const extraDue = Math.floor((index + 1) * extra.length / total) > taken;
+    rows.push(extraDue ? extra[taken++] : main[index - taken]);
+  }
+  return rows;
+}
+
 // Due rows for one runner. Each tier runner only sees its own tier, ordered by
-// how overdue it is. The new runner takes new sites first (by discovery
-// priority) but always keeps a quarter of its batch for miss follow-ups.
+// how overdue it is. The new runner takes new sites by discovery priority but
+// always keeps a quarter of its batch for miss follow-ups, spread through the
+// batch so a run that stops early still reaches them.
 function selectDue(database, { now, limit, domains, uncheckedOnly, tier, leased }) {
   const tiers = runnerTiers(tier);
   const due = domains.length ? "1 = 1" : "(next_check_at is null or next_check_at <= ?)";
@@ -60,7 +73,7 @@ function selectDue(database, { now, limit, domains, uncheckedOnly, tier, leased 
     followups.push(...query(limit - fresh.length, "followup", false, "next_check_at asc, id").filter(row => !taken.has(row.id))
       .slice(0, limit - fresh.length - followups.length));
   }
-  return [...fresh, ...followups];
+  return interleave(fresh, followups);
 }
 
 export function claimLocalPublishers(database, { limit, leaseMinutes, domains = [], uncheckedOnly = false, tier = null }) {
@@ -178,7 +191,11 @@ export function saveLocalVerification(database, publisher, result) {
   try {
     const existing = database.prepare("select * from relationships where publisher_id = ?").all(publisher.id);
     // Tier inputs come from the stored row, which also holds the previous ads.txt hash.
-    const stored = database.prepare("select check_tier, ads_txt_hash, last_check_outcome from publishers where id = ?").get(publisher.id) ?? {};
+    const stored = database.prepare("select check_tier, ads_txt_hash, last_check_outcome, next_check_at, tier_reason, tier_queue_version from publishers where id = ?").get(publisher.id) ?? {};
+    // A seller-file change or correction since this site was claimed moved it
+    // to NEW; this older result must not take it back out.
+    const requeued = publisher.tier_queue_version != null && stored.tier_queue_version != null
+      && Number(stored.tier_queue_version) !== Number(publisher.tier_queue_version);
     const conclusive = SUCCESSFUL_OUTCOMES.has(result.outcome) && !result.inconclusiveNetworkIds?.length;
     const failures = conclusive ? 0 : (publisher.consecutive_failures ?? 0) + 1;
     const positive = result.matches?.confirmed ?? [];
@@ -227,12 +244,18 @@ export function saveLocalVerification(database, publisher, result) {
         coalesce(max(status = 'confirmed' and verification_method in (${placeholders(HOMEPAGE_CONFIRMATION_METHODS.length)})), 0) homepage
       from relationships where publisher_id = ?`).get(...HOMEPAGE_CONFIRMATION_METHODS, publisher.id);
     const outcome = result.inconclusiveNetworkIds?.length ? "temporary_error" : result.outcome;
-    const { tier, reason } = tierAfterCheck({
+    let { tier, reason } = tierAfterCheck({
       previousTier: stored.check_tier, outcome, conclusive,
       changed: !adsTxtUnchanged(stored, result) || positive.some(match => !activeBefore.has(String(match.networkId))),
       everListed: Boolean(after.listed), followupPending: Boolean(after.followup), homepageBound: Boolean(after.homepage),
     });
-    const next = tierNextCheckAt({ tier, outcome, conclusive, failures, checkedAt: result.checkedAt });
+    let next = tierNextCheckAt({ tier, outcome, conclusive, failures, checkedAt: result.checkedAt, everListed: Boolean(after.listed) });
+    if (requeued) {
+      // Stay in NEW and due when the move asked, never later than now.
+      tier = "new"; reason = stored.tier_reason;
+      const asked = Date.parse(stored.next_check_at ?? "");
+      next = new Date(Number.isFinite(asked) ? Math.min(asked, Date.now()) : Date.now());
+    }
     database.prepare(`
       update publishers set
         last_checked_at = ?, check_status = ?, check_attempt_count = check_attempt_count + 1,

@@ -153,14 +153,14 @@ The single hourly `verification` line is replaced by the seller-file read, five 
    ssh ovh 'cd /srv/stack127 && node --experimental-strip-types scripts/ad-networks/check-tiers-report.mjs --local-database /srv/stack127-data/ad-networks.sqlite'
    ```
 
-   `mode` must be `migration_preview`. Check the counts against [Capacity](maintenance.md#capacity): HOT plus WARM near the listed count, FROZEN near the never-related count. If any tier's due count is over about 100,000, stop and resize its limit first.
+   `mode` must be `migration_preview`. Its due counts already use the dates the migration's caps will leave. Check the counts against [Capacity](maintenance.md#capacity): HOT plus WARM near the listed count, FROZEN near the never-related count. If any tier's due count is over about 100,000, stop and resize its limit first.
 5. **Migrate.** Opening the store with the new code runs the one-time migration in one transaction (about 3 seconds for 216,000 rows on a Mac; allow longer on OVH):
 
    ```bash
    ssh ovh 'cd /srv/stack127 && node scripts/ad-networks/status.mjs --local-database /srv/stack127-data/ad-networks.sqlite'
    ```
 
-   The `Check tiers` line now shows the stored tiers; the report from step 4 shows `mode: stored`. Running either again changes nothing.
+   The `Check tiers` line now shows the stored tiers; the report from step 4 shows `mode: stored`. Running either again changes nothing. The migration caps listed sites at 30 days and follow-ups at 2 days after their last check attempt, so sites last checked over 30 days ago become due at once; the HOT and WARM due counts rise accordingly. Every later open also runs the idempotent schedule reconciliation, which applies the same caps and normally changes nothing.
 6. **Smoke-run each new job once** through the wrapper and read its log:
 
    ```bash
@@ -181,10 +181,10 @@ The single hourly `verification` line is replaced by the seller-file read, five 
 
 1. `ssh ovh 'python3 /srv/stack127/scripts/ad-networks/ovh/cron-lines.py restore && crontab -l'` puts back the saved ad-network lines (including the old hourly `verification`). Run it before the checkout goes back, while the script still exists.
 2. Revert the release on `main` through a pull request and let the checkout updater pull it; reinstall the previous `update.sh` if you want its old lock list back.
-3. Old code keeps using each row's `next_check_at`, which stays a valid date. Rows checked or added during the rollback keep their tier columns or get the default `new`. If the tiers are released again later, the migration does not rerun; those rows settle at their next check.
+3. Old code keeps using each row's `next_check_at`, which stays a valid date. Rows checked or added during the rollback keep their tier columns or get the default `new`. Old code can write dates past the tier caps, for example 90 days for an ever-listed site that is now without a network. If the tiers are released again later, the one-time migration does not rerun, but the schedule reconciliation does: every open of the store by the tier code caps an ever-listed site at 30 days and a pending follow-up at 2 days after its last check attempt, and keeps null or earlier dates. Step 5's `status.mjs` open applies it; run `check-tiers-report.mjs` before and after to see the due counts rise. A row whose tier is stale settles at its next check.
 4. Only if the store itself is damaged, restore the backup from step 4 with the [routine recovery](#routine-checks-and-recovery) steps.
 
-**Open decision.** `discovery-sellers` turns red once one source has gone 24 hours without a complete read. PubNation's file currently fails the shrink check (58 to 1 domains). Within a day of release, either pause `sellers-json:pubnation` in `sources.mjs` through a reviewed change, or, if the smaller file is real, accept it once with `update source_state set candidate_count = 0 where source_key = 'sellers-json:pubnation'` on the OVH store (the next read then sends the 57 dropped domains to NEW). Otherwise that job stays red.
+**Open decision.** `discovery-sellers` turns red once one source has gone 24 hours without a healthy read (a full read or an HTTP 304). PubNation's file currently fails the shrink check (58 to 1 domains). Within a day of release, either pause `sellers-json:pubnation` in `sources.mjs` through a reviewed change, or, if the smaller file is real, accept it once with `update source_state set candidate_count = 0 where source_key = 'sellers-json:pubnation'` on the OVH store (the next read then sends the 57 dropped domains to NEW). Otherwise that job stays red.
 
 ## Merge the homelab RDAP pass
 

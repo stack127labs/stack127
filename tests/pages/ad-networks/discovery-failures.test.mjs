@@ -18,10 +18,10 @@ function fixture(t) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec(`create table source_state(source_key text primary key, source_url text, etag text, last_modified text,
-    candidate_count integer, completed_at text, last_status text, last_error text);
+    candidate_count integer, completed_at text, healthy_at text, last_status text, last_error text);
     create table publishers(id integer primary key, normalized_domain text unique, display_domain text,
     first_seen_at text,last_discovered_at text,next_check_at text,verification_priority integer,created_at text,updated_at text,
-    check_tier text not null default 'new',tier_reason text,tier_updated_at text);
+    check_tier text not null default 'new',tier_reason text,tier_updated_at text,tier_queue_version integer not null default 0);
     create table publisher_sources(publisher_id integer,source_key text,source_url text,domain_as_supplied text,
     license_attribution text,first_seen_at text,last_seen_at text,removed_at text,primary key(publisher_id,source_key));`);
   const store = createLocalDiscoveryStore(db);
@@ -82,6 +82,33 @@ test('hourly reads ride out a short outage and turn red after a day without a co
   clock = start + 2 * hour;
   assert.equal(await run(), 0);
   clock = start + 25 * hour;
+  assert.equal(await run(), 1);
+});
+
+test('a healthy 304 restarts the outage grace without changing the last full read', async t => {
+  const hour = 3_600_000, start = Date.parse('2026-12-09T00:00:00Z');
+  const f = fixture(t);
+  assert.equal(await f.run([]), 0);
+  const read = f.store.readState().one.completedAt;
+  // Days of 304s, then two failed hours: still inside the 24-hour grace.
+  let clock = start + 72 * hour, fail = false;
+  const run = () => {
+    const state = f.store.readState();
+    return runDiscoverySources({ sources: [sources[0]], state, graceMs: 24 * hour, now: () => clock,
+      processSource(source) { if (fail) throw new Error('HTTP 503'); return { source: source.key, status: 'unchanged' }; },
+      saveSuccess: (source, entry) => f.store.saveSourceState(source.key, entry),
+      saveFailure: (source, error) => f.store.saveSourceFailure(source, error), log() {}, warn() {} });
+  };
+  assert.equal(await run(), 0);
+  assert.equal(f.store.readState().one.completedAt, read);
+  assert.equal(f.store.readState().one.healthyAt, new Date(clock).toISOString());
+  fail = true;
+  clock += hour;
+  assert.equal(await run(), 0);
+  clock += hour;
+  assert.equal(await run(), 0);
+  assert.equal(f.store.readState().one.healthyAt, new Date(start + 72 * hour).toISOString());
+  clock = start + 97 * hour;
   assert.equal(await run(), 1);
 });
 

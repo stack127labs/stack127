@@ -249,7 +249,7 @@ export function applySqliteCorrection(db, plan) {
     restored += update.changes;
     // The new-tier runner checks corrected sites within the hour.
     db.prepare(`update publishers set verification_priority=100,next_check_at=?,updated_at=?,
-      check_tier='new',tier_reason='homepage_correction',tier_updated_at=? where id=?`)
+      check_tier='new',tier_reason='homepage_correction',tier_updated_at=?,tier_queue_version=tier_queue_version+1 where id=?`)
       .run(new Date().toISOString(),new Date().toISOString(),new Date().toISOString(),row.publisher_id);
   }
   return { restored, queued: restored };

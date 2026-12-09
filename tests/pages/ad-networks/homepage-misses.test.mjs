@@ -266,9 +266,9 @@ test('homepage-only networks remain unknown when ads.txt is missing and the page
   });
   assert.deepEqual(result.inconclusiveNetworkIds,[7]);
 });
-test('inconclusive checks back off to seven days and preserve the original absence count',async t=>{
+test('inconclusive checks on a pending miss back off within the 2-day follow-up and preserve the original absence count',async t=>{
   const db=fixture(t),before=db.prepare('select * from relationships').get();
-  for(const [failures,hours] of [[1,24],[2,72],[3,168],[4,168]]) {
+  for(const [failures,hours] of [[1,24],[2,48],[3,48],[4,48]]) {
     const result=await verify(null);
     saveLocalVerification(db,{id:1,consecutive_failures:failures},result);
     const stored=db.prepare('select * from publishers').get();

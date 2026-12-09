@@ -36,16 +36,19 @@ export function adsTxtUnchanged(previous, result) {
 
 // The tier after one saved check. `conclusive` is a successful check with no
 // inconclusive network. `everListed` and `followupPending` describe the
-// relationships after this check was saved. `homepageBound` means a confirmed
-// network needs homepage evidence at least every 30 days; such a site stops at
-// WARM so a single failed homepage fetch cannot let that confirmation expire.
+// relationships after this check was saved, so a partial check that saved a
+// new confirmation or a miss still moves the site. `homepageBound` means a
+// confirmed network needs homepage evidence at least every 30 days; such a
+// site stops at WARM so a single failed homepage fetch cannot let that
+// confirmation expire.
 export function tierAfterCheck({ previousTier, outcome, conclusive, changed, everListed, followupPending, homepageBound = false }) {
   const previous = CHECK_TIERS.includes(previousTier) ? previousTier : 'new';
+  if (followupPending) return { tier: 'followup', reason: 'network_missing' };
   if (!conclusive) {
     if (DEFINITIVE.has(outcome) && !everListed) return { tier: 'frozen', reason: `never_listed:${outcome}` };
+    if (everListed && previous === 'frozen') return { tier: 'hot', reason: 'newly_listed' };
     return { tier: previous, reason: `retry:${outcome}` };
   }
-  if (followupPending) return { tier: 'followup', reason: 'network_missing' };
   if (!everListed) return { tier: 'frozen', reason: 'never_listed' };
   if (previous === 'new') return { tier: 'hot', reason: 'first_listed_check' };
   if (previous === 'frozen') return { tier: 'hot', reason: 'newly_listed' };
@@ -56,9 +59,10 @@ export function tierAfterCheck({ previousTier, outcome, conclusive, changed, eve
 }
 
 // When the site is due again. Temporary errors keep the 6h/24h/72h/7d backoff,
-// then fall back to the tier's normal interval. Listed sites never wait longer
-// than 30 days.
-export function tierNextCheckAt({ tier, outcome, conclusive, failures = 0, checkedAt }) {
+// then fall back to the tier's normal interval. A site that was ever listed
+// never waits longer than 30 days, whatever its tier, and a pending follow-up
+// never waits longer than 2 days.
+export function tierNextCheckAt({ tier, outcome, conclusive, failures = 0, checkedAt, everListed = LISTED_TIERS.has(tier) }) {
   const at = new Date(checkedAt).getTime();
   let delay;
   if (conclusive) delay = TIER_INTERVAL_DAYS[tier] * DAY;
@@ -68,13 +72,14 @@ export function tierNextCheckAt({ tier, outcome, conclusive, failures = 0, check
     delay = step < RETRY_HOURS.length || tier === 'new'
       ? RETRY_HOURS[Math.min(step, RETRY_HOURS.length - 1)] * HOUR
       : Math.max(RETRY_HOURS.at(-1) * HOUR, TIER_INTERVAL_DAYS[tier] * DAY);
-    if (tier === 'followup') delay = Math.min(delay, TIER_INTERVAL_DAYS.followup * DAY);
   }
-  if (LISTED_TIERS.has(tier)) delay = Math.min(delay, LISTED_MAX_DAYS * DAY);
+  if (tier === 'followup') delay = Math.min(delay, TIER_INTERVAL_DAYS.followup * DAY);
+  if (everListed || LISTED_TIERS.has(tier)) delay = Math.min(delay, LISTED_MAX_DAYS * DAY);
   return new Date(at + delay);
 }
 
-// Shared by the one-time migration and its read-only preview.
+// Shared by the one-time migration, its read-only preview and the schedule
+// reconciliation. They match the relationship checks in saveLocalVerification.
 const everListedSql = `exists (select 1 from relationships r where r.publisher_id = p.id
   and (r.status in ('confirmed','stale') or r.first_confirmed_at is not null))`;
 const followupSql = `exists (select 1 from relationships r where r.publisher_id = p.id
@@ -90,9 +95,46 @@ export function migrationParameters(now = new Date()) {
   return { hotSince: new Date(now.getTime() - 7 * DAY).toISOString() };
 }
 
+// The latest allowed next check: this many days after the last check attempt.
+// An overdue row keeps its past date, so it stays due now and keeps its place.
+const capAfterLastAttempt = days => `strftime('%Y-%m-%dT%H:%M:%fZ', p.last_checked_at, '+${days} days')`;
+const scheduleCaps = [
+  { name: 'followup', days: TIER_INTERVAL_DAYS.followup, scope: followupSql },
+  { name: 'listed', days: LISTED_MAX_DAYS, scope: everListedSql },
+];
+
+// next_check_at as the caps below would leave it; used by the read-only preview.
+export const cappedNextCheckSql = `case
+  when p.next_check_at is not null and p.last_checked_at is not null
+    and p.next_check_at > ${capAfterLastAttempt(TIER_INTERVAL_DAYS.followup)} and ${followupSql}
+    then ${capAfterLastAttempt(TIER_INTERVAL_DAYS.followup)}
+  when p.next_check_at is not null and p.last_checked_at is not null
+    and p.next_check_at > ${capAfterLastAttempt(LISTED_MAX_DAYS)} and ${everListedSql}
+    then ${capAfterLastAttempt(LISTED_MAX_DAYS)}
+  else p.next_check_at end`;
+
+// Re-applies the timing promises to every stored row: a pending follow-up is
+// due within 2 days of its last check attempt, and a site that was ever listed
+// within 30 days, whatever its tier. A null (due now) or earlier date is kept.
+// Rows written by this code already meet both caps, so a normal open only
+// reads. It repairs dates written by older code, for example during a rollback,
+// and is safe to run any number of times.
+export function reconcileCheckSchedules(database) {
+  const fixed = {};
+  for (const { name, days, scope } of scheduleCaps) {
+    const where = `p.next_check_at is not null and p.last_checked_at is not null
+      and p.next_check_at > ${capAfterLastAttempt(days)} and ${scope}`;
+    if (!database.prepare(`select 1 from publishers p where ${where} limit 1`).get()) { fixed[name] = 0; continue; }
+    fixed[name] = Number(database.prepare(`update publishers as p set next_check_at = ${capAfterLastAttempt(days)}
+      where ${where}`).run().changes);
+  }
+  return fixed;
+}
+
 // One transaction: classify every publisher, cap listed waits at 30 days and
-// follow-ups at 2 days, and mark seller entries that were already missing at
-// their source's last complete read. Repeat runs do nothing.
+// follow-ups at 2 days from the last check attempt, and mark seller entries
+// that were already missing at their source's last complete read. Repeat runs
+// do nothing.
 export function migrateCheckTiers(database, now = new Date()) {
   if (database.prepare("select value from schema_meta where key = 'check_tiers_version'").get()?.value === '1') return null;
   const at = now.toISOString();
@@ -105,12 +147,7 @@ export function migrateCheckTiers(database, now = new Date()) {
     database.prepare(`update publishers as p set check_tier = ${migrationTierSql},
       tier_updated_at = :at`).run({ ...migrationParameters(now), at });
     database.prepare("update publishers set tier_reason = 'migration:' || check_tier").run();
-    database.prepare(`update publishers set next_check_at = :cap
-      where check_tier = 'followup' and (next_check_at is null or next_check_at > :cap)`)
-      .run({ cap: new Date(now.getTime() + TIER_INTERVAL_DAYS.followup * DAY).toISOString() });
-    database.prepare(`update publishers set next_check_at = :cap
-      where check_tier in ('hot','warm') and (next_check_at is null or next_check_at > :cap)`)
-      .run({ cap: new Date(now.getTime() + LISTED_MAX_DAYS * DAY).toISOString() });
+    reconcileCheckSchedules(database);
     // Only entries absent from a seller file's last complete read are already
     // gone. Live entries in that read share its exact completed_at timestamp,
     // which a later failed read keeps.
