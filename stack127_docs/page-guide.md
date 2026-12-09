@@ -44,6 +44,13 @@ Every page gets a written spec before it is built, and the owner approves it. Th
 
 The builder builds the spec and lists anything extra as a suggestion instead of building it.
 
+## Phones get the same content
+
+Google indexes the phone version of a page, and phone visitors should see everything desktop
+visitors see. Never hide content on small screens (no `hidden`/`max-md:hidden` on data, no table
+columns that disappear). Stack it instead: a table row puts its extra values under the main cell
+on phones. Hiding chrome (a long pagination list, a duplicate nav) is fine.
+
 ## Text changes need the owner's OK
 
 When a page moves over, every change to its visible text is listed for the owner as old → new,
