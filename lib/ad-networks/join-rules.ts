@@ -80,6 +80,25 @@ export function joinSentence(rule: string) {
   return `Joining: ${rule.replace(/[.!?]+$/, "")}.`;
 }
 
+/** 25000 → "25K", 2000000 → "2M", 1500 → "1.5K". */
+function compactAmount(amount: number) {
+  if (amount >= 1_000_000) return `${Number((amount / 1_000_000).toFixed(1))}M`;
+  if (amount >= 1_000) return `${Number((amount / 1_000).toFixed(1))}K`;
+  return String(amount);
+}
+
+/**
+ * A traffic minimum in a few words, for tight table cells: "25K pageviews/mo",
+ * "250K users/mo", "No minimum". The network page keeps the full wording.
+ */
+export function shortTrafficRule(
+  rule: Pick<NonNullable<AdNetworkFacts["minTraffic"]>, "amount" | "unit">,
+) {
+  if (rule.amount === 0) return "No minimum";
+  const unit = rule.unit === "monthly active users" ? "users" : rule.unit;
+  return `${compactAmount(rule.amount)} ${unit}/mo`;
+}
+
 /** Monthly traffic needed, for ordering by how easy a network is to join. Unknown sorts last. */
 export function joinOrder(slug: string) {
   return networkFacts(slug)?.minTraffic?.amount ?? null;

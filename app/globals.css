@@ -256,19 +256,6 @@
  * --------------------------------------------------------------------- */
 
 @layer components {
-  /* Heatmap cells: how strong the accent color is (0 to 1), set per cell and per theme by
-     Heatmap, which also picks a number color that reads 4.5:1+ on it. */
-  .heat {
-    background: color-mix(in srgb, var(--accent-text) calc(var(--heat, 0) * 100%), transparent);
-  }
-  :where([data-theme="dark"]) .heat {
-    background: color-mix(
-      in srgb,
-      var(--accent-text) calc(var(--heat-dark, 0) * 100%),
-      transparent
-    );
-  }
-
   .data-table,
   .prose table {
     width: 100%;

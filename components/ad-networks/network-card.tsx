@@ -18,16 +18,20 @@ export function NetworkLogo({
 }: {
   src: string | null;
   name: string;
-  /** md: 32px, for cards and table rows. lg: 44px, beside a network page's title. */
-  size?: "md" | "lg";
+  /** sm: 24px, beside a name in running text. md: 32px, for cards and table rows. lg: 44px, beside a network page's title. */
+  size?: "sm" | "md" | "lg";
   className?: string;
 }) {
   return (
     <span
       aria-hidden
       className={cx(
-        "grid shrink-0 place-items-center rounded-md border border-line bg-logo-tile font-display font-bold text-logo-tile-text",
-        size === "md" ? "size-8 text-[0.9375rem] [&_img]:size-5" : "size-11 text-lg [&_img]:size-7",
+        "grid shrink-0 place-items-center border border-line bg-logo-tile font-display font-bold text-logo-tile-text",
+        size === "sm"
+          ? "size-6 rounded-sm text-xs [&_img]:size-4"
+          : size === "md"
+            ? "size-8 rounded-md text-[0.9375rem] [&_img]:size-5"
+            : "size-11 rounded-md text-lg [&_img]:size-7",
         className,
       )}
     >

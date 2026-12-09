@@ -2,7 +2,6 @@
 
 import { BarList, ColumnBars, StackBars } from "@/components/ui/bars";
 import { Chart } from "@/components/ui/chart";
-import { Heatmap } from "@/components/ui/heatmap";
 import { Example } from "../gallery";
 
 const months = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -116,31 +115,6 @@ export function ChartsExamples() {
             { label: "Mediavine" },
             { label: "Ezoic" },
             { label: "Other", muted: true },
-          ]}
-        />
-      </Example>
-      <Example
-        components={["Heatmap"]}
-        note="A grid of numbers where stronger color means a bigger value, on one square-root scale for the whole grid so small values still show. A plain table: screen readers read it row by row; on phones it scrolls sideways with the row labels pinned. Null cells read as a dash."
-        source="components/ui/heatmap.tsx"
-        title="Heatmap"
-        usage={`<Heatmap caption="Share of each niche's sites per network" corner="Niche" columns={[{ key: "adsense", label: "AdSense" }, …]} rows={[{ label: "Food", values: [34, 19, null] }, …]} />`}
-      >
-        <Heatmap
-          caption="Share of each niche's sites that run each network, in percent"
-          columns={[
-            { key: "adsense", label: "AdSense" },
-            { key: "mediavine", label: "Mediavine" },
-            { key: "ezoic", label: "Ezoic" },
-            { key: "raptive", label: "Raptive" },
-          ]}
-          corner="Niche"
-          note="Numbers are % of the niche's sites."
-          rows={[
-            { label: "Tech", values: [84, 2, 6, 2] },
-            { label: "Food", values: [34, 19, 16, 23] },
-            { label: "Travel", values: [57, 17, 4, 6] },
-            { label: "Gardening", values: [48, 17, 14, null] },
           ]}
         />
       </Example>

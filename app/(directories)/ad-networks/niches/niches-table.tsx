@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { NetworkLogo } from "@/components/ad-networks/network-card";
 import { NicheIcon } from "@/components/ad-networks/niche-icon";
 import { type Column, DataTable } from "@/components/ui/data-table";
-import { formatCount, formatPercent } from "@/lib/ad-networks/format";
+import { formatPercent } from "@/lib/ad-networks/format";
 import type { AdNetworkNicheSlug } from "@/lib/ad-networks/niches";
 
 export type NicheTableRow = {
@@ -12,18 +13,14 @@ export type NicheTableRow = {
   /** The niche's page, once it is published. */
   href?: string;
   sites: number;
-  live: number;
-  /** Share of all listed sites, 0 to 1. */
-  share: number;
-  /** The biggest niche's share, so bars are drawn against it. */
-  maxShare: number;
   /** The three networks on the most of the niche's sites. `share` is 0 to 100. */
-  top: { slug: string; name: string; share: number }[];
-  /** The easiest of those three to join, with its rule in words. */
+  top: { slug: string; name: string; logo: string | null; share: number }[];
+  /** The easiest of those three to join, with its traffic minimum in a few words. */
   easiest: { slug: string; name: string; rule: string } | null;
 };
 
-const link = "text-fg underline decoration-line-strong underline-offset-3 hover:decoration-current";
+// Network names stay plain text until hovered, so a row of three reads calmly.
+const link = "text-fg hover:underline hover:underline-offset-3";
 
 const columns: Column<NicheTableRow>[] = [
   {
@@ -31,14 +28,10 @@ const columns: Column<NicheTableRow>[] = [
     label: "Niche",
     sortable: true,
     render: (row) => (
-      <span className="flex min-w-36 items-center gap-2.5">
-        <NicheIcon className="size-4 shrink-0 text-faint" slug={row.slug} />
+      <span className="flex items-center gap-2.5 sm:min-w-36">
+        <NicheIcon className="size-4 shrink-0 text-faint max-sm:hidden" slug={row.slug} />
         {row.href ? (
-          <Link
-            className="font-medium text-fg hover:underline hover:underline-offset-3"
-            href={row.href}
-            prefetch={false}
-          >
+          <Link className={`font-medium ${link}`} href={row.href} prefetch={false}>
             {row.name}
           </Link>
         ) : (
@@ -47,50 +40,19 @@ const columns: Column<NicheTableRow>[] = [
       </span>
     ),
   },
-  {
-    key: "sites",
-    label: "Sites",
-    type: "number",
-    sortable: true,
-    render: (row) => (
-      <span className="flex flex-col items-end leading-tight">
-        {formatCount(row.sites)}
-        <span className="text-xs text-faint">{formatCount(row.live)} live</span>
-      </span>
-    ),
-  },
-  {
-    key: "share",
-    label: "Share of all sites",
-    type: "number",
-    sortable: true,
-    hideBelow: "md",
-    // One decimal for every row (the share cell type rounds 10% and up to whole numbers).
-    render: (row) => (
-      <span className="inline-flex items-center justify-end gap-2.5">
-        <span aria-hidden className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-2">
-          <span
-            className="block h-full rounded-full bg-accent-text"
-            style={{ width: `${row.maxShare ? (row.share / row.maxShare) * 100 : 0}%` }}
-          />
-        </span>
-        <span className="w-12 text-right">{(row.share * 100).toFixed(1)}%</span>
-      </span>
-    ),
-  },
+  { key: "sites", label: "Sites", type: "number", sortable: true },
   {
     key: "top",
     label: "Top networks",
     render: (row) => (
-      <span className="flex min-w-52 flex-wrap gap-x-3 gap-y-0.5">
+      <span className="flex flex-col gap-1.5 lg:grid lg:grid-cols-[repeat(3,minmax(0,11rem))] lg:gap-x-4">
         {row.top.map((network) => (
-          <span className="whitespace-nowrap" key={network.slug}>
+          <span className="flex items-center gap-2 whitespace-nowrap" key={network.slug}>
+            <NetworkLogo name={network.name} size="sm" src={network.logo} />
             <Link className={link} href={`/ad-networks/${network.slug}`} prefetch={false}>
               {network.name}
-            </Link>{" "}
-            <span className="tabular font-mono text-xs text-muted">
-              {formatPercent(network.share)}
-            </span>
+            </Link>
+            <span className="tabular text-muted">{formatPercent(network.share)}</span>
           </span>
         ))}
       </span>
@@ -98,23 +60,35 @@ const columns: Column<NicheTableRow>[] = [
   },
   {
     key: "easiest",
-    label: "Easiest of these to join",
-    hideBelow: "lg",
+    label: "Easiest to join",
+    hideBelow: "md",
     render: (row) =>
       row.easiest ? (
-        <span className="flex max-w-[28rem] min-w-48 flex-col gap-0.5">
+        <span className="whitespace-nowrap">
           <Link className={link} href={`/ad-networks/${row.easiest.slug}`} prefetch={false}>
             {row.easiest.name}
           </Link>
-          <span className="text-[0.8125rem] text-muted">{row.easiest.rule}</span>
+          <span className="text-muted"> · {row.easiest.rule}</span>
         </span>
       ) : (
-        <span className="text-faint">—</span>
+        <span className="text-faint">
+          <span aria-hidden>—</span>
+          <span className="sr-only">None of these publishes a traffic minimum</span>
+        </span>
       ),
   },
 ];
 
-/** Every niche with its sites, its share of all sites, its top three networks and the easiest of those to join. */
+/** Every niche with its sites, its top three networks and the easiest of those to join. */
 export function NichesTable({ rows }: { rows: NicheTableRow[] }) {
-  return <DataTable columns={columns} label="Ad networks by niche" rowKey="slug" rows={rows} />;
+  return (
+    <DataTable
+      // Narrower cell padding on phones, so three columns fit without scrolling sideways.
+      className="max-sm:[&_td]:px-2.5 max-sm:[&_th]:px-2.5"
+      columns={columns}
+      label="Ad networks by niche"
+      rowKey="slug"
+      rows={rows}
+    />
+  );
 }
