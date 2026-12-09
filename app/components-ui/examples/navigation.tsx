@@ -135,7 +135,7 @@ adNetworks: {
         <Breadcrumbs
           items={[
             { label: "Home", href: "/" },
-            { label: "DNS tools", href: "/dns-tools" },
+            { label: "DNS tools", href: "#" },
             { label: "DNS lookup" },
           ]}
         />

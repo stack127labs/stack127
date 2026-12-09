@@ -68,12 +68,7 @@ export function FormsExamples() {
               Small with icon
             </Button>
             <Button size="sm">Small</Button>
-            <Button
-              href="/developer-tools"
-              icon={<ArrowRight aria-hidden />}
-              size="sm"
-              variant="ghost"
-            >
+            <Button href="#" icon={<ArrowRight aria-hidden />} size="sm" variant="ghost">
               A link
             </Button>
           </ButtonRow>

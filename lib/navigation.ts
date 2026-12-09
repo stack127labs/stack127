@@ -14,7 +14,8 @@ export type NavItem = {
   tab?: boolean;
   /**
    * Other pages that belong to this section but live outside its address,
-   * e.g. /ad-network-checker belongs to Ad networks.
+   * e.g. a tool at /<tool-slug> that belongs to a tools section. The sitemap lists
+   * these too, so add one only once its page exists.
    */
   also?: string[];
 };
@@ -27,7 +28,6 @@ export const mainNav: NavItem[] = [
     label: "Ad networks",
     icon: Network,
     tab: true,
-    also: ["/ad-network-checker"],
   },
   { href: "/labs", label: "Labs", icon: FlaskConical },
 ];

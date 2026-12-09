@@ -58,16 +58,21 @@ two families use moves to `components/ui/` and gets a demo in `/components-ui`.
   says. This app never writes to the database.
 - Loaders live in `lib/<family>/` and wrap their queries in `memo` from `lib/memo.ts`.
 - Titles, descriptions, dates, and published state come from stack127's page registry through
-  `lib/pages/registry.ts`. A page with no published row is a 404.
+  `lib/pages/registry.ts`. `requireDirectoryPage()` and `requirePublishedPage()` need the page's
+  own published row, or the page is a 404. `getPublicationState()` lets a path with no row of
+  its own borrow its nearest published parent: it is shown, but not indexed, and its canonical
+  points at the parent.
 - Pages are static. Data refreshes when the site is rebuilt.
-- `npm run data:check` compares the loaders with the database.
+- `npm run data:check` runs the loaders against the database and prints their counts. It
+  shows the connection and loaders work; it doesn't prove the numbers are right.
 
 ## Addresses and navigation
 
 - Keep stack127's address for every page, exactly. Don't add pages at addresses stack127 doesn't
   have.
 - Add a sidebar section in `lib/navigation.ts` only when its pages exist here. Pages of the
-  section that live outside its address go in its `also`.
+  section that live outside its address go in its `also`, once they exist: the sitemap lists
+  every `also` address.
 - A section bar in `lib/section-bars.ts` lists only pages that exist or are being built in the
   same piece of work. A page can match only one bar; the check fails otherwise.
 - Add the page to `lib/search.ts` and `app/sitemap.ts`.
