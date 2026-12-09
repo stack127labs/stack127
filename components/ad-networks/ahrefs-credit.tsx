@@ -6,9 +6,18 @@ import { AHREFS_ATTRIBUTION } from "@/lib/ad-networks/ahrefs";
  * "Domain Rating by Ahrefs", with "Ahrefs" linking to ahrefs.com. Put it next to every DR value
  * or summary, or once under a group of them.
  */
-export function AhrefsCredit({ prefix, className }: { prefix?: string; className?: string }) {
+export function AhrefsCredit({
+  prefix,
+  as: Tag = "p",
+  className,
+}: {
+  prefix?: string;
+  /** span inside another line of text, such as a field hint. */
+  as?: "p" | "span";
+  className?: string;
+}) {
   return (
-    <p className={cx("text-[0.8125rem] text-muted", className)}>
+    <Tag className={cx("text-[0.8125rem] text-muted", className)}>
       {prefix ? `${prefix} ` : null}Domain Rating by{" "}
       <a
         className="text-fg underline decoration-line-strong underline-offset-3 hover:decoration-current"
@@ -18,6 +27,6 @@ export function AhrefsCredit({ prefix, className }: { prefix?: string; className
       >
         Ahrefs
       </a>
-    </p>
+    </Tag>
   );
 }

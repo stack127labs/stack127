@@ -81,9 +81,10 @@ export const gallerySections: GallerySection[] = [
   {
     slug: "charts",
     label: "Charts",
-    description: "Line, area, bar and donut charts in the site's colors.",
+    description:
+      "Line, area, bar and donut charts in the site's colors, and small HTML bar charts.",
     icon: ChartColumn,
-    components: ["Chart"],
+    components: ["Chart", "BarList", "ColumnBars"],
   },
   {
     slug: "content",
@@ -145,9 +146,19 @@ export const gallerySections: GallerySection[] = [
   {
     slug: "ad-networks",
     label: "Ad networks",
-    description: "The network card and its parts, used across the ad network pages.",
+    description:
+      "The network card, the sites table and their parts, used across the ad network pages.",
     icon: Megaphone,
-    components: ["NetworkCard", "NetworkGrid", "NetworkLogo", "NicheIcon", "AhrefsCredit"],
+    components: [
+      "NetworkCard",
+      "NetworkGrid",
+      "NetworkLogo",
+      "NicheIcon",
+      "AhrefsCredit",
+      "SitesTable",
+      "TrafficMeter",
+      "DrValue",
+    ],
   },
 ];
 

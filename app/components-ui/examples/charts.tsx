@@ -1,5 +1,6 @@
 "use client";
 
+import { BarList, ColumnBars } from "@/components/ui/bars";
 import { Chart } from "@/components/ui/chart";
 import { Example } from "../gallery";
 
@@ -60,6 +61,36 @@ export function ChartsExamples() {
             labels={["MIT", "Apache-2.0", "GPL-3.0", "AGPL-3.0", "Other"]}
             series={[{ name: "Apps", values: [420, 310, 180, 140, 90] }]}
             type="donut"
+          />
+        </div>
+      </Example>
+      <Example
+        components={["BarList", "ColumnBars"]}
+        note="Small bar charts drawn in HTML: in the page's HTML, no JavaScript, a few hundred bytes. BarList ranks a few shares (pass max={100} for shares of a whole; muted for rows like Other). ColumnBars shows a distribution in buckets; highlight marks one column, such as the median. Use Chart for time series and many points."
+        source="components/ui/bars.tsx"
+        title="Bar list and columns"
+        usage={`<BarList rows={[{ label: "Food", value: 25, display: "25%" }, …]} />
+<ColumnBars label="Sites by domain age" items={[{ label: "0–2 years", tick: "0–2", value: 4, display: "4%" }, …]} />`}
+      >
+        <div className="grid gap-8 lg:grid-cols-2">
+          <BarList
+            rows={[
+              { label: "Food", value: 25, display: "25%" },
+              { label: "Travel", value: 15, display: "15%" },
+              { label: "Lifestyle", value: 10, display: "10%" },
+              { label: "Home & DIY", value: 6, display: "6%" },
+              { label: "Other", value: 35, display: "35%", muted: true },
+            ]}
+          />
+          <ColumnBars
+            items={[
+              { label: "0–2 years", tick: "0–2", value: 4, display: "4%" },
+              { label: "3–5 years", tick: "3–5", value: 10, display: "10%" },
+              { label: "6–10 years", tick: "6–10", value: 41, display: "41%", highlight: true },
+              { label: "11–15 years", tick: "11–15", value: 31, display: "31%" },
+              { label: "16+ years", tick: "16+", value: 13, display: "13%" },
+            ]}
+            label="Sites by domain age"
           />
         </div>
       </Example>

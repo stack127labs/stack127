@@ -31,7 +31,7 @@ export function ResultsExamples() {
 
       <Example
         components={["Stats"]}
-        note="A row of numbers with labels. Wraps to as many columns as fit."
+        note="A row of numbers with labels. Wraps to as many columns as fit, each at least minWidth (9rem; pass a smaller one, like 6.5rem, to keep three across on phones)."
         source="components/ui/results.tsx"
         title="Numbers"
         usage={`<Stats items={[{ label: "Sites", value: "12,480" }, …]} />`}

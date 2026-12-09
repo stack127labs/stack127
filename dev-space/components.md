@@ -85,6 +85,8 @@ What we build for the new site, merged from stack127's `app/ui` (about 170 named
 
 - [x] **Ad networks, first parts (2026-12-09):** `NetworkCard`, `NetworkGrid`, `NetworkLogo`, `NicheIcon` and `AhrefsCredit` in `components/ad-networks/`, on `/components-ui/ad-networks`. Used by `/ad-networks`. `SortNote` became the result line under the FilterBar.
 
+- [x] **Ad networks, network pages (2026-12-09):** `SitesTable`, `TrafficMeter` and `DrValue` in `components/ad-networks/sites-table.tsx` (on `/components-ui/ad-networks`), and `BarList` and `ColumnBars` in `components/ui/bars.tsx` (on `/components-ui/charts`; they replace `RankedBars` and `ColumnChart`). `Stats` takes `minWidth`, `AhrefsCredit` takes `as="span"`. Used by `/ad-networks/[slug]`.
+
 - **Ad networks pages:** `NetworkLogo` (5), `NetworkCard` (1), `NetworkGrid` (1), `Report` family (`Report`, `ReportGroup`, `ReportBlock`, `ReportFigure`, `ReportBars`), `NotPublic`, `SourcesLine`, `AdsTxtPreview`, `SimilarSites`, `AhrefsCredit`. Most should become DataTable, Stats, DetailList and Chart setups, not new components. Their tables are already in DataTable (Phase 1).
 - **Data visuals (23 server-drawn charts):** 10 are in use, 13 are used nowhere but the components page (`Donut`, `TypeScale`, `PublisherBlocks`, `AreaLine`, `JoinedLeftBars`, `SwitchFlow`, `AgeStrip`, `Treemap`, and others). Proposal: keep only **BarList** (`RankedBars`, `MoveBars`, `DivergingBars`), **StackBar** (`StackBar`, `SizeStacks`) and **Legend** (`VizLegend`), and draw the rest with Chart.
 - **Less used results:** `UiRangeMarker` (1), `UiUnitGrid` (1), `UiTimeline` (1), `UiSteps` (0), `EventsList` (1), `HistoryGantt` (1). Build only if the page that uses them still needs them after its redesign.

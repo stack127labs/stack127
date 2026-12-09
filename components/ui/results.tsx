@@ -87,17 +87,24 @@ export function PrimaryResult({
 
 export type Stat = { label: ReactNode; value: ReactNode; note?: ReactNode };
 
-/** A row of numbers with labels. Wraps to as many columns as fit. */
-export function Stats({ items, className }: { items: Stat[]; className?: string }) {
+/** A row of numbers with labels. Wraps to as many columns as fit, each at least `minWidth`. */
+export function Stats({
+  items,
+  minWidth = "9rem",
+  className,
+}: {
+  items: Stat[];
+  /** The narrowest a column gets before the row wraps. Smaller fits three across on phones. */
+  minWidth?: string;
+  className?: string;
+}) {
   return (
     <dl
-      className={cx(
-        "grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-px overflow-hidden rounded-md border border-line bg-line",
-        className,
-      )}
+      className={cx("grid gap-px overflow-hidden rounded-md border border-line bg-line", className)}
+      style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${minWidth}, 1fr))` }}
     >
       {items.map((item, index) => (
-        <div className="flex flex-col gap-1 bg-bg px-4 py-3" key={index}>
+        <div className="flex min-w-0 flex-col gap-1 bg-bg px-4 py-3" key={index}>
           <dt className="text-[0.8125rem] text-muted">{item.label}</dt>
           <dd className="tabular font-display text-xl font-semibold">{item.value}</dd>
           {item.note ? <dd className="text-xs text-faint">{item.note}</dd> : null}

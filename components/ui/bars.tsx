@@ -1,0 +1,145 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { cx } from "./styles";
+
+// Small bar charts drawn in HTML, so they are in the page's HTML, need no JavaScript and cost a
+// few hundred bytes. Use them for a handful of numbers; use Chart for time series and anything
+// with many points.
+
+export type BarListRow = {
+  label: ReactNode;
+  /** The bar's length, on the same scale as `max`. */
+  value: number;
+  /** The text on the right, such as "25%" or "1,880". */
+  display: string;
+  /** Links the label. */
+  href?: string;
+  /** A small icon before the label. */
+  icon?: ReactNode;
+  /** Draws the bar in a quieter color, for rows like "Other". */
+  muted?: boolean;
+};
+
+/**
+ * A ranked list with a thin bar under each label: top niches, the networks a site also runs.
+ * Bars are drawn against `max` (default: the largest value), so the first row fills the width.
+ */
+export function BarList({
+  rows,
+  max,
+  className,
+}: {
+  rows: BarListRow[];
+  /** Pass 100 for shares of a whole, so a 40% bar is 40% long. */
+  max?: number;
+  className?: string;
+}) {
+  const top = max ?? Math.max(0, ...rows.map((row) => row.value));
+  return (
+    <ul className={cx("flex flex-col gap-2.5", className)}>
+      {rows.map((row, index) => (
+        <li className="flex flex-col gap-1" key={index}>
+          <span className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="flex min-w-0 items-center gap-2">
+              {row.icon ? <span className="shrink-0 text-faint">{row.icon}</span> : null}
+              {row.href ? (
+                <Link
+                  className="truncate text-fg underline decoration-line-strong underline-offset-3 hover:decoration-current"
+                  href={row.href}
+                  prefetch={false}
+                >
+                  {row.label}
+                </Link>
+              ) : (
+                <span className="truncate">{row.label}</span>
+              )}
+            </span>
+            <span className="tabular shrink-0 font-mono text-xs text-muted">{row.display}</span>
+          </span>
+          <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-surface-2">
+            <span
+              className={cx(
+                "block h-full rounded-full",
+                row.muted ? "bg-faint/50" : "bg-accent-text",
+              )}
+              style={{ width: `${top > 0 ? Math.min(100, (row.value / top) * 100) : 0}%` }}
+            />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export type ColumnBarsItem = {
+  /** What the column counts, such as "0–2 years" or "DR 30–39". Read by screen readers. */
+  label: string;
+  /** The short words under the column, such as "0–2" or "30". Defaults to `label`. */
+  tick?: string;
+  value: number;
+  /** Above the column, such as "41%". */
+  display: string;
+  /** Draws this column in the accent color, such as the one holding the median. */
+  highlight?: boolean;
+};
+
+/**
+ * A few columns side by side: a distribution in buckets, like domain age or Domain Rating bands.
+ * Columns are drawn against the tallest one. `label` names the chart for screen readers, which
+ * read each column as "label: display".
+ */
+export function ColumnBars({
+  label,
+  items,
+  height = 112,
+  className,
+}: {
+  label: string;
+  items: ColumnBarsItem[];
+  /** The tallest column's height in px. */
+  height?: number;
+  className?: string;
+}) {
+  const top = Math.max(0, ...items.map((item) => item.value));
+  return (
+    <figure className={cx("m-0", className)}>
+      <figcaption className="sr-only">{label}</figcaption>
+      <ol className="flex items-end gap-1.5">
+        {items.map((item) => (
+          <li className="flex min-w-0 flex-1 flex-col items-center gap-1" key={item.label}>
+            <span className="sr-only">
+              {item.label}: {item.display}
+            </span>
+            <span
+              aria-hidden
+              className={cx(
+                "tabular font-mono text-[0.6875rem]",
+                item.highlight ? "text-fg" : "text-muted",
+              )}
+            >
+              {item.display}
+            </span>
+            <span aria-hidden className="flex w-full items-end" style={{ height }}>
+              <span
+                className={cx(
+                  "block w-full rounded-t-[3px]",
+                  item.highlight ? "bg-accent-text" : "bg-accent-text/30",
+                )}
+                // A value above zero always shows at least a sliver.
+                style={{
+                  height: top > 0 && item.value > 0 ? Math.max(2, (item.value / top) * height) : 0,
+                }}
+              />
+            </span>
+            <span
+              aria-hidden
+              className="w-full truncate border-t border-line pt-1 text-center text-[0.6875rem] text-faint"
+            >
+              {item.tick ?? item.label}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </figure>
+  );
+}

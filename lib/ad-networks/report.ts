@@ -34,6 +34,18 @@ export function adNetworkNicheShares(rows: AdNetworkCount[]): AdNetworkCount[] {
 }
 
 /**
+ * A network page's own breakdowns (traffic, platform, domain endings, domain age, ads.txt) need
+ * this many measured sites. Below it a share reads like a finding ("100% use .org") when it is
+ * one or two sites, so the panel hides.
+ */
+export const AD_NETWORK_BREAKDOWN_MIN_SITES = 20;
+
+export function hasAdNetworkBreakdownCoverage(measured: number) {
+  // data-gate: enough of this network's sites carry the measured value.
+  return measured >= AD_NETWORK_BREAKDOWN_MIN_SITES;
+}
+
+/**
  * When a network's Domain Rating numbers are worth showing. A half-collected network would show a
  * misleading median, so its DR block and comparison rows hide until at least `minRated` sites and
  * `minShare` of its listed sites are rated. Change the bar here only.

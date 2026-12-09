@@ -1,10 +1,59 @@
 import { AhrefsCredit } from "@/components/ad-networks/ahrefs-credit";
 import { NetworkCard, NetworkGrid, NetworkLogo } from "@/components/ad-networks/network-card";
 import { NicheIcon } from "@/components/ad-networks/niche-icon";
+import { DrValue, SitesTable, TrafficMeter } from "@/components/ad-networks/sites-table";
 import { adNetworkNiches } from "@/lib/ad-networks/niches";
+import type { SitesTablePage } from "@/lib/ad-networks/site-format";
 import { Example } from "../gallery";
 
 // Sample numbers, so the page works without the database.
+
+const sampleSites: SitesTablePage = {
+  rows: [
+    {
+      domain: "example-recipes.com",
+      publisher_name: "Example Media LLC",
+      niche: "food",
+      traffic_group: "top-100k",
+      domain_created_on: "2012-04-02",
+      platform: "WordPress",
+      last_checked_at: "2026-12-07T10:00:00Z",
+      managed_by: { slug: "mediavine", name: "Mediavine" },
+      manager_domain: "mediavine.com",
+      domain_rating: 58,
+    },
+    {
+      domain: "example-travel.net",
+      publisher_name: null,
+      niche: null,
+      traffic_group: "not-ranked",
+      domain_created_on: null,
+      platform: null,
+      last_checked_at: "2026-11-24T10:00:00Z",
+      managed_by: null,
+      manager_domain: null,
+      domain_rating: null,
+    },
+  ],
+  total: 2,
+  page: 1,
+  pageSize: 20,
+  totalPages: 1,
+  effectiveSort: "traffic",
+  availableColumns: [
+    "domain",
+    "niche",
+    "traffic",
+    "domain_age",
+    "platform",
+    "checked",
+    "manager",
+    "domain_rating",
+  ],
+  availableSorts: ["domain", "traffic", "oldest", "newest", "highest-dr", "lowest-dr"],
+  availableFilters: ["niche", "domain_rating"],
+  niches: [{ slug: "food", name: "Food" }],
+};
 export function AdNetworksExamples() {
   return (
     <>
@@ -78,6 +127,29 @@ export function AdNetworksExamples() {
             </li>
           ))}
         </ul>
+      </Example>
+      <Example
+        components={["SitesTable", "TrafficMeter", "DrValue"]}
+        note="A network's sites, one page at a time. The server renders the first page (toSitesTablePage cuts the loader's answer to what the table draws); search, the Filters drawer (niche, Domain Rating), sort and pages load from /api/ad-networks/sites and stay in the address. Columns show only when some site has the fact; the Ahrefs credit shows under the table whenever DR does. This demo's sample rows are replaced by real Mediavine rows once you search or filter."
+        source="components/ad-networks/sites-table.tsx"
+        title="Sites table"
+        usage={`<SitesTable route="/ad-networks/mediavine" heading="Sites using Mediavine" initial={toSitesTablePage(sites)} defaultSort={sites.effectiveSort} scope={{ network: "mediavine" }} />`}
+      >
+        <SitesTable
+          defaultSort="traffic"
+          heading="Sites using Mediavine"
+          headingId="sites-demo"
+          initial={sampleSites}
+          route="/components-ui/ad-networks"
+          scope={{ network: "mediavine" }}
+        />
+        <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
+          <TrafficMeter group="top-10k" />
+          <TrafficMeter group="top-1m" />
+          <TrafficMeter group={null} />
+          <DrValue rating={72} />
+          <DrValue rating={null} />
+        </div>
       </Example>
     </>
   );
