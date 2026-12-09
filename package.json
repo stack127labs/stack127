@@ -15,6 +15,7 @@
     "art": "node scripts/marker-art/generate.mjs",
     "bars:check": "npm run bars:test && node scripts/section-bars/check.mjs",
     "bars:test": "node --test scripts/section-bars/section-bars.test.mjs",
+    "data:check": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/data-check/ad-networks.ts",
     "prebuild": "npm run bars:check"
   },
   "dependencies": {
@@ -25,7 +26,8 @@
     "pg": "^8.23.1",
     "react": "19.2.1",
     "react-aria-components": "^1.23.0",
-    "react-dom": "19.2.1"
+    "react-dom": "19.2.1",
+    "tldts": "^7.6.6"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
