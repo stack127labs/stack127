@@ -147,7 +147,7 @@ export const gallerySections: GallerySection[] = [
     slug: "ad-networks",
     label: "Ad networks",
     description:
-      "The network card, the sites table and their parts, used across the ad network pages.",
+      "The network card, the sites table, the checker's timeline and ads.txt preview, used across the ad network pages.",
     icon: Megaphone,
     components: [
       "NetworkCard",
@@ -158,6 +158,8 @@ export const gallerySections: GallerySection[] = [
       "SitesTable",
       "TrafficMeter",
       "DrValue",
+      "HistoryTimeline",
+      "AdsTxtPreview",
     ],
   },
 ];

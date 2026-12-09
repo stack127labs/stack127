@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/select";
 import { cx } from "@/components/ui/styles";
 import { TextField } from "@/components/ui/text-field";
 import { formatCount } from "@/lib/ad-networks/format";
+import { checkerHref } from "@/lib/ad-networks/links";
 import { AD_NETWORK_DR_FILTER_STEPS } from "@/lib/ad-networks/report";
 import {
   domainAge,
@@ -65,7 +66,13 @@ const sortOrder: AdNetworkSitesSort[] = [
 const drSteps = AD_NETWORK_DR_FILTER_STEPS.map(String);
 const maxQuery = 100;
 
-function readView(defaultSort: AdNetworkSitesSort, networks: readonly Choice[]): View {
+/** The view from the address. A table fixed to one niche ignores `?niche=`, so a stray value
+ * can't count as an active filter. */
+function readView(
+  defaultSort: AdNetworkSitesSort,
+  networks: readonly Choice[],
+  fixedNiche: boolean,
+): View {
   const search = new URLSearchParams(window.location.search);
   const sort = search.get("sort") as AdNetworkSitesSort | null;
   const page = Number(search.get("page"));
@@ -74,7 +81,7 @@ function readView(defaultSort: AdNetworkSitesSort, networks: readonly Choice[]):
   const dr = search.get("dr") ?? "";
   return {
     q: (search.get("q") ?? "").slice(0, maxQuery),
-    niche: nicheName(niche) ? niche : "",
+    niche: !fixedNiche && nicheName(niche) ? niche : "",
     network: networks.some((choice) => choice.slug === network) ? network : "",
     dr: drSteps.includes(dr) ? dr : "",
     sort: sort && sort in sortLabels ? sort : defaultSort,
@@ -162,10 +169,13 @@ const columns: Column<SitesTableRow>[] = [
     label: "Site",
     render: (row) => (
       <span className="flex min-w-36 flex-col gap-0.5">
-        {/* Plain text until /ad-network-checker exists here. Then link it again:
-            <Link href={checkerHref(row.domain)} prefetch={false}> from @/lib/ad-networks/links,
-            with hover:underline hover:underline-offset-3. */}
-        <span className="font-medium text-fg [overflow-wrap:anywhere]">{row.domain}</span>
+        <Link
+          className="font-medium text-fg [overflow-wrap:anywhere] hover:underline hover:underline-offset-3"
+          href={checkerHref(row.domain)}
+          prefetch={false}
+        >
+          {row.domain}
+        </Link>
         {row.publisher_name ? (
           <span className="text-[0.8125rem] text-muted">{row.publisher_name}</span>
         ) : null}
@@ -290,11 +300,11 @@ export function SitesTable({
 
   // A shared link's view, after hydration, and the back button.
   useEffect(() => {
-    const sync = () => setView(readView(defaultSort, networks));
+    const sync = () => setView(readView(defaultSort, networks, nicheScope !== null));
     if (window.location.search) sync();
     window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
-  }, [defaultSort, networks]);
+  }, [defaultSort, networks, nicheScope]);
 
   useEffect(() => {
     if (isDefault(view, defaultSort)) {
