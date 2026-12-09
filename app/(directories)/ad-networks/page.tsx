@@ -26,7 +26,7 @@ import { DirectoryBrowser, type DirectoryNiche } from "./directory-browser";
 const path = "/ad-networks";
 
 // A real confirmed site, shown as an example the search box can check.
-const exampleDomain = "collegefashion.net";
+const exampleDomain = "bloxodes.com";
 
 export function generateMetadata() {
   return getRegistryMetadata(path);
