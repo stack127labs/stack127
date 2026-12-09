@@ -27,10 +27,10 @@ How to use it:
 
 | Page                                          | Address                               | Pages     | State                       | Working | Done |
 | --------------------------------------------- | ------------------------------------- | --------- | --------------------------- | ------- | ---- |
-| Ad networks                                   | `/ad-networks`                        | 1         | Indexed                     | [x]     | [ ]  |
+| Ad networks                                   | `/ad-networks`                        | 1         | Indexed                     | [x]     | [x]  |
 | Niches                                        | `/ad-networks/niches`                 | 1         | Indexed                     | [x]     | [ ]  |
 | Stats                                         | `/ad-networks/stats`                  | 1         | Indexed                     | [x]     | [ ]  |
-| Network pages                                 | `/ad-networks/[network]`              | 46 pages  | 45 indexed, 1 not published | [x]     | [ ]  |
+| Network pages                                 | `/ad-networks/[network]`              | 46 pages  | 45 indexed, 1 not published | [x]     | [x]  |
 | Niche pages (e.g. Automotive)                 | `/ad-networks/niches/[niche]`         | 20 pages  | Indexed                     | [x]     | [ ]  |
 | CLI apps                                      | `/cli-apps`                           | 1         | Indexed                     | [ ]     | [ ]  |
 | CLI app categories (e.g. AI and agents)       | `/cli-apps/categories/[slug]`         | 12 pages  | Indexed                     | [ ]     | [ ]  |
@@ -83,7 +83,7 @@ How to use it:
 
 | Page                                      | Address                                      | Pages | State   | Working | Done |
 | ----------------------------------------- | -------------------------------------------- | ----- | ------- | ------- | ---- |
-| Ad network checker                        | `/ad-network-checker`                        | 1     | Indexed | [ ]     | [ ]  |
+| Ad network checker                        | `/ad-network-checker`                        | 1     | Indexed | [x]     | [ ]  |
 | Ad network requirements                   | `/ad-network-requirements-checker`           | 1     | Indexed | [ ]     | [ ]  |
 | Ad revenue calculator                     | `/ad-revenue-calculator`                     | 1     | Indexed | [ ]     | [ ]  |
 | Annual plan discount                      | `/annual-plan-discount-calculator`           | 1     | Indexed | [ ]     | [ ]  |
