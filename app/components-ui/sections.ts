@@ -4,6 +4,7 @@ import {
   Gauge,
   Image,
   ListFilter,
+  Megaphone,
   MessageSquare,
   MousePointerClick,
   Signpost,
@@ -140,6 +141,13 @@ export const gallerySections: GallerySection[] = [
       "SearchDialog",
       "JsonLd",
     ],
+  },
+  {
+    slug: "ad-networks",
+    label: "Ad networks",
+    description: "The network card and its parts, used across the ad network pages.",
+    icon: Megaphone,
+    components: ["NetworkCard", "NetworkGrid", "NetworkLogo", "NicheIcon", "AhrefsCredit"],
   },
 ];
 

@@ -1,5 +1,6 @@
 // Shared SQL pieces and helpers for the ad network loaders. The SQL is stack127's, unchanged.
 import { query } from "../db.ts";
+import { memo } from "../memo.ts";
 import { ahrefsAttribution } from "./ahrefs.ts";
 import { deriveManagedBy, type ManagerRelationship, type NetworkIdentity } from "./site-facts.ts";
 import type { AdNetworkRef, AdNetworkSiteRow } from "./types.ts";
@@ -15,40 +16,7 @@ export const PUBLIC_AD_NETWORKS = `(select * from public.ad_networks where id${n
 export const PUBLIC_RELATIONSHIPS = `(select * from public.ad_network_publisher_relationships where ad_network_id${notHidden})`;
 export const PUBLIC_EVENTS = `(select * from public.ad_network_relationship_events where ad_network_id${notHidden})`;
 
-// Data changes a few times a day, and pages are built once. Aggregates are kept per process for
-// ten minutes so the dozens of pages in one build share them instead of re-running each query.
-const memoMs = 10 * 60_000;
-
-// Enough for every network, niche and their combinations; an old entry is dropped past this.
-const memoLimit = 500;
-
-/** Keep a loader's result per argument list for ten minutes. Only for loaders whose arguments
- * come from a fixed set (network slugs, niches); request input must never be a key. Expired
- * entries are dropped on the next call, and at most `memoLimit` are kept, so memory stays bounded. */
-export function memo<Args extends unknown[], Result>(loader: (...args: Args) => Promise<Result>) {
-  const entries = new Map<string, { at: number; value: Promise<Result> }>();
-  return (...args: Args): Promise<Result> => {
-    const now = Date.now();
-    for (const [key, entry] of entries) {
-      if (now - entry.at >= memoMs) entries.delete(key);
-    }
-    const key = JSON.stringify(args);
-    const hit = entries.get(key);
-    if (hit) return hit.value;
-    const value = loader(...args);
-    entries.set(key, { at: now, value });
-    // Maps keep insertion order, so the first key is the oldest.
-    if (entries.size > memoLimit) {
-      const oldest = entries.keys().next().value;
-      if (oldest !== undefined) entries.delete(oldest);
-    }
-    // A failed read is not kept, so the next call tries again.
-    value.catch(() => {
-      if (entries.get(key)?.value === value) entries.delete(key);
-    });
-    return value;
-  };
-}
+export { memo };
 
 export const iso = (value: Date | string | null): string | null =>
   value === null ? null : new Date(value).toISOString();

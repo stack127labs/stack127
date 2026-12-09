@@ -33,6 +33,10 @@
   --danger-text: #b3261e;
 
   --overlay: rgba(0, 0, 0, 0.36);
+
+  /* the tile behind third-party logos, white in both themes so any logo reads */
+  --logo-tile: #ffffff;
+  --logo-tile-text: #141414;
   --shadow-float: 0 8px 28px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
 
   /* layout sizes */
@@ -128,6 +132,8 @@
   --color-warning: var(--warning-text);
   --color-danger: var(--danger-text);
   --color-overlay: var(--overlay);
+  --color-logo-tile: var(--logo-tile);
+  --color-logo-tile-text: var(--logo-tile-text);
 
   /* next/font sets these three variables on <html> (app/layout.tsx). */
   --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;

@@ -1,3 +1,4 @@
+import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -9,4 +10,11 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["100.91.14.95", "*.ts.net"],
 };
 
-export default nextConfig;
+// Page content is written in MDX (`content/*.mdx` next to a page, imported as a component).
+// mdx-components.tsx maps Markdown to the site's components. Plugins are named as strings so
+// Turbopack can load them. remark-gfm adds tables, task lists and strikethrough.
+const withMDX = createMDX({
+  options: { remarkPlugins: ["remark-gfm"] },
+});
+
+export default withMDX(nextConfig);

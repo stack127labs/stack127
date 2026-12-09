@@ -16,6 +16,12 @@ export type SearchEntry = {
 export const searchIndex: SearchEntry[] = [
   ...allNav.map((item) => ({ title: item.label, href: item.href, kind: "Section" })),
   { title: "Sample tool", href: "/sample-tool", kind: "Tool", keywords: "preview layout" },
+  {
+    title: "Ad networks",
+    href: "/ad-networks",
+    kind: "Directory",
+    keywords: "adsense mediavine raptive ezoic ads.txt publishers",
+  },
 ];
 
 /** Entries whose title or keywords contain every word typed, best matches first. */

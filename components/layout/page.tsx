@@ -46,7 +46,8 @@ export function PageHeader({
 }: {
   /** Text, or text with a <mark> around the words to highlight ("About <mark>stack127</mark>"). */
   title: ReactNode;
-  description?: string;
+  /** One or two short lines. Text, or text with <strong> around live numbers. */
+  description?: ReactNode;
   actions?: ReactNode;
   icon?: ReactNode;
   /** A generated marker art SVG string. */
@@ -64,7 +65,11 @@ export function PageHeader({
           {icon ? <PageTitleIcon>{icon}</PageTitleIcon> : null}
           {title}
         </h1>
-        {description ? <p className="mt-2 text-muted">{description}</p> : null}
+        {description ? (
+          <p className="mt-2 text-muted [&_strong]:tabular [&_strong]:font-semibold [&_strong]:text-fg">
+            {description}
+          </p>
+        ) : null}
         {below ? <div className="mt-3">{below}</div> : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}

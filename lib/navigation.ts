@@ -31,7 +31,13 @@ export type NavItem = {
 export const mainNav: NavItem[] = [
   { href: "/", label: "Home", icon: House, tab: true },
   { href: "/tools", label: "Tools", icon: Wrench, tab: true, also: ["/sample-tool"] },
-  { href: "/directories", label: "Directories", icon: FolderTree, tab: true },
+  {
+    href: "/directories",
+    label: "Directories",
+    icon: FolderTree,
+    tab: true,
+    also: ["/ad-networks"],
+  },
   { href: "/courses", label: "Courses", icon: BookOpen, tab: true },
   { href: "/labs", label: "Labs", icon: FlaskConical },
 ];

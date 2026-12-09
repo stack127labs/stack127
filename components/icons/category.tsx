@@ -45,6 +45,7 @@ import {
  */
 export const categoryIcons: Record<string, SketchIcon> = {
   activity: Activity,
+  "ad-networks": Network,
   "book-open": BookOpen,
   bookmark: Bookmark,
   bot: Bot,

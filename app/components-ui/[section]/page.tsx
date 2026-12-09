@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { ComponentType } from "react";
 import { PageHeader } from "@/components/layout/page";
+import { AdNetworksExamples } from "../examples/ad-networks";
 import { CardsExamples } from "../examples/cards";
 import { ChartsExamples } from "../examples/charts";
 import { ContentExamples } from "../examples/content";
@@ -24,6 +25,7 @@ const examples: Record<string, ComponentType> = {
   feedback: FeedbackExamples,
   cards: CardsExamples,
   navigation: NavigationExamples,
+  "ad-networks": AdNetworksExamples,
 };
 
 export function generateStaticParams() {

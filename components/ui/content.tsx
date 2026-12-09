@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { CircleAlert, Info, Lightbulb, TriangleAlert } from "@/components/icons";
 import { JsonLd } from "./json-ld";
@@ -24,8 +25,31 @@ export function ProseTable(props: ComponentProps<"table">) {
   );
 }
 
-/** Pass to the MDX renderer so Markdown output uses the components above. */
-export const proseComponents = { table: ProseTable };
+/** A link in reading text. Site paths use client navigation; other links are plain. */
+export function ProseLink({ href = "", children, ...props }: ComponentProps<"a">) {
+  return href.startsWith("/") ? (
+    <Link href={href}>{children}</Link>
+  ) : (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  );
+}
+
+type BlockProps = { title?: ReactNode; children: ReactNode };
+
+/**
+ * Markdown and MDX output mapped to the site's components. mdx-components.tsx passes it to
+ * every MDX file, so content can also write <Note>, <Tip>, <Warning> and <Important>.
+ */
+export const proseComponents = {
+  a: ProseLink,
+  table: ProseTable,
+  Note: (props: BlockProps) => <Callout tone="note" {...props} />,
+  Tip: (props: BlockProps) => <Callout tone="tip" {...props} />,
+  Warning: (props: BlockProps) => <Callout tone="warning" {...props} />,
+  Important: (props: BlockProps) => <Callout tone="danger" {...props} />,
+};
 
 export type CalloutTone = "note" | "tip" | "warning" | "danger";
 

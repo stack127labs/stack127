@@ -31,7 +31,7 @@ export function FilterBar({
   /** How many filters are on, shown on the button. */
   activeFilters?: number;
   onClearFilters?: () => void;
-  /** A Select with hideLabel. */
+  /** A Select with hideLabel, or a fragment of two (a sort and the choice it needs). */
   sort?: ReactNode;
   /** "1,240 apps" or "12 of 1,240 apps". Announced when it changes. */
   count?: ReactNode;
@@ -53,7 +53,12 @@ export function FilterBar({
             Filters{activeFilters ? ` (${activeFilters})` : ""}
           </Button>
         ) : null}
-        {sort ? <div className="w-44">{sort}</div> : null}
+        {sort ? (
+          // One or more Selects (a sort, and a second choice it opens), each 11rem wide.
+          <div className="flex min-w-0 flex-wrap gap-2 *:w-44 max-sm:w-full max-sm:*:min-w-36 max-sm:*:flex-1">
+            {sort}
+          </div>
+        ) : null}
         {view && onViewChange ? (
           // biome-ignore lint/a11y/useSemanticElements: a pair of toggle buttons, not a form field
           <div
