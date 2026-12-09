@@ -1,12 +1,10 @@
 import { adNetworkNiches } from "./niches.ts";
 import type {
-  AdNetworkCheckerEvent,
   AdNetworkCount,
   AdNetworkDailyCount,
   AdNetworkDomainRatingReport,
   AdNetworkDomainRatingSummary,
   AdNetworkDrFilter,
-  AdNetworkHistoryObservation,
   AdNetworkMovement,
   AdNetworkMovementPeriod,
   AdNetworkRef,
@@ -375,103 +373,4 @@ export function adNetworkPlatformMix(
         },
       ]
     : rows;
-}
-
-/** Keep microsecond precision at the seven-day boundary, matching PostgreSQL. */
-function observationMicros(value: string): bigint | null {
-  const milliseconds = Date.parse(value);
-  if (!Number.isFinite(milliseconds)) return null;
-  const fraction = /\.(\d+)(?=Z|[+-]\d\d(?::?\d\d)?$)/i.exec(value)?.[1] ?? "";
-  return BigInt(milliseconds) * 1000n + BigInt(fraction.padEnd(6, "0").slice(3, 6) || "0");
-}
-
-/** Age at the stored check, so identical database reads produce identical API bodies. */
-export function adNetworkObservedDomainAge(
-  created: string | null,
-  checked: string | null,
-): number | null {
-  // data-gate: RDAP registration and a stored verifier check date are both required.
-  if (!created || !checked) return null;
-  const start = Date.parse(created),
-    end = Date.parse(checked);
-  return Number.isFinite(start) && Number.isFinite(end) && end >= start
-    ? (end - start) / 31557600000
-    : null;
-}
-
-/** Same reciprocal uniqueness rule as the switches SQL, across the complete site history.
- * Baselines establish our earliest observation; they never prove that a network was added.
- */
-export function adNetworkCheckerEvents(
-  history: AdNetworkHistoryObservation[],
-  lastChecked: string | null,
-): AdNetworkCheckerEvent[] {
-  const unique = new Map<string, { row: AdNetworkHistoryObservation; time: bigint; key: string }>();
-  for (const row of history) {
-    const time = observationMicros(row.date);
-    if (time === null) continue;
-    const key = `${row.network.slug}:${row.event}:${time}`;
-    unique.set(key, { row, time, key });
-  }
-  const source = [...unique.values()];
-  const managers = source.filter(
-    ({ row }) => row.relationship_type === "primary_or_exclusive_manager",
-  );
-  const departures = managers.filter(({ row }) => row.event === "left");
-  const arrivals = managers.filter(({ row }) => row.event === "joined");
-  const within = (a: (typeof source)[number], b: (typeof source)[number]) =>
-    a.row.network.slug !== b.row.network.slug &&
-    (a.time > b.time ? a.time - b.time : b.time - a.time) <= 604800000000n;
-  const used = new Set<string>();
-  const events: AdNetworkCheckerEvent[] = [];
-  // data-gate: only explicit manager departures and joins with one candidate on each side are switches.
-  for (const departure of departures) {
-    const candidates = arrivals.filter((arrival) => within(departure, arrival));
-    if (candidates.length !== 1) continue;
-    const arrival = candidates[0];
-    if (departures.filter((other) => within(other, arrival)).length !== 1) continue;
-    used.add(departure.key);
-    used.add(arrival.key);
-    events.push({
-      date: new Date(arrival.row.date).toISOString(),
-      kind: "switched",
-      network: arrival.row.network,
-      from_network: departure.row.network,
-    });
-  }
-  for (const { row, key } of source) {
-    if (used.has(key) || row.event === "baseline") continue;
-    events.push({
-      date: new Date(row.date).toISOString(),
-      kind: row.event === "left" ? "dropped" : "added",
-      network: row.network,
-    });
-  }
-  const checkTime = lastChecked ? observationMicros(lastChecked) : null;
-  const first = source.reduce<bigint | null>(
-    (earliest, item) => (earliest === null || item.time < earliest ? item.time : earliest),
-    checkTime,
-  );
-  let firstCheck: AdNetworkCheckerEvent | undefined;
-  if (first !== null) {
-    const networks = [
-      ...new Map(
-        source
-          .filter((item) => item.time === first && item.row.event !== "left")
-          .map((item) => [item.row.network.slug, item.row.network]),
-      ).values(),
-    ].sort((a, b) => a.slug.localeCompare(b.slug));
-    firstCheck = {
-      date: new Date(Number(first / 1000n)).toISOString(),
-      kind: "first_check",
-      network: networks.length === 1 ? networks[0] : null,
-      networks,
-    };
-  }
-  const order = (a: AdNetworkCheckerEvent, b: AdNetworkCheckerEvent) =>
-    b.date.localeCompare(a.date) ||
-    a.kind.localeCompare(b.kind) ||
-    (a.network?.slug ?? "").localeCompare(b.network?.slug ?? "");
-  // Bound public output only after detection, so truncating a candidate never creates a false switch.
-  return [...events.sort(order).slice(0, 199), ...(firstCheck ? [firstCheck] : [])].sort(order);
 }

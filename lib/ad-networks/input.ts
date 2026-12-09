@@ -67,7 +67,9 @@ export function parseAdNetworkSiteParams(params: URLSearchParams): string {
     throw new AdNetworkInputError("Supply one domain.");
   }
   const input = params.get("domain")?.trim() ?? "";
-  if (!input || input.length > 2048 || /[\s@*]/.test(input))
+  // Userinfo (`@`) and any port, even a default one the URL parser would drop, are refused.
+  const authority = input.replace(/^https?:\/\//i, "").split(/[/?#]/)[0] ?? "";
+  if (!input || input.length > 2048 || /[\s@*\\]/.test(input) || authority.includes(":"))
     throw new AdNetworkInputError("Enter a public website domain.");
   let url: URL;
   try {

@@ -1,8 +1,7 @@
-// The sites table and the ad network checker. Both are read per request (the table pages and
-// searches, the checker looks up one domain). Per-request input (search, page, domain) only ever
-// reaches React's per-request cache; the per-scope availability and the network identities come
-// from a fixed set, so they are kept for ten minutes in lib/memo.ts.
-import { cache } from "react";
+// The sites table, read per request (pages and searches). Per-request input (search, page) only
+// ever reaches the queries; the per-scope availability and the network identities come from a
+// fixed set, so they are kept for ten minutes in lib/memo.ts. The checker has its own loader in
+// checker.ts.
 import { query } from "../db.ts";
 import { memo } from "../memo.ts";
 import { ahrefsAttribution } from "./ahrefs.ts";
@@ -11,33 +10,22 @@ import {
   AD_NETWORK_DR_FILTER_STEPS,
   AD_NETWORK_SITES_PAGE_SIZE,
   type AdNetworkSiteCoverage,
-  adNetworkCheckerEvents,
-  adNetworkObservedDomainAge,
   adNetworkSiteAvailability,
 } from "./report.ts";
-import { buildAdsTxtPreview, deriveManagedBy } from "./site-facts.ts";
+import { deriveManagedBy } from "./site-facts.ts";
 import {
-  iso,
   loadNetworkIdentities,
   PUBLIC_AD_NETWORKS,
-  PUBLIC_EVENTS,
   PUBLIC_RELATIONSHIPS,
-  queryNetworkIdentities,
   reportManagerEvidence,
   type SiteRecord,
   scopedReportMemberships,
-  share,
   siteProjection,
   siteWhere,
   toSite,
 } from "./sql.ts";
 import type {
-  AdNetworkAdsTxtSummary,
-  AdNetworkCheckerSiteView,
   AdNetworkRef,
-  AdNetworkSiteRelationship,
-  AdNetworkSiteResponse,
-  AdNetworkSiteRow,
   AdNetworkSitesAvailability,
   AdNetworkSitesQuery,
   AdNetworkSitesResponse,
@@ -184,124 +172,5 @@ export function defaultAdNetworkSitesQuery(
     page: 1,
     pageSize,
     minDr: null,
-  };
-}
-
-/** Everything the checker shows for one listed domain, or null when the domain is not listed.
- * `domain` must already be normalized (see parseAdNetworkSiteParams). */
-export const getAdNetworkCheckerSite = cache(
-  async (domain: string): Promise<AdNetworkCheckerSiteView | null> => {
-    const [records, identities] = await Promise.all([
-      query<SiteRecord & { id: string; ads_txt_summary: AdNetworkAdsTxtSummary | null }>(
-        `select p.id,${siteProjection},p.ads_txt_summary
-      from public.ad_network_publishers p where p.normalized_domain=$1
-      and exists(select 1 from ${PUBLIC_RELATIONSHIPS} r where r.publisher_id=p.id and r.status in ('confirmed','stale','ended'))`,
-        [domain],
-      ),
-      queryNetworkIdentities(),
-    ]);
-    const row = records.rows[0];
-    if (!row) return null;
-    const relationships = (
-      await query<AdNetworkSiteRelationship>(
-        `select n.slug,n.name,r.status,r.relationship_type,r.verification_method,
-    r.first_confirmed_at::text,r.last_confirmed_at::text,r.ended_at::text from ${PUBLIC_RELATIONSHIPS} r
-    join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id where r.publisher_id=$1 and r.status in ('confirmed','stale','ended')
-    order by case r.status when 'confirmed' then 0 when 'stale' then 1 else 2 end,n.name`,
-        [row.id],
-      )
-    ).rows;
-    const history = (
-      await query<AdNetworkCheckerSiteView["history"][number]>(
-        `select e.observed_at::text as date,e.event,e.relationship_type,
-    jsonb_build_object('slug',n.slug,'name',n.name) as network from ${PUBLIC_EVENTS} e
-    join ${PUBLIC_AD_NETWORKS} n on n.id=e.ad_network_id where e.publisher_id=$1 order by e.observed_at,e.event,n.slug`,
-        [row.id],
-      )
-    ).rows;
-    const { id: _, ads_txt_summary, ...siteRecord } = row;
-    const site = toSite(siteRecord, identities);
-    let similar_sites: AdNetworkSiteRow[] = [];
-    const activeNetworks = relationships.filter((r) => r.status === "confirmed").map((r) => r.slug);
-    const similarNetworks =
-      site.managed_by && activeNetworks.includes(site.managed_by.slug)
-        ? [site.managed_by.slug]
-        : activeNetworks;
-    let basis: "niche" | "network" = "network";
-    if (similarNetworks.length) {
-      const findSimilar = (niche: string | null) =>
-        query<SiteRecord>(
-          `select ${siteProjection} from public.ad_network_publishers p
-      where ($1::text is null or p.niche=$1) and p.normalized_domain<>$2
-      and exists(select 1 from ${PUBLIC_RELATIONSHIPS} r join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id
-        where r.publisher_id=p.id and r.status='confirmed' and n.slug=any($3::text[]))
-      order by case when $4::text is not null and p.traffic_group=$4 then 0 else 1 end,md5($2::text || ':' || p.normalized_domain),p.normalized_domain,p.id limit 6`,
-          [niche, domain, similarNetworks, site.traffic_group],
-        );
-      let similar = await findSimilar(site.niche);
-      if (site.niche && similar.rows.length) basis = "niche";
-      else if (site.niche) similar = await findSimilar(null);
-      similar_sites = similar.rows.map((record) => toSite(record, identities));
-    }
-    const ads_txt_preview = buildAdsTxtPreview(ads_txt_summary?.preview);
-    const summary = ads_txt_summary ? { ...ads_txt_summary, preview: ads_txt_preview } : null;
-    const direct = summary?.direct ?? 0;
-    const reseller = summary?.reseller ?? 0;
-    const denominator = direct + reseller;
-    // data-gate: RDAP, ads-txt-summary, niche/traffic/platform/name enrichment fill per-site values.
-    const domain_age_years = adNetworkObservedDomainAge(
-      site.domain_created_on,
-      site.last_checked_at,
-    );
-    const similar_available_columns: AdNetworkSitesAvailability["availableColumns"] = [
-      "domain",
-      ...(similar_sites.some((s) => s.traffic_group !== null) ? (["traffic"] as const) : []),
-    ];
-    // data-gate: a complete seller-company list (not the bounded top_sellers list) must be saved by the summary run.
-    const companies = summary?.seller_domains;
-    const other_sellers = companies
-      ? [...new Set(companies)].filter(
-          (company) => !identities.some((n) => n.ad_system_domains.includes(company)),
-        ).length
-      : null;
-    return {
-      events: adNetworkCheckerEvents(history, site.last_checked_at),
-      history: history.slice(0, 200).map((e) => ({ ...e, date: iso(e.date) ?? e.date })),
-      other_sellers,
-      direct_share: denominator ? share(direct, denominator) : null,
-      reseller_share: denominator ? share(reseller, denominator) : null,
-      domain_age_years,
-      similar_available_columns,
-      site,
-      relationships: relationships.map((r) => ({
-        ...r,
-        verification_method: r.verification_method ?? null,
-        ad_system_domains: identities.find((n) => n.slug === r.slug)?.ad_system_domains ?? [],
-        first_confirmed_at: iso(r.first_confirmed_at),
-        last_confirmed_at: iso(r.last_confirmed_at),
-        ended_at: iso(r.ended_at),
-      })),
-      ads_txt_summary: summary,
-      ads_txt_preview,
-      similar_sites,
-      basis,
-      history_source: "observed",
-    };
-  },
-);
-
-/** The checker's response body: the domain, whether it is listed, the site view and the DR credit. */
-export function adNetworkSiteResponse(
-  domain: string,
-  site: AdNetworkCheckerSiteView | null,
-): AdNetworkSiteResponse {
-  return {
-    domain,
-    found: site !== null,
-    site,
-    ...ahrefsAttribution([
-      site?.site.domain_rating,
-      ...(site?.similar_sites ?? []).map((row) => row.domain_rating),
-    ]),
   };
 }

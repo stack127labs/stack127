@@ -282,69 +282,6 @@ export type AdNetworkStatsPageData = AhrefsAttribution & {
     weekly: { week: string; discovered: number; checker: number }[];
   };
 };
-export type AdNetworkAdsTxtSummary = {
-  lines: number;
-  companies: number;
-  direct: number;
-  reseller: number;
-  invalid: number;
-  top_sellers: { name: string; lines: number }[];
-  /** Stored source excerpt: first 10 lines plus MANAGERDOMAIN, maximum 4096 UTF-8 bytes. */
-  preview?: string | null;
-  /** Complete distinct ad-system domains, required for the other-sellers count. */
-  seller_domains?: string[];
-};
-export type AdNetworkSiteRelationship = AdNetworkRef & {
-  /** Network identity domains for matching ads.txt seller lines; filter status before highlighting. */
-  ad_system_domains?: string[];
-  /** Raw stored evidence method; null means unknown, never infer page-only evidence as ads.txt. */
-  verification_method?: string | null;
-  status: AdNetworkRelationshipStatus;
-  relationship_type: AdNetworkRelationshipType;
-  first_confirmed_at: string | null;
-  last_confirmed_at: string | null;
-  ended_at: string | null;
-};
-export type AdNetworkHistoryObservation = {
-  date: string;
-  event: "baseline" | "newly_found" | "joined" | "left";
-  network: AdNetworkRef;
-  relationship_type?: AdNetworkRelationshipType;
-};
-export type AdNetworkCheckerEvent = {
-  date: string;
-  kind: "added" | "dropped" | "switched" | "first_check";
-  /** Null when the first recorded check has no single network. */
-  network: AdNetworkRef | null;
-  from_network?: AdNetworkRef;
-  /** Networks recorded on the first observed check, when available. */
-  networks?: AdNetworkRef[];
-};
-export type AdNetworkCheckerSiteView = {
-  events?: AdNetworkCheckerEvent[];
-  site: AdNetworkSiteRow;
-  relationships: AdNetworkSiteRelationship[];
-  /** Null until the ads-txt-summary enrichment run stores the source excerpt. */
-  ads_txt_preview?: string | null;
-  /** Niche matches when available, otherwise sites sharing a confirmed network. */
-  basis?: "niche" | "network";
-  ads_txt_summary: AdNetworkAdsTxtSummary | null;
-  similar_sites: AdNetworkSiteRow[];
-  /** Dates are observations from our verifier, not an inferred lifetime history. */
-  history_source: "observed";
-  history: AdNetworkHistoryObservation[];
-  other_sellers: number | null;
-  direct_share: number | null;
-  reseller_share: number | null;
-  domain_age_years: number | null;
-  similar_available_columns: AdNetworkSitesAvailability["availableColumns"];
-};
-export type AdNetworkSiteResponse = AhrefsAttribution & {
-  domain: string;
-  found: boolean;
-  site: AdNetworkCheckerSiteView | null;
-};
-
 export type AdNetworkJoiningRule = AdNetworkRef & {
   amount: number;
   unit: "sessions" | "pageviews" | "visitors" | "visits" | "monthly active users";

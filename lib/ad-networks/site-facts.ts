@@ -1,4 +1,4 @@
-// Manager resolution and ads.txt preview, ported from stack127's lib/ad-network-site-facts.mjs.
+// Manager resolution, ported from stack127's lib/ad-network-site-facts.mjs.
 // Pure functions: the site rows, the checker and the reports all resolve managers the same way.
 import type { AdNetworkCount, AdNetworkRef } from "./types.ts";
 
@@ -67,31 +67,6 @@ export function deriveManagedBy(
     managed_by: { slug: network.slug, name: network.name },
     manager_domain: network.manager_domains.length === 1 ? network.manager_domains[0] : null,
   };
-}
-
-/** Cut a string to at most `limit` UTF-8 bytes without splitting a character. */
-function truncate(value: string, limit: number) {
-  let result = "";
-  let bytes = 0;
-  for (const character of value) {
-    const size = Buffer.byteLength(character);
-    if (bytes + size > limit) break;
-    result += character;
-    bytes += size;
-  }
-  return result;
-}
-
-/** First ten source lines plus the first MANAGERDOMAIN line if it is further down.
- * Each ordinary line is capped at 256 UTF-8 bytes; the manager line at 512;
- * the complete preview at 4096 bytes. Null means no stored source text. */
-export function buildAdsTxtPreview(text: unknown): string | null {
-  if (typeof text !== "string" || !text.trim()) return null;
-  const lines = text.split(/\r\n|\n|\r/);
-  const preview = lines.slice(0, 10).map((line) => truncate(line, 256));
-  const managerIndex = lines.findIndex((line) => /^\s*MANAGERDOMAIN\s*=/i.test(line));
-  if (managerIndex >= 10) preview.push(truncate(lines[managerIndex], 512));
-  return truncate(preview.join("\n"), 4096);
 }
 
 export type ManagerGroup = {

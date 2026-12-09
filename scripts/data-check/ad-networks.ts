@@ -1,6 +1,7 @@
 // `npm run data:check`: reads the ad network data through lib/ad-networks and prints counts.
 // Exits 1 on any error. Never prints connection details.
 
+import { getCheckerSite } from "../../lib/ad-networks/checker.ts";
 import { parseAdNetworkSiteParams } from "../../lib/ad-networks/input.ts";
 import { getAdNetworkPageData } from "../../lib/ad-networks/network-page.ts";
 import {
@@ -12,7 +13,6 @@ import {
   getAdNetworkNichePageData,
   getAdNetworkNichesPageData,
 } from "../../lib/ad-networks/niches-page.ts";
-import { adNetworkSiteResponse, getAdNetworkCheckerSite } from "../../lib/ad-networks/sites.ts";
 import { getAdNetworkStatsPageData } from "../../lib/ad-networks/stats-page.ts";
 import { closePool, getPool } from "../../lib/db.ts";
 
@@ -49,10 +49,10 @@ async function main() {
   const sample = network?.sites.rows[0]?.domain;
   const checked = sample
     ? await timed(`checker (${sample})`, () =>
-        getAdNetworkCheckerSite(parseAdNetworkSiteParams(new URLSearchParams({ domain: sample }))),
+        getCheckerSite(parseAdNetworkSiteParams(new URLSearchParams({ domain: sample }))),
       )
     : null;
-  const missing = await getAdNetworkCheckerSite("not-a-listed-site-stack127.com");
+  const missing = await getCheckerSite("not-a-listed-site-stack127.com");
 
   const rows: [string, string | number][] = [
     ["Published networks", networks.length],
@@ -80,16 +80,20 @@ async function main() {
     ["Stats: updated at", stats.updated_at ?? "never"],
     [
       `Checker: ${sample ?? "no sample"}`,
-      checked
-        ? `${checked.relationships.length} relationships, ${checked.similar_sites.length} similar sites`
-        : "not found",
+      checked?.found ? `${checked.networks.length} networks` : "not found",
     ],
-    ["Checker: unknown domain found", String(adNetworkSiteResponse("x", missing).found)],
+    ["Checker: unknown domain found", String(missing.found)],
   ];
   console.log("Counts");
   for (const [label, value] of rows) console.log(`  ${label}: ${value}`);
 
-  if (!networks.length || !directory.listed || !network || !stats.market_share.length || !checked)
+  if (
+    !networks.length ||
+    !directory.listed ||
+    !network ||
+    !stats.market_share.length ||
+    !checked?.found
+  )
     throw new Error("A count that should never be empty is empty");
 }
 
