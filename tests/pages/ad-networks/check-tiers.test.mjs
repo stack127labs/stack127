@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { openLocalDatabase } from '../../../scripts/ad-networks/local-db.mjs';
 import { claimLocalPublishers, saveLocalVerification } from '../../../scripts/ad-networks/local-verifier-store.mjs';
 import { createLocalDiscoveryStore } from '../../../scripts/ad-networks/local-discovery-store.mjs';
-import { migrateCheckTiers, reconcileCheckSchedules, tierAfterCheck, tierNextCheckAt } from '../../../scripts/ad-networks/check-tiers.mjs';
+import { FOLLOWUP_FAILURE_LIMIT, migrateCheckTiers, reconcileCheckSchedules, tierAfterCheck, tierCounts, tierNextCheckAt } from '../../../scripts/ad-networks/check-tiers.mjs';
 
 const DAY = 86_400_000;
 const days = (from, to) => (Date.parse(to) - Date.parse(from)) / DAY;
@@ -138,16 +138,16 @@ test('each runner claims only its own tier, so a large overdue tier cannot starv
   assert.ok(warm.every(row => row.check_tier === 'warm'));
 });
 
-test('the new runner takes new sites first but keeps a quarter of each batch for follow-ups', t => {
+test('the new runner takes new sites first but keeps half of each batch for follow-ups', t => {
   const { db, add } = store(t);
   const due = new Date(Date.now() - 60_000).toISOString();
   const fresh = Array.from({ length: 10 }, () => add({ check_tier: 'new', next_check_at: due }));
   const followups = Array.from({ length: 3 }, () => add({ check_tier: 'followup', next_check_at: due, last_check_outcome: 'no_match' }));
   add({ check_tier: 'hot', next_check_at: due, last_check_outcome: 'matched' });
   const first = claimLocalPublishers(db, { limit: 4, leaseMinutes: 10, tier: 'new' }).map(row => row.id);
-  assert.deepEqual(first, [...fresh.slice(0, 3), followups[0]]);
+  assert.deepEqual(first, [fresh[0], followups[0], fresh[1], followups[1]]);
   const rest = claimLocalPublishers(db, { limit: 20, leaseMinutes: 10, tier: 'new' }).map(row => row.id);
-  assert.deepEqual(rest.sort((a, b) => a - b), [...fresh.slice(3), ...followups.slice(1)]);
+  assert.deepEqual(rest.sort((a, b) => a - b), [...fresh.slice(2), ...followups.slice(2)]);
 });
 
 test('a domain added to or removed from a seller file goes to NEW; unchanged entries are not touched', t => {
@@ -309,9 +309,9 @@ test('follow-ups are spread through the new batch, so a run that stops early sti
   for (let index = 0; index < 60; index++) add({ check_tier: 'new', next_check_at: due });
   const followups = new Set(Array.from({ length: 30 }, () => add({ check_tier: 'followup', next_check_at: due, last_check_outcome: 'no_match' })));
   const batch = claimLocalPublishers(db, { limit: 40, leaseMinutes: 10, tier: 'new' }).map(row => followups.has(row.id));
-  assert.equal(batch.filter(Boolean).length, 10);
-  // A run that gets through only the first 8 sites still reaches 2 follow-ups.
-  assert.equal(batch.slice(0, 8).filter(Boolean).length, 2);
+  assert.equal(batch.filter(Boolean).length, 20);
+  // A run that gets through only the first 8 sites still reaches 4 follow-ups.
+  assert.equal(batch.slice(0, 8).filter(Boolean).length, 4);
 });
 
 test('reopening the store repairs dates an older writer left past the 30-day and 2-day caps', t => {
@@ -343,6 +343,107 @@ test('reopening the store repairs dates an older writer left past the 30-day and
   assert.equal(next(3), '2027-03-01T00:00:00.000Z');
   assert.equal(next(4), null);
   assert.equal(next(5), '2026-12-05T00:00:00.000Z');
-  assert.deepEqual(reconcileCheckSchedules(reopened), { followup: 0, listed: 0 });
+  assert.deepEqual(reconcileCheckSchedules(reopened), { followup: 0, listed: 0, any: 0 });
   reopened.close();
+});
+
+test('a partial check that saves a change moves a COLD site to HOT and keeps it there for 7 days', t => {
+  const { db, add, row, check, network, other } = store(t);
+  const third = db.prepare('select id from ad_networks order by id limit 1 offset 2').get().id;
+  const confirmed = id => ({ networkId: id, status: 'confirmed', relationshipType: 'active_network_use',
+    verificationMethod: 'ads_txt_manager_domain', evidence: { matched_signal: 'x' } });
+  const cold = () => {
+    const id = add();
+    check(id, '2026-11-01T00:00:00.000Z');
+    db.prepare("update publishers set check_tier='cold', tier_reason='ads_txt_unchanged' where id=?").run(id);
+    return id;
+  };
+  // The reviewer's case: another network confirmed while a third stays unknown.
+  const gained = cold();
+  check(gained, '2026-12-01T00:00:00.000Z', { matches: { confirmed: [confirmed(network), confirmed(other)], review: [] },
+    inconclusiveNetworkIds: [third] });
+  assert.equal(row(gained).check_tier, 'hot');
+  assert.ok(days('2026-12-01T00:00:00.000Z', row(gained).next_check_at) < 1);
+  // The retry sees the saved hash and confirmation as unchanged, but the change is not lost.
+  check(gained, '2026-12-01T06:00:00.000Z', { matches: { confirmed: [confirmed(network), confirmed(other)], review: [] } });
+  assert.equal(row(gained).check_tier, 'hot');
+  assert.equal(days('2026-12-01T06:00:00.000Z', row(gained).next_check_at), 7);
+  // From there, unchanged checks walk it colder as usual.
+  check(gained, '2026-12-08T06:00:00.000Z', { matches: { confirmed: [confirmed(network), confirmed(other)], review: [] } });
+  assert.equal(row(gained).check_tier, 'warm');
+  // A new ads.txt read during a partial check counts too.
+  const rehashed = cold();
+  check(rehashed, '2026-12-01T00:00:00.000Z', { sha256: 'b', inconclusiveNetworkIds: [third] });
+  assert.equal(row(rehashed).check_tier, 'hot');
+  // A second partial check before a complete one keeps the change.
+  check(rehashed, '2026-12-01T06:00:00.000Z', { sha256: 'b', inconclusiveNetworkIds: [third] });
+  check(rehashed, '2026-12-02T06:00:00.000Z', { sha256: 'b' });
+  assert.equal(row(rehashed).check_tier, 'hot');
+  assert.equal(days('2026-12-02T06:00:00.000Z', row(rehashed).next_check_at), 7);
+  // An ordinary fetch error read no ads.txt, so the site keeps its tier.
+  const unreachable = cold();
+  check(unreachable, '2026-12-01T00:00:00.000Z', { outcome: 'temporary_error', sha256: undefined, matches: undefined });
+  assert.equal(row(unreachable).check_tier, 'cold');
+  // A partial check that saw nothing new keeps the tier too.
+  const same = cold();
+  check(same, '2026-12-01T00:00:00.000Z', { inconclusiveNetworkIds: [third] });
+  assert.equal(row(same).check_tier, 'cold');
+});
+
+test('no site waits more than 90 days: a never-listed invalid domain is FROZEN for 90, not 365', t => {
+  const { add, row, check } = store(t);
+  const at = '2026-12-01T00:00:00.000Z';
+  const id = add();
+  check(id, at, { outcome: 'invalid_domain', matches: undefined, sha256: undefined });
+  assert.equal(row(id).check_tier, 'frozen');
+  assert.equal(days(at, row(id).next_check_at), 90);
+  for (const tier of ['new', 'frozen']) {
+    assert.ok(days(at, tierNextCheckAt({ tier, outcome: 'invalid_domain', conclusive: false, failures: 9, checkedAt: at, everListed: false })
+      .toISOString()) <= 90, tier);
+  }
+});
+
+test('reopening the store caps a 365-day date from older code at 90 days after the last attempt', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'ad-tiers-frozen-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, 'store.sqlite');
+  const db = openLocalDatabase(path);
+  const at = '2026-12-01T00:00:00.000Z';
+  db.prepare(`insert into publishers(id,normalized_domain,display_domain,first_seen_at,last_discovered_at,created_at,updated_at,
+    last_check_outcome,last_checked_at,next_check_at,check_tier) values(1,'gone.example','gone.example',?,?,?,?,'invalid_domain',?,?,'frozen')`)
+    .run(at, at, at, at, at, '2027-12-01T00:00:00.000Z');
+  db.close();
+  const reopened = openLocalDatabase(path);
+  assert.equal(reopened.prepare('select next_check_at from publishers where id=1').get().next_check_at, '2027-03-01T00:00:00.000Z');
+  reopened.close();
+});
+
+test('a follow-up that keeps failing falls back to the normal backoff, within the 30-day cap, and shows in the counts', t => {
+  const { db, add, row, check, network } = store(t);
+  const id = add();
+  check(id, '2026-11-01T00:00:00.000Z');
+  check(id, '2026-11-08T00:00:00.000Z', { outcome: 'no_match', sha256: 'b', matches: { confirmed: [], review: [] } });
+  assert.equal(row(id).check_tier, 'followup');
+  const error = { outcome: 'temporary_error', sha256: undefined, matches: undefined };
+  let at = '2026-11-10T00:00:00.000Z';
+  const waits = [];
+  for (let attempt = 0; attempt < FOLLOWUP_FAILURE_LIMIT + 2; attempt++) {
+    check(id, at, error);
+    assert.equal(row(id).check_tier, 'followup');
+    waits.push(days(at, row(id).next_check_at));
+    at = row(id).next_check_at;
+  }
+  // 6h, 1 day, then the 2-day follow-up cap until the limit, then the 7-day backoff.
+  assert.deepEqual(waits, [0.25, 1, 2, 2, 7, 7]);
+  assert.equal(db.prepare('select consecutive_misses from relationships where publisher_id=? and ad_network_id=?').get(id, network).consecutive_misses, 1);
+  // Reopening must not pull it back to every 2 days.
+  assert.deepEqual(reconcileCheckSchedules(db), { followup: 0, listed: 0, any: 0 });
+  const counts = tierCounts(db, new Date(Date.parse(at) + 30 * 3_600_000));
+  assert.equal(counts.followup.total, 1);
+  assert.equal(counts.followup.pastFailureLimit, 1);
+  assert.equal(counts.followup.oldestDueHours, 30);
+  // A good check resumes the 2-day follow-ups.
+  check(id, at, { outcome: 'no_match', sha256: 'b', matches: { confirmed: [], review: [] } });
+  assert.equal(days(at, row(id).next_check_at), 2);
+  assert.ok(waits.every(wait => wait <= 30));
 });

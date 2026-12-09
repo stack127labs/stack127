@@ -1,5 +1,5 @@
 import { HOMEPAGE_CONFIRMATION_METHODS, relationshipAfterMiss, homepageConfirmationExpired } from "./verifier-store.mjs";
-import { RUNNER_TIERS, adsTxtUnchanged, tierAfterCheck, tierNextCheckAt } from "./check-tiers.mjs";
+import { FOLLOWUP_SHARE, RUNNER_TIERS, adsTxtUnchanged, tierAfterCheck, tierNextCheckAt } from "./check-tiers.mjs";
 
 const SUCCESSFUL_OUTCOMES = new Set(["matched", "no_match", "no_ads_txt", "not_modified"]);
 
@@ -42,8 +42,9 @@ function interleave(main, extra) {
 
 // Due rows for one runner. Each tier runner only sees its own tier, ordered by
 // how overdue it is. The new runner takes new sites by discovery priority but
-// always keeps a quarter of its batch for miss follow-ups, spread through the
-// batch so a run that stops early still reaches them.
+// always keeps half of its batch for miss follow-ups, spread through the batch
+// so a run that stops early still reaches them. Either list takes the other's
+// unused half.
 function selectDue(database, { now, limit, domains, uncheckedOnly, tier, leased }) {
   const tiers = runnerTiers(tier);
   const due = domains.length ? "1 = 1" : "(next_check_at is null or next_check_at <= ?)";
@@ -66,7 +67,7 @@ function selectDue(database, { now, limit, domains, uncheckedOnly, tier, leased 
     return rows;
   }
   if (tier !== "new") return query(limit, tiers[0], uncheckedOnly, "next_check_at asc, id");
-  const followups = uncheckedOnly ? [] : query(Math.max(1, Math.ceil(limit / 4)), "followup", false, "next_check_at asc, id");
+  const followups = uncheckedOnly ? [] : query(Math.max(1, Math.ceil(limit * FOLLOWUP_SHARE)), "followup", false, "next_check_at asc, id");
   const fresh = query(limit - followups.length, "new", uncheckedOnly, "verification_priority desc, next_check_at asc, id");
   if (!uncheckedOnly && fresh.length + followups.length < limit) {
     const taken = new Set(followups.map(row => row.id));
@@ -244,9 +245,12 @@ export function saveLocalVerification(database, publisher, result) {
         coalesce(max(status = 'confirmed' and verification_method in (${placeholders(HOMEPAGE_CONFIRMATION_METHODS.length)})), 0) homepage
       from relationships where publisher_id = ?`).get(...HOMEPAGE_CONFIRMATION_METHODS, publisher.id);
     const outcome = result.inconclusiveNetworkIds?.length ? "temporary_error" : result.outcome;
+    const newlyConfirmed = positive.some(match => !activeBefore.has(String(match.networkId)));
     let { tier, reason } = tierAfterCheck({
-      previousTier: stored.check_tier, outcome, conclusive,
-      changed: !adsTxtUnchanged(stored, result) || positive.some(match => !activeBefore.has(String(match.networkId))),
+      previousTier: stored.check_tier, previousReason: stored.tier_reason, outcome, conclusive,
+      changed: !adsTxtUnchanged(stored, result) || newlyConfirmed,
+      // Only what this check really read: a fetch error has no hash, so it is no change.
+      knownChange: newlyConfirmed || Boolean(result.sha256 && result.sha256 !== stored.ads_txt_hash),
       everListed: Boolean(after.listed), followupPending: Boolean(after.followup), homepageBound: Boolean(after.homepage),
     });
     let next = tierNextCheckAt({ tier, outcome, conclusive, failures, checkedAt: result.checkedAt, everListed: Boolean(after.listed) });

@@ -53,12 +53,8 @@ if (budgetMinutes != null && !(Number.isInteger(budgetMinutes) && budgetMinutes 
 }
 const graceHours = Number(values["failure-grace-hours"]);
 if (!Number.isInteger(graceHours) || graceHours < 0 || graceHours > 168) throw new Error("--failure-grace-hours must be 0 to 168");
-// Hourly runs with a budget start at a different source each hour, so a slow
-// source can only delay the rest until the next run.
-if (budgetMinutes != null && selected.length) {
-  const offset = Math.floor(Date.now() / 3_600_000) % selected.length;
-  selected.push(...selected.splice(0, offset));
-}
+// With a budget, runDiscoverySources takes the sources with the oldest read
+// attempt first, so a slow source can only delay the rest until the next run.
 const stateFile = resolve(values["state-file"]);
 const databaseUrl = process.env.DATABASE_POOLER_URL || process.env.DATABASE_URL;
 if (apply && values.store === "postgres" && !databaseUrl) {
@@ -303,9 +299,14 @@ try {
       if (localStore) localStore.saveSourceState(source.key, entry);
       else await saveState(state);
     },
-    saveFailure: async (source, error) => {
+    saveAttempt: async (source, entry) => {
       if (!apply) return;
-      if (localStore) localStore.saveSourceFailure(source, error);
+      if (localStore) localStore.saveSourceAttempt(source, entry.attemptedAt);
+      else await saveState(state);
+    },
+    saveFailure: async (source, error, entry) => {
+      if (!apply) return;
+      if (localStore) localStore.saveSourceFailure(source, error, entry);
       else await saveState(state);
     },
   });

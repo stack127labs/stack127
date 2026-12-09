@@ -18,7 +18,7 @@ function fixture(t) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec(`create table source_state(source_key text primary key, source_url text, etag text, last_modified text,
-    candidate_count integer, completed_at text, healthy_at text, last_status text, last_error text);
+    candidate_count integer, completed_at text, healthy_at text, attempted_at text, last_status text, last_error text);
     create table publishers(id integer primary key, normalized_domain text unique, display_domain text,
     first_seen_at text,last_discovered_at text,next_check_at text,verification_priority integer,created_at text,updated_at text,
     check_tier text not null default 'new',tier_reason text,tier_updated_at text,tier_queue_version integer not null default 0);
@@ -112,6 +112,72 @@ test('a healthy 304 restarts the outage grace without changing the last full rea
   assert.equal(await run(), 1);
 });
 
+test('a slow hourly run still reads every one of 28 feeds within 3 hours, and a stale deferred feed turns red', async () => {
+  const minute = 60_000, hour = 60 * minute, start = Date.parse('2026-12-09T00:00:00Z');
+  const feeds = Array.from({ length: 28 }, (_, index) => ({ key: `feed-${index}`, url: `https://feed${index}.example/sellers.json` }));
+  // Every feed was last read 2 hours before the first run.
+  const state = Object.fromEntries(feeds.map(feed => [feed.key, { url: feed.url, completedAt: new Date(start - 2 * hour).toISOString() }]));
+  const reads = Object.fromEntries(feeds.map(feed => [feed.key, []]));
+  let clock;
+  const run = runStart => {
+    clock = runStart;
+    return runDiscoverySources({ sources: feeds, state, deadline: runStart + 10 * minute, graceMs: 24 * hour, now: () => clock,
+      processSource(source) { reads[source.key].push(clock); clock += minute; return { source: source.key }; },
+      saveSuccess() {}, saveFailure() {}, log() {}, warn() {} });
+  };
+  for (let index = 0; index < 24; index++) assert.equal(await run(start + index * hour), 0);
+  // 10 feeds fit in each 10-minute run, so every feed is read in the first 3 runs and then at least every 3 hours.
+  for (const feed of feeds) {
+    const times = reads[feed.key];
+    assert.ok(times[0] < start + 2 * hour + 10 * minute, `${feed.key} first read after ${(times[0] - start) / hour} hours`);
+    const longest = Math.max(...times.slice(1).map((time, index) => time - times[index]));
+    assert.ok(longest <= 3 * hour, `${feed.key} waited ${longest / hour} hours`);
+  }
+  // A feed that was not reached and has had no healthy read for over a day fails the run.
+  const logged = [], warned = [];
+  state['feed-27'] = { url: feeds[27].url, completedAt: new Date(start - 26 * hour).toISOString(),
+    attemptedAt: new Date(start + 30 * hour).toISOString() };
+  clock = start + 30 * hour;
+  assert.equal(await runDiscoverySources({ sources: [feeds[0], feeds[27]], state, deadline: clock + minute, graceMs: 24 * hour,
+    now: () => clock, processSource(source) { clock += minute; return { source: source.key }; }, saveSuccess() {}, saveFailure() {},
+    log: line => logged.push(JSON.parse(line)), warn: line => warned.push(line) }), 1);
+  assert.deepEqual(logged.at(-1), { source: 'feed-27', status: 'deferred', reason: 'time_budget', overdue: true });
+  assert.match(warned.join('\n'), /ERROR: discovery source feed-27 has had no healthy read for over 24 hours/);
+});
+
+test('the read order follows the oldest attempt, saved with failures too', async t => {
+  const f = fixture(t);
+  const order = [];
+  let clock = Date.parse('2026-12-09T00:00:00Z');
+  const now = () => (clock += 1000);
+  const run = failed => {
+    const state = f.store.readState();
+    return runDiscoverySources({ sources, state, deadline: clock + 60_000, now,
+      processSource(source) { order.push(source.key); if (failed.includes(source.key)) throw new Error('HTTP 503'); return {}; },
+      saveAttempt: (source, entry) => f.store.saveSourceAttempt(source, entry.attemptedAt),
+      saveSuccess: (source, entry) => f.store.saveSourceState(source.key, { ...entry, url: source.url, candidates: 1, completedAt: entry.healthyAt }),
+      saveFailure: (source, error, entry) => f.store.saveSourceFailure(source, error, entry), log() {}, warn() {} });
+  };
+  await run(['one']);
+  assert.ok(f.store.readState().one.attemptedAt);
+  assert.ok(f.store.readState().two.attemptedAt >= f.store.readState().one.attemptedAt);
+  order.length = 0;
+  await run([]);
+  assert.deepEqual(order, ['one', 'two']);
+  // A read that hangs until the run is killed still counts as attempted, so the
+  // next run starts with the other source instead of hanging on it again.
+  order.length = 0;
+  void runDiscoverySources({ sources, state: f.store.readState(), deadline: clock + 60_000, now,
+    processSource: source => { order.push(source.key); return new Promise(() => {}); },
+    saveAttempt: (source, entry) => f.store.saveSourceAttempt(source, entry.attemptedAt),
+    saveSuccess() {}, saveFailure() {}, log() {}, warn() {} });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(order, ['one']);
+  order.length = 0;
+  await run([]);
+  assert.deepEqual(order, ['two', 'one']);
+});
+
 test('sources not started before the time budget wait for the next run without failing', async () => {
   const started = [], logged = [];
   let clock = 0;
@@ -119,7 +185,7 @@ test('sources not started before the time budget wait for the next run without f
     processSource(source) { started.push(source.key); clock = 20; return { source: source.key }; },
     saveFailure() {}, saveSuccess() {}, log: line => logged.push(JSON.parse(line)), warn() {} }), 0);
   assert.deepEqual(started, ['one']);
-  assert.deepEqual(logged.at(-1), { source: 'two', status: 'deferred', reason: 'time_budget' });
+  assert.deepEqual(logged.at(-1), { source: 'two', status: 'deferred', reason: 'time_budget', overdue: false });
 });
 
 test('database writes and failure-state persistence errors always stop the run', async t => {

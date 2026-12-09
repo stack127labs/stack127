@@ -17,13 +17,15 @@ export const CHECK_TIERS = ['new', 'followup', 'hot', 'warm', 'cold', 'frozen'];
 // Each runner owns these tiers. The new runner also owns miss follow-ups.
 export const RUNNER_TIERS = { new: ['new', 'followup'], hot: ['hot'], warm: ['warm'], cold: ['cold'], frozen: ['frozen'] };
 export const TIER_INTERVAL_DAYS = { followup: 2, hot: 7, warm: 14, cold: 30, frozen: 90 };
+// Share of each new-runner batch kept for miss follow-ups.
+export const FOLLOWUP_SHARE = 0.5;
 // A listed site never waits longer than this for its next check attempt.
 export const LISTED_MAX_DAYS = 30;
 const LISTED_TIERS = new Set(['followup', 'hot', 'warm', 'cold']);
 const COLDER = { hot: 'warm', warm: 'cold', cold: 'cold' };
 const RETRY_HOURS = [6, 24, 72, 168];
 // Answers about the site itself, not passing network or server trouble.
-const FIXED_RETRY_DAYS = { robots_blocked: 7, invalid_ads_txt: 14, invalid_domain: 365 };
+const FIXED_RETRY_DAYS = { robots_blocked: 7, invalid_ads_txt: 14, invalid_domain: 90 };
 const DEFINITIVE = new Set(['invalid_ads_txt', 'invalid_domain']);
 
 // The ads.txt state is unchanged when the server said 304, when the file hash
@@ -34,34 +36,56 @@ export function adsTxtUnchanged(previous, result) {
   return result.outcome === 'no_ads_txt' && previous.last_check_outcome === 'no_ads_txt';
 }
 
+// Set when a partial check saved a change; the next complete check keeps the
+// site HOT for a full 7 days instead of treating the saved hash as unchanged.
+export const PARTIAL_CHANGE_REASON = 'changed_in_partial_check';
+
 // The tier after one saved check. `conclusive` is a successful check with no
 // inconclusive network. `everListed` and `followupPending` describe the
 // relationships after this check was saved, so a partial check that saved a
-// new confirmation or a miss still moves the site. `homepageBound` means a
+// new confirmation or a miss still moves the site. `knownChange` is a change
+// this check saw for certain even if it was partial: a newly confirmed network
+// or an ads.txt file read with a different hash. `homepageBound` means a
 // confirmed network needs homepage evidence at least every 30 days; such a
 // site stops at WARM so a single failed homepage fetch cannot let that
 // confirmation expire.
-export function tierAfterCheck({ previousTier, outcome, conclusive, changed, everListed, followupPending, homepageBound = false }) {
+export function tierAfterCheck({ previousTier, previousReason = null, outcome, conclusive, changed, knownChange = false,
+  everListed, followupPending, homepageBound = false }) {
   const previous = CHECK_TIERS.includes(previousTier) ? previousTier : 'new';
+  const changePending = previous === 'hot' && previousReason === PARTIAL_CHANGE_REASON;
   if (followupPending) return { tier: 'followup', reason: 'network_missing' };
   if (!conclusive) {
     if (DEFINITIVE.has(outcome) && !everListed) return { tier: 'frozen', reason: `never_listed:${outcome}` };
-    if (everListed && previous === 'frozen') return { tier: 'hot', reason: 'newly_listed' };
+    // The change is saved now, so the next check would see it as unchanged.
+    // Move to HOT here, and remember it until a complete check.
+    // NEW and follow-up sites go to HOT at their next complete check anyway.
+    if (everListed && (previous === 'frozen' || ((knownChange || changePending) && ['hot', 'warm', 'cold'].includes(previous)))) {
+      return { tier: 'hot', reason: PARTIAL_CHANGE_REASON };
+    }
     return { tier: previous, reason: `retry:${outcome}` };
   }
   if (!everListed) return { tier: 'frozen', reason: 'never_listed' };
   if (previous === 'new') return { tier: 'hot', reason: 'first_listed_check' };
   if (previous === 'frozen') return { tier: 'hot', reason: 'newly_listed' };
   if (previous === 'followup') return { tier: 'hot', reason: 'followup_resolved' };
-  if (changed) return { tier: 'hot', reason: 'ads_txt_changed' };
+  if (changed || changePending) return { tier: 'hot', reason: 'ads_txt_changed' };
   if (homepageBound && previous !== 'hot') return { tier: 'warm', reason: 'ads_txt_unchanged_homepage_evidence' };
   return { tier: COLDER[previous], reason: 'ads_txt_unchanged' };
 }
 
+// After this many failed checks in a row, a pending follow-up stops being
+// retried every 2 days and uses the normal backoff (7 days, never more than the
+// 30-day listed cap), so sites that keep failing cannot fill the follow-up
+// share forever. Partial checks count as failures here too.
+export const FOLLOWUP_FAILURE_LIMIT = 4;
+// No site, listed or not, waits longer than FROZEN's 90 days.
+export const MAX_WAIT_DAYS = TIER_INTERVAL_DAYS.frozen;
+
 // When the site is due again. Temporary errors keep the 6h/24h/72h/7d backoff,
 // then fall back to the tier's normal interval. A site that was ever listed
-// never waits longer than 30 days, whatever its tier, and a pending follow-up
-// never waits longer than 2 days.
+// never waits longer than 30 days, whatever its tier, a pending follow-up
+// never waits longer than 2 days until it has failed FOLLOWUP_FAILURE_LIMIT
+// times in a row, and no site waits longer than 90 days.
 export function tierNextCheckAt({ tier, outcome, conclusive, failures = 0, checkedAt, everListed = LISTED_TIERS.has(tier) }) {
   const at = new Date(checkedAt).getTime();
   let delay;
@@ -73,8 +97,9 @@ export function tierNextCheckAt({ tier, outcome, conclusive, failures = 0, check
       ? RETRY_HOURS[Math.min(step, RETRY_HOURS.length - 1)] * HOUR
       : Math.max(RETRY_HOURS.at(-1) * HOUR, TIER_INTERVAL_DAYS[tier] * DAY);
   }
-  if (tier === 'followup') delay = Math.min(delay, TIER_INTERVAL_DAYS.followup * DAY);
+  if (tier === 'followup' && failures <= FOLLOWUP_FAILURE_LIMIT) delay = Math.min(delay, TIER_INTERVAL_DAYS.followup * DAY);
   if (everListed || LISTED_TIERS.has(tier)) delay = Math.min(delay, LISTED_MAX_DAYS * DAY);
+  delay = Math.min(delay, MAX_WAIT_DAYS * DAY);
   return new Date(at + delay);
 }
 
@@ -84,6 +109,8 @@ const everListedSql = `exists (select 1 from relationships r where r.publisher_i
   and (r.status in ('confirmed','stale') or r.first_confirmed_at is not null))`;
 const followupSql = `exists (select 1 from relationships r where r.publisher_id = p.id
   and r.status in ('confirmed','stale') and r.consecutive_misses > 0)`;
+// A follow-up that has failed too often in a row uses the normal backoff.
+const followupCapSql = `p.consecutive_failures <= ${FOLLOWUP_FAILURE_LIMIT} and ${followupSql}`;
 export const migrationTierSql = `case
   when p.last_check_outcome is null then 'new'
   when ${followupSql} then 'followup'
@@ -99,24 +126,25 @@ export function migrationParameters(now = new Date()) {
 // An overdue row keeps its past date, so it stays due now and keeps its place.
 const capAfterLastAttempt = days => `strftime('%Y-%m-%dT%H:%M:%fZ', p.last_checked_at, '+${days} days')`;
 const scheduleCaps = [
-  { name: 'followup', days: TIER_INTERVAL_DAYS.followup, scope: followupSql },
+  { name: 'followup', days: TIER_INTERVAL_DAYS.followup, scope: followupCapSql },
   { name: 'listed', days: LISTED_MAX_DAYS, scope: everListedSql },
+  { name: 'any', days: MAX_WAIT_DAYS, scope: '1 = 1' },
 ];
 
 // next_check_at as the caps below would leave it; used by the read-only preview.
+// The first cap that applies is the tightest, because the list is ordered.
 export const cappedNextCheckSql = `case
-  when p.next_check_at is not null and p.last_checked_at is not null
-    and p.next_check_at > ${capAfterLastAttempt(TIER_INTERVAL_DAYS.followup)} and ${followupSql}
-    then ${capAfterLastAttempt(TIER_INTERVAL_DAYS.followup)}
-  when p.next_check_at is not null and p.last_checked_at is not null
-    and p.next_check_at > ${capAfterLastAttempt(LISTED_MAX_DAYS)} and ${everListedSql}
-    then ${capAfterLastAttempt(LISTED_MAX_DAYS)}
+  ${scheduleCaps.map(({ days, scope }) => `when p.next_check_at is not null and p.last_checked_at is not null
+    and p.next_check_at > ${capAfterLastAttempt(days)} and ${scope}
+    then ${capAfterLastAttempt(days)}`).join('\n  ')}
   else p.next_check_at end`;
 
 // Re-applies the timing promises to every stored row: a pending follow-up is
-// due within 2 days of its last check attempt, and a site that was ever listed
-// within 30 days, whatever its tier. A null (due now) or earlier date is kept.
-// Rows written by this code already meet both caps, so a normal open only
+// due within 2 days of its last check attempt (until it has failed
+// FOLLOWUP_FAILURE_LIMIT times in a row), a site that was ever listed within
+// 30 days, whatever its tier, and any other site within 90 days. A null (due
+// now) or earlier date is kept.
+// Rows written by this code already meet every cap, so a normal open only
 // reads. It repairs dates written by older code, for example during a rollback,
 // and is safe to run any number of times.
 export function reconcileCheckSchedules(database) {
@@ -164,12 +192,19 @@ export function migrateCheckTiers(database, now = new Date()) {
   }
 }
 
-// Totals, due now, and overdue by more than a week, for each tier.
+// Totals, due now, overdue by more than a week, and how long the oldest due
+// site has waited, for each tier. Follow-ups also count the sites that failed
+// too often in a row and now use the normal backoff.
 export function tierCounts(database, now = new Date()) {
   const at = now.toISOString(), week = new Date(now.getTime() - 7 * DAY).toISOString();
-  return Object.fromEntries(CHECK_TIERS.map(tier => [tier, database.prepare(`select count(*) total,
+  const counts = Object.fromEntries(CHECK_TIERS.map(tier => [tier, database.prepare(`select count(*) total,
       coalesce(sum(next_check_at is null or next_check_at <= ?), 0) due,
-      coalesce(sum(next_check_at < ?), 0) overdue_week
-    from publishers where check_tier = ?`).get(at, week, tier)]).map(([tier, row]) =>
-    [tier, { total: Number(row.total), due: Number(row.due), overdueWeek: Number(row.overdue_week) }]));
+      coalesce(sum(next_check_at < ?), 0) overdue_week,
+      min(case when next_check_at <= ? then next_check_at end) oldest_due
+    from publishers where check_tier = ?`).get(at, week, at, tier)]).map(([tier, row]) =>
+    [tier, { total: Number(row.total), due: Number(row.due), overdueWeek: Number(row.overdue_week),
+      oldestDueHours: row.oldest_due ? Math.floor((now.getTime() - Date.parse(row.oldest_due)) / HOUR) : null }]));
+  counts.followup.pastFailureLimit = Number(database.prepare(`select count(*) value from publishers
+    where check_tier = 'followup' and consecutive_failures > ?`).get(FOLLOWUP_FAILURE_LIMIT).value);
+  return counts;
 }

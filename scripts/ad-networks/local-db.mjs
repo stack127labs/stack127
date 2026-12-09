@@ -232,6 +232,7 @@ export function openLocalDatabase(path = defaultLocalDatabasePath, options = {})
   // The last healthy read, a full read or a 304. completed_at stays the last full read.
   const stateColumns = new Set(database.prepare('pragma table_info(source_state)').all().map(row => row.name));
   if (!stateColumns.has('healthy_at')) database.exec('alter table source_state add column healthy_at text');
+  if (!stateColumns.has('attempted_at')) database.exec('alter table source_state add column attempted_at text');
   database.exec(`create index if not exists publishers_tier_queue_idx on publishers (check_tier, next_check_at, id);
     create index if not exists publisher_sources_active_idx on publisher_sources (source_key, removed_at, publisher_id);`);
   database.exec(`create table if not exists enrichment_state (

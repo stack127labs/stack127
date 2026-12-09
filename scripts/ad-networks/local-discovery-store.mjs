@@ -154,6 +154,7 @@ export function createLocalDiscoveryStore(database) {
           candidates: row.candidate_count,
           completedAt: row.completed_at,
           healthyAt: row.healthy_at ?? row.completed_at,
+          attemptedAt: row.attempted_at ?? null,
           lastStatus: row.last_status,
           lastError: row.last_error,
         };
@@ -165,8 +166,8 @@ export function createLocalDiscoveryStore(database) {
       database.prepare(`
         insert into source_state (
           source_key, source_url, etag, last_modified, candidate_count,
-          completed_at, healthy_at, last_status, last_error
-        ) values (?, ?, ?, ?, ?, ?, ?, 'complete', null)
+          completed_at, healthy_at, attempted_at, last_status, last_error
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, 'complete', null)
         on conflict(source_key) do update set
           source_url = excluded.source_url,
           etag = excluded.etag,
@@ -174,6 +175,7 @@ export function createLocalDiscoveryStore(database) {
           candidate_count = excluded.candidate_count,
           completed_at = excluded.completed_at,
           healthy_at = excluded.healthy_at,
+          attempted_at = excluded.attempted_at,
           last_status = 'complete',
           last_error = null
       `).run(
@@ -184,18 +186,30 @@ export function createLocalDiscoveryStore(database) {
         state.candidates,
         state.completedAt,
         state.healthyAt ?? state.completedAt,
+        state.attemptedAt ?? state.healthyAt ?? state.completedAt,
       );
     },
 
-    saveSourceFailure(source, error) {
+    // Records that a read started, before it runs. A source never read before
+    // gets a row with no completed read, as a failure would.
+    saveSourceAttempt(source, attemptedAt) {
+      database.prepare(`
+        insert into source_state (source_key, source_url, candidate_count, completed_at, attempted_at, last_status)
+        values (?, ?, 0, ?, ?, 'failed')
+        on conflict(source_key) do update set attempted_at = excluded.attempted_at
+      `).run(source.key, source.url, new Date(0).toISOString(), attemptedAt);
+    },
+
+    saveSourceFailure(source, error, entry = {}) {
       const previous = database.prepare("select * from source_state where source_key = ?").get(source.key);
       database.prepare(`
         insert into source_state (
           source_key, source_url, etag, last_modified, candidate_count,
-          completed_at, last_status, last_error
-        ) values (?, ?, ?, ?, ?, ?, 'failed', ?)
+          completed_at, attempted_at, last_status, last_error
+        ) values (?, ?, ?, ?, ?, ?, ?, 'failed', ?)
         on conflict(source_key) do update set
           source_url = excluded.source_url,
+          attempted_at = excluded.attempted_at,
           last_status = 'failed',
           last_error = excluded.last_error
       `).run(
@@ -205,6 +219,7 @@ export function createLocalDiscoveryStore(database) {
         previous?.last_modified ?? null,
         previous?.candidate_count ?? 0,
         previous?.completed_at ?? new Date(0).toISOString(),
+        entry.attemptedAt ?? new Date().toISOString(),
         String(error.message).slice(0, 2000),
       );
     },
