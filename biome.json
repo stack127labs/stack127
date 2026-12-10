@@ -8,7 +8,8 @@
       "!next-env.d.ts",
       "!scripts/marker-art",
       "!components/icons/sketch-icons.generated.tsx",
-      "!art/*.ts"
+      "!art/*.ts",
+      "!**/*.md"
     ]
   },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
