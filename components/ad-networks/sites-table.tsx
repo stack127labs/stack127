@@ -12,7 +12,6 @@ import { Select } from "@/components/ui/select";
 import { cx } from "@/components/ui/styles";
 import { TextField } from "@/components/ui/text-field";
 import { formatCount } from "@/lib/ad-networks/format";
-import { checkerHref } from "@/lib/ad-networks/links";
 import { AD_NETWORK_DR_FILTER_STEPS } from "@/lib/ad-networks/report";
 import {
   domainAge,
@@ -169,13 +168,7 @@ const columns: Column<SitesTableRow>[] = [
     label: "Site",
     render: (row) => (
       <span className="flex min-w-36 flex-col gap-0.5">
-        <Link
-          className="font-medium text-fg [overflow-wrap:anywhere] hover:underline hover:underline-offset-3"
-          href={checkerHref(row.domain)}
-          prefetch={false}
-        >
-          {row.domain}
-        </Link>
+        <span className="font-medium text-fg [overflow-wrap:anywhere]">{row.domain}</span>
         {row.publisher_name ? (
           <span className="text-[0.8125rem] text-muted">{row.publisher_name}</span>
         ) : null}

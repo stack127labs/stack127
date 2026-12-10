@@ -6,7 +6,6 @@ import { MarkedTitle, RegistryJsonLd } from "@/components/layout/registry";
 import { Prose } from "@/components/ui/content";
 import { PageMeta } from "@/components/ui/page-parts";
 import { formatCount } from "@/lib/ad-networks/format";
-import { checkerHref } from "@/lib/ad-networks/links";
 import { networkLogo } from "@/lib/ad-networks/logos";
 import {
   getAdNetworkDirectoryCardFacts,
@@ -26,7 +25,6 @@ import { DirectoryBrowser, type DirectoryNiche } from "./directory-browser";
 const path = "/ad-networks";
 
 // A real confirmed site, shown as an example the search box can check.
-const exampleDomain = "bloxodes.com";
 
 export function generateMetadata() {
   return getRegistryMetadata(path);
@@ -79,7 +77,6 @@ export default async function AdNetworksPage() {
   const top = data.most_sites[0];
   const examples = [
     ...(top ? [{ label: top.name, href: `/ad-networks/${top.slug}` }] : []),
-    { label: exampleDomain, href: checkerHref(exampleDomain) },
     ...(publishedNiches[0]
       ? [
           {

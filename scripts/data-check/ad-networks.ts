@@ -1,8 +1,6 @@
 // `npm run data:check`: reads the ad network data through lib/ad-networks and prints counts.
 // Exits 1 on any error. Never prints connection details.
 
-import { getCheckerSite } from "../../lib/ad-networks/checker.ts";
-import { parseAdNetworkSiteParams } from "../../lib/ad-networks/input.ts";
 import { getAdNetworkPageData } from "../../lib/ad-networks/network-page.ts";
 import {
   getAdNetworkDirectoryCardFacts,
@@ -46,13 +44,6 @@ async function main() {
     ? await timed(`niche page (${topNiche.slug})`, () => getAdNetworkNichePageData(topNiche.slug))
     : null;
   const stats = await timed("stats page", getAdNetworkStatsPageData);
-  const sample = network?.sites.rows[0]?.domain;
-  const checked = sample
-    ? await timed(`checker (${sample})`, () =>
-        getCheckerSite(parseAdNetworkSiteParams(new URLSearchParams({ domain: sample }))),
-      )
-    : null;
-  const missing = await getCheckerSite("not-a-listed-site-stack127.com");
 
   const rows: [string, string | number][] = [
     ["Published networks", networks.length],
@@ -78,22 +69,11 @@ async function main() {
     ["Stats: networks with DR summary", stats.domain_rating_by_network?.length ?? 0],
     ["Stats: switches in 90 days", stats.switches.reduce((sum, row) => sum + row.count, 0)],
     ["Stats: updated at", stats.updated_at ?? "never"],
-    [
-      `Checker: ${sample ?? "no sample"}`,
-      checked?.found ? `${checked.networks.length} networks` : "not found",
-    ],
-    ["Checker: unknown domain found", String(missing.found)],
   ];
   console.log("Counts");
   for (const [label, value] of rows) console.log(`  ${label}: ${value}`);
 
-  if (
-    !networks.length ||
-    !directory.listed ||
-    !network ||
-    !stats.market_share.length ||
-    !checked?.found
-  )
+  if (!networks.length || !directory.listed || !network || !stats.market_share.length)
     throw new Error("A count that should never be empty is empty");
 }
 

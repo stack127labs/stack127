@@ -1,7 +1,6 @@
 // The sites table, read per request (pages and searches). Per-request input (search, page) only
 // ever reaches the queries; the per-scope availability and the network identities come from a
-// fixed set, so they are kept for ten minutes in lib/memo.ts. The checker has its own loader in
-// checker.ts.
+// fixed set, so they are kept for ten minutes in lib/memo.ts.
 import { query } from "../db.ts";
 import { memo } from "../memo.ts";
 import { ahrefsAttribution } from "./ahrefs.ts";

@@ -9,7 +9,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { Select } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
-import { checkerHref } from "@/lib/ad-networks/links";
 import type { AdNetworkDirectorySort } from "@/lib/ad-networks/types";
 
 export type DirectoryNetwork = { slug: string; name: string };
@@ -28,10 +27,7 @@ const sortLabels: Record<AdNetworkDirectorySort, string> = {
   "by-niche": "By niche",
 };
 
-const domainLike = /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#].*)?$/i;
 const cleanQuery = (value: string) => value.trim().slice(0, 100);
-const bareDomain = (text: string) =>
-  (text.replace(/^https?:\/\//i, "").split(/[/?#]/)[0] ?? "").replace(/^www\./i, "").toLowerCase();
 const matches = (network: DirectoryNetwork, needle: string) =>
   network.name.toLowerCase().includes(needle) || network.slug.includes(needle.replace(/\s+/g, "-"));
 
@@ -128,10 +124,6 @@ export function DirectoryBrowser({
     if (!text) return;
     const lower = text.toLowerCase();
     const named = networks.filter((network) => matches(network, lower));
-    if (domainLike.test(text) && !named.length) {
-      router.push(checkerHref(bareDomain(text)));
-      return;
-    }
     const nicheMatch = publishedNiches.find(
       (item) => item.name.toLowerCase() === lower || item.slug === lower,
     );
@@ -237,20 +229,10 @@ export function DirectoryBrowser({
           </NetworkGrid>
           {credit}
         </>
-      ) : domainLike.test(view.q.trim()) ? (
-        <EmptyState
-          action={
-            <Button href={checkerHref(bareDomain(view.q.trim()))} variant="primary">
-              Check {bareDomain(view.q.trim())}
-            </Button>
-          }
-          description="No network has that name. The checker shows which ad networks a site runs."
-          title="Looking for a site?"
-        />
       ) : (
         <EmptyState
           action={<Button onClick={() => update({ q: "" })}>Show all networks</Button>}
-          description="Try a shorter name. To check a site, type its domain and press Enter."
+          description="Try a shorter name."
           title="No networks match that search"
         />
       )}

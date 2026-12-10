@@ -43,7 +43,7 @@ export const sectionBars: Record<string, SectionBar> = {
       { label: "Terms", href: "/terms" },
     ],
   },
-  // The ad networks directory, its niche and stats pages, and the checker tool (site root).
+  // The ad networks directory, its niche pages and the stats page.
   adNetworks: {
     label: "Ad networks",
     href: "/ad-networks",
@@ -51,7 +51,6 @@ export const sectionBars: Record<string, SectionBar> = {
       { label: "Directory", href: "/ad-networks", also: ["/ad-networks/*"] },
       { label: "Niches", href: "/ad-networks/niches", also: ["/ad-networks/niches/*"] },
       { label: "Stats", href: "/ad-networks/stats" },
-      { label: "Checker", href: "/ad-network-checker" },
     ],
   },
 };

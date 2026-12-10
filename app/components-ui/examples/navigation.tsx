@@ -28,7 +28,6 @@ adNetworks: {
     { label: "Directory", href: "/ad-networks", also: ["/ad-networks/*"] },
     { label: "Niches", href: "/ad-networks/niches", also: ["/ad-networks/niches/*"] },
     { label: "Stats", href: "/ad-networks/stats" },
-    { label: "Checker", href: "/ad-network-checker" },
   ],
 },`}
       >
@@ -41,7 +40,6 @@ adNetworks: {
                 { label: "Directory", href: "/components-ui/navigation#directory" },
                 { label: "Niches", href: "/components-ui/navigation#niches" },
                 { label: "Stats", href: "/components-ui/navigation#stats" },
-                { label: "Checker", href: "/components-ui/navigation#checker" },
               ],
             }}
             current="/components-ui/navigation#stats"

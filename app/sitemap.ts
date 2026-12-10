@@ -14,7 +14,6 @@ async function movedSlugs() {
     "ad-networks/niches",
     ...[...niches].map((niche) => `ad-networks/niches/${niche}`),
     "ad-networks/stats",
-    "ad-network-checker",
   ];
 }
 

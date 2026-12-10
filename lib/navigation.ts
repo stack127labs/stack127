@@ -28,7 +28,6 @@ export const mainNav: NavItem[] = [
     label: "Ad networks",
     icon: Network,
     tab: true,
-    also: ["/ad-network-checker"],
   },
   { href: "/labs", label: "Labs", icon: FlaskConical },
 ];

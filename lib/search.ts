@@ -24,12 +24,6 @@ export const searchIndex: SearchEntry[] = [
     kind: "Directory",
     keywords: "adsense mediavine raptive ezoic ads.txt publishers",
   },
-  {
-    title: "Ad network checker",
-    href: "/ad-network-checker",
-    kind: "Tool",
-    keywords: "which ad network does a site use website lookup ads.txt",
-  },
 ];
 
 /** Entries whose title or keywords contain every word typed, best matches first. */
