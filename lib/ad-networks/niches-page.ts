@@ -5,6 +5,7 @@ import { hasAdNetworkNicheCoverage } from "./report.ts";
 import {
   getAdNetworkDomainAgeStrip,
   joiningRules,
+  loadDrShares,
   loadReportMetadata,
   loadSwitches,
   loadTrafficShares,
@@ -125,10 +126,11 @@ export const getAdNetworkNichePageData = memo(
     const all = await getAdNetworkNichesPageData();
     const niche = all.niches.find((row) => row.slug === slug);
     if (!niche) return null;
-    const [sites, traffic, switches, identities, newestRows, recentRows, domain_age_strip] =
+    const [sites, traffic, dr, switches, identities, newestRows, recentRows, domain_age_strip] =
       await Promise.all([
         getAdNetworkSites(defaultAdNetworkSitesQuery(null, niche.slug)),
         loadTrafficShares(slug),
+        loadDrShares(slug),
         loadSwitches(null, slug, asOf),
         loadNetworkIdentities(),
         query<SiteRecord & { network_slug: string }>(
@@ -162,6 +164,7 @@ export const getAdNetworkNichePageData = memo(
       niche,
       sites,
       traffic,
+      dr,
       switches,
       domain_age_strip,
       newest_arrivals: recentRows.rows.map(

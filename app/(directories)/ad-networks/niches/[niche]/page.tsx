@@ -25,6 +25,7 @@ import {
 } from "@/lib/pages/registry";
 import { nicheIntros } from "./content";
 import { type NicheNetworkRow, NicheNetworks } from "./niche-networks";
+import { SizeLists } from "./size-lists";
 
 type Props = { params: Promise<{ niche: string }> };
 
@@ -89,6 +90,7 @@ export default async function AdNetworkNichePage({ params }: Props) {
   });
 
   const sizes = trafficSizeLists(data.traffic);
+  const drSizes = trafficSizeLists(data.dr ?? [], { by: "dr" });
   const moves = switches.slice(0, 6);
 
   return (
@@ -153,27 +155,7 @@ export default async function AdNetworkNichePage({ params }: Props) {
             <h2 className="mb-1 text-xl" id="sizes">
               What do {noun} of each size run?
             </h2>
-            <p className="mb-4 max-w-prose text-sm text-muted">
-              Sites grouped by their place in Chrome's list of the most visited sites. Each site
-              counts once, under its main ad network.
-            </p>
-            <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
-              {sizes.groups.map((group) => (
-                <div className="min-w-0" key={group.key}>
-                  <h3 className="text-sm font-semibold">{group.label}</h3>
-                  <p className="tabular mb-3 font-mono text-xs text-muted">{group.note}</p>
-                  <BarList
-                    max={sizes.max}
-                    rows={group.rows.map((row) => ({
-                      label: row.label,
-                      value: row.value,
-                      display: row.display,
-                      href: `/ad-networks/${row.slug}`,
-                    }))}
-                  />
-                </div>
-              ))}
-            </div>
+            <SizeLists dr={drSizes.groups.length ? drSizes : null} traffic={sizes} />
           </section>
         ) : null}
 

@@ -228,6 +228,8 @@ export type AdNetworkNichePageData = {
   niche: AdNetworkNicheRow;
   sites: AdNetworkSitesResponse;
   traffic: AdNetworkTrafficShare[];
+  /** Sites in each Domain Rating bracket by main network; brackets in DR_BRACKETS. */
+  dr?: AdNetworkTrafficShare[];
   switches: AdNetworkSwitch[];
   newest: (AdNetworkRef & { sites: AdNetworkSiteRow[] })[];
 };

@@ -39,17 +39,34 @@ export function trafficSizeBars(traffic: readonly AdNetworkTrafficShare[], shown
   };
 }
 
+/** Domain Rating brackets for the size lists, in order. Keys match loadDrShares. */
+export const DR_BRACKETS = [
+  { key: "dr-0-10", label: "DR 0–10" },
+  { key: "dr-11-30", label: "DR 11–30" },
+  { key: "dr-31-50", label: "DR 31–50" },
+  { key: "dr-51-plus", label: "DR 51+" },
+] as const;
+
+const drOrder = (key: string) => DR_BRACKETS.findIndex((bracket) => bracket.key === key);
+const drText = (key: string) => DR_BRACKETS.find((bracket) => bracket.key === key)?.label ?? key;
+
 /**
- * Each traffic group's own top networks (`shown` of them), as shares of the group's sites, for
- * BarLists side by side. `max` is the largest share across groups, so every list uses one scale.
+ * Each group's own top networks (`shown` of them), as shares of the group's sites, for BarLists
+ * side by side. `max` is the largest share across groups, so every list uses one scale. Groups
+ * are Chrome traffic groups, or Domain Rating brackets with `by: "dr"`.
  */
-export function trafficSizeLists(traffic: readonly AdNetworkTrafficShare[], shown = 7) {
+export function trafficSizeLists(
+  traffic: readonly AdNetworkTrafficShare[],
+  { shown = 7, by = "traffic" }: { shown?: number; by?: "traffic" | "dr" } = {},
+) {
+  const order = by === "dr" ? drOrder : trafficOrder;
+  const text = by === "dr" ? drText : trafficText;
   const groups = [...traffic]
     .filter((group) => group.sites > 0)
-    .sort((a, b) => trafficOrder(a.traffic_group) - trafficOrder(b.traffic_group))
+    .sort((a, b) => order(a.traffic_group) - order(b.traffic_group))
     .map((group) => ({
       key: group.traffic_group,
-      label: trafficText(group.traffic_group),
+      label: text(group.traffic_group),
       note: `${formatCount(group.sites)} ${group.sites === 1 ? "site" : "sites"}`,
       rows: [...group.networks]
         .sort((a, b) => b.count - a.count)

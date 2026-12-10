@@ -322,3 +322,26 @@ export function joiningRules(networks: AdNetworkRef[]): AdNetworkJoiningRule[] {
       (a, b) => a.amount - b.amount || a.unit.localeCompare(b.unit) || a.slug.localeCompare(b.slug),
     );
 }
+
+/** Each Domain Rating bracket's sites split by their resolved manager network (optionally in one
+ * niche). Same shape as loadTrafficShares; `traffic_group` holds the bracket key (DR_BRACKETS). */
+export const loadDrShares = memo(async (niche: string | null): Promise<AdNetworkTrafficShare[]> => {
+  const [groups, identities] = await Promise.all([
+    query<TrafficManagerGroup>(
+      `
+      with memberships as (${reportMemberships}), publishers as (
+        select p.id,case when p.domain_rating<=10 then 'dr-0-10' when p.domain_rating<=30 then 'dr-11-30'
+          when p.domain_rating<=50 then 'dr-31-50' else 'dr-51-plus' end as traffic_group,
+          jsonb_build_object('manager_domains',p.report_manager_domains) as last_check_evidence
+        from public.ad_network_publishers p
+        where p.domain_rating is not null and ($1::text is null or p.niche=$1)
+      ), records as (select p.traffic_group,${reportManagerEvidence} from memberships m join publishers p on p.id=m.publisher_id)
+      select traffic_group,evidence,manager_relationships,count(*)::int as count
+      from records group by 1,2,3`,
+      [niche],
+    ),
+    queryNetworkIdentities(),
+  ]);
+  // data-gate: rated sites with resolved manager evidence; unrated sites and unknown managers are excluded.
+  return aggregateAdNetworkTrafficShares(groups.rows, identities);
+});
