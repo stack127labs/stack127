@@ -199,8 +199,8 @@ export type StackBarsRow = {
  * groups of different sizes compare by mix. One legend under the bars names the series; a muted
  * series (like "Other") is drawn in a quiet color. Shares of 10% or more are written inside, in
  * #141414, which reads 4.5:1+ on every data color in both themes (worst 4.6:1, light --data-3,
- * -5 and -6). Every share, small ones too, is in each row's screen reader text; the
- * tooltip is extra.
+ * -5 and -6). Every share, small ones too, is in each row's screen reader text; hovering a bar
+ * shows them all in a small card.
  */
 export function StackBars({
   label,
@@ -273,27 +273,47 @@ export function StackBars({
                   )
                   .join(", ")}
               </span>
-              <span
-                aria-hidden
-                className={cx("flex gap-px overflow-hidden rounded-sm", thin ? "h-3" : "h-6")}
-              >
-                {row.values.map((value, index) => {
-                  const share = percent(value, total);
-                  if (share <= 0) return null;
-                  return (
-                    <span
-                      className={cx(
-                        "tabular grid place-items-center overflow-hidden font-mono text-[0.6875rem] font-semibold",
-                        series[index]?.muted ? "text-muted" : "text-accent-contrast",
-                      )}
-                      key={index}
-                      style={{ width: `${share}%`, background: color(index) }}
-                      title={`${series[index]?.label}: ${text(share)}`}
-                    >
-                      {!thin && share >= 10 ? text(share) : null}
-                    </span>
-                  );
-                })}
+              {/* Hovering a bar shows every share in it; screen readers get the line above. */}
+              <span aria-hidden className="group relative block py-1">
+                <span className="pointer-events-none absolute bottom-full left-0 z-10 mb-0.5 hidden flex-col gap-1 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 py-2 text-xs shadow-float group-hover:flex">
+                  {row.label ? (
+                    <span className="mb-0.5 font-medium text-fg">{row.label}</span>
+                  ) : null}
+                  {series.map((item, index) =>
+                    row.values[index] ? (
+                      <span className="flex items-center gap-2" key={item.label}>
+                        <span
+                          className="size-2 shrink-0 rounded-sm"
+                          style={{ background: color(index) }}
+                        />
+                        <span className="flex-1">{item.label}</span>
+                        <span className="tabular pl-3 font-mono text-muted">
+                          {text(percent(row.values[index], total))}
+                        </span>
+                      </span>
+                    ) : null,
+                  )}
+                </span>
+                <span
+                  className={cx("flex gap-px overflow-hidden rounded-sm", thin ? "h-3" : "h-6")}
+                >
+                  {row.values.map((value, index) => {
+                    const share = percent(value, total);
+                    if (share <= 0) return null;
+                    return (
+                      <span
+                        className={cx(
+                          "tabular grid place-items-center overflow-hidden font-mono text-[0.6875rem] font-semibold",
+                          series[index]?.muted ? "text-muted" : "text-accent-contrast",
+                        )}
+                        key={index}
+                        style={{ width: `${share}%`, background: color(index) }}
+                      >
+                        {!thin && share >= 10 ? text(share) : null}
+                      </span>
+                    );
+                  })}
+                </span>
               </span>
               {thin ? (
                 <span className="tabular text-right font-mono text-xs text-muted">
