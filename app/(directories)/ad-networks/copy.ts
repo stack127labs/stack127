@@ -31,10 +31,9 @@ export function nichesCopy(sites: number, niches: number): PageCopy {
 export function statsCopy(sites: number): PageCopy {
   const count = countLabel(sites);
   return {
-    title: `Ad network market share (${year()}): ${count} sites checked`,
-    h1: `Which <mark>ad networks</mark> do ${count} sites actually run?`,
-    description:
-      "See which ad networks sites run most, which are growing or losing sites, and how their sites split by traffic, niche, and platform, from our own checks.",
+    title: `Ad Network Stats (${year()}): What Sites Really Get In`,
+    h1: "What kind of sites does each <mark>ad network</mark> really take?",
+    description: `How big, how old and how strong are the sites each ad network takes? Live stats on traffic, Domain Rating, domain age and platform from ${count} sites.`,
     type: "WebPage",
   };
 }
