@@ -24,10 +24,10 @@ Do these shared pieces once up front so every page built next gets them automati
 - [x] **Clean up `keyboard-shortcuts` directory leftovers (keep the shortcuts tool API):**
   - Restore `/api/shortcuts/` in `proxy.ts` (used by `/shortcuts-cheatsheet-generator`).
   - Remove old `/keyboard-shortcuts` directory references from `scripts/stack127/cache/targets.mjs`, `scripts/stack127/directory-pages/lib.mjs`, and test fixtures.
-- [x] **Add analytics backend & Umami:**
+- [x] **Add analytics backend, Umami, Pragnatics, and Google Analytics consent:**
   - Port `lib/analytics.ts`, `lib/google-analytics.ts`, `app/vitals/core.js/route.ts`, `app/vitals/api/send/route.ts`, and `tests/stack127/analytics.test.mjs`.
-  - Wire the Umami `<script>` into `app/layout.tsx`.
-  - **Open UI decision:** Decide whether to keep Google Analytics (with a minimal cookie consent banner planned in chat first — note `app/(site-pages)/privacy/page.tsx` currently mentions Google Analytics and a consent bar) or stick to cookie-free Umami only.
+  - Wire the Umami `<script>` and cookie-free Pragnatics tag (`https://trace.ravitejaknts.com/p.js`, `data-site="b_5rtBEnnn9kykB5"`, scoped to `stack127.com,www.stack127.com`) into `app/layout.tsx`.
+  - Wire opt-in Google Analytics 4 + Option A corner consent card (`components/shell/analytics-consent.tsx`) and footer `Consent` button in `components/shell/app-shell.tsx`.
 - [x] **Run a plain-HTML Cloudflare static export trial** (`STACK127_BUILD_TARGET=frontend`) on a temporary copy of all 76 built pages:
   - Caught and fixed a duplicate `export const dynamicParams = false` error in `scripts/stack127/frontend/prepare.mjs` (`replaceStaticParameters`), plus omitted `headers`/`redirects` on `output: "export"` in `next.config.ts` to eliminate export warnings.
   - Verified 76/76 exported HTML files pass `inspectIndexingHtml` + exact `stack127-content-revision` tag, `sitemap.xml` (76 URLs), `robots.txt`, `check-static-routes --strict` (0 problems), `inspectAssets` (874 files, 35.5 MB), and `assertNoPrivateCredentials`.
@@ -56,5 +56,5 @@ No shared tool shells or batch building — design and build one page at a time:
 4. Audit OVH and homelab timers/services for any references to retired npm scripts (`keyboard-shortcuts:sync`, `keyboard-shortcuts:check`, `quality`, `stack127:marker-art`, `stack127:icons`, `stack127:content:export`, `predev`) or the old dev port `3333` (new dev port is `3440`).
 5. Open a PR from `redesign` to `main` so CI runs the full plain-HTML build and isolated Cloudflare preview, and verify the preview.
 6. Merge to `main` (triggers migrations, Docker build, OVH Dokploy deploy, Cloudflare static deploy, cache purge, and IndexNow).
-7. Smoke-test live production: pages from each family, `/sitemap.xml`, `/robots.txt`, `/api/health`, `/api/v1/ad-networks/*` + `/api/mcp`, Umami analytics receiving visits, and the cache worker showing green on the automation dashboard.
+7. Smoke-test live production: pages from each family, `/sitemap.xml`, `/robots.txt`, `/api/health`, `/api/v1/ad-networks/*` + `/api/mcp`, Umami + Pragnatics + opt-in GA receiving visits (verify in GA4 admin for `G-ZJNG8SCGE1` that Enhanced Measurement "Page changes based on browser history events" and "Site search" stay off so query strings are never leaked or double-counted), and the cache worker showing green on the automation dashboard.
 8. Clean up: remove the `com.ravitejaknts.stack127ui-dev` LaunchAgent on MacBook Pro and this `stack127UI` checkout once replaced, and ask Teja before updating any docs.

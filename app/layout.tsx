@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { adNetworkSearchEntries } from "@/lib/ad-networks/search";
 import { getUmamiConfig } from "@/lib/analytics";
+import { getGoogleAnalyticsConfig } from "@/lib/google-analytics";
 import { preferencesScript } from "@/lib/preferences";
 import { siteDescription, siteIndexing, siteName, siteUrl } from "@/lib/site";
 import "./globals.css";
@@ -77,6 +78,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // Read when the site is built (once per process, see lib/memo.ts), so search stays static.
   const searchEntries = await adNetworkSearchEntries();
   const umami = getUmamiConfig();
+  const googleAnalytics = getGoogleAnalyticsConfig();
   return (
     <html
       className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable} ${markerFont.variable}`}
@@ -97,9 +99,22 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             src={umami.scriptUrl}
           />
         ) : null}
+        <script
+          data-domains="stack127.com,www.stack127.com"
+          data-exclude-hash="true"
+          data-exclude-search="true"
+          data-site="b_5rtBEnnn9kykB5"
+          defer
+          src="https://trace.ravitejaknts.com/p.js"
+        />
       </head>
       <body>
-        <AppShell searchEntries={searchEntries}>{children}</AppShell>
+        <AppShell
+          googleAnalyticsId={googleAnalytics?.measurementId ?? null}
+          searchEntries={searchEntries}
+        >
+          {children}
+        </AppShell>
       </body>
     </html>
   );

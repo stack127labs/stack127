@@ -4,6 +4,7 @@ import { SearchDialog } from "@/components/ui/search-dialog";
 import { footerNav, mainNav, type NavItem, sitePages } from "@/lib/navigation";
 import type { SearchEntry } from "@/lib/search";
 import { siteName } from "@/lib/site";
+import { AnalyticsConsentButton, GoogleAnalyticsConsent } from "./analytics-consent";
 import { Mark, Wordmark } from "./logo";
 import { MobileMore } from "./mobile-more";
 import { NavLink } from "./nav-link";
@@ -20,10 +21,13 @@ import { ThemeIconButton, ThemeRow } from "./theme-toggle";
 export function AppShell({
   children,
   searchEntries,
+  googleAnalyticsId = null,
 }: {
   children: ReactNode;
   /** Search entries read from data, added to lib/search.ts's own. */
   searchEntries: SearchEntry[];
+  /** Optional Google Analytics measurement ID (strict opt-in via consent card). */
+  googleAnalyticsId?: string | null;
 }) {
   return (
     <>
@@ -38,10 +42,11 @@ export function AppShell({
         <main className={styles.main} id="content">
           {children}
         </main>
-        <SiteFooter />
+        <SiteFooter showAnalyticsConsent={googleAnalyticsId !== null} />
       </div>
       <MobileTabBar />
       <SearchDialog extra={searchEntries} />
+      {googleAnalyticsId ? <GoogleAnalyticsConsent measurementId={googleAnalyticsId} /> : null}
     </>
   );
 }
@@ -130,7 +135,7 @@ function MobileTabBar() {
   );
 }
 
-function SiteFooter() {
+function SiteFooter({ showAnalyticsConsent }: { showAnalyticsConsent: boolean }) {
   return (
     <footer className={styles.siteFooter}>
       <span>
@@ -142,6 +147,7 @@ function SiteFooter() {
             {item.label}
           </Link>
         ))}
+        {showAnalyticsConsent ? <AnalyticsConsentButton /> : null}
       </nav>
     </footer>
   );

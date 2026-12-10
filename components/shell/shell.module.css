@@ -320,10 +320,21 @@
 
 .siteFooter nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 16px;
 }
 
-.siteFooter a:hover {
+.siteFooter button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.siteFooter a:hover,
+.siteFooter button:hover {
   color: var(--text);
 }
 

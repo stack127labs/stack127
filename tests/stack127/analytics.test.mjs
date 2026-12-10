@@ -96,8 +96,45 @@ test("Google Analytics helpers strip query strings, validate IDs, and round-trip
   assert.equal(parseAnalyticsConsent(serializeAnalyticsConsent("granted")), "granted");
   assert.equal(parseAnalyticsConsent(serializeAnalyticsConsent("denied")), "denied");
   assert.equal(parseAnalyticsConsent("{}"), null);
+  assert.equal(buildAnalyticsPageLocation("https://user:pass@stack127.com", "/about"), null);
+  assert.equal(buildAnalyticsPageLocation("javascript://stack127.com", "/about"), null);
+  assert.equal(buildAnalyticsPageReferrer("https://user:pass@example.com/path"), "");
+  assert.equal(buildAnalyticsPageReferrer("javascript:alert(1)"), "");
+  assert.equal(isGoogleAnalyticsCookieName("_ga"), true);
   assert.equal(isGoogleAnalyticsCookieName("_ga_XYZ"), true);
+  assert.equal(isGoogleAnalyticsCookieName("_gid"), true);
+  assert.equal(isGoogleAnalyticsCookieName("_gat"), true);
+  assert.equal(isGoogleAnalyticsCookieName("_gat_gtag_1"), true);
   assert.equal(isGoogleAnalyticsCookieName("session_id"), false);
+});
+
+test("Google Analytics consent card is strict opt-in and wired into layout and footer", () => {
+  const layout = readFileSync(new URL("../../app/layout.tsx", import.meta.url), "utf8");
+  const shell = readFileSync(new URL("../../components/shell/app-shell.tsx", import.meta.url), "utf8");
+  const consent = readFileSync(
+    new URL("../../components/shell/analytics-consent.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(layout, /getGoogleAnalyticsConfig\(\)/);
+  assert.match(layout, /googleAnalyticsId=\{googleAnalytics\?\.measurementId \?\? null\}/);
+  assert.match(
+    layout,
+    /<script[\s\S]*?data-domains="stack127\.com,www\.stack127\.com"[\s\S]*?data-exclude-hash="true"[\s\S]*?data-exclude-search="true"[\s\S]*?data-site="b_5rtBEnnn9kykB5"[\s\S]*?defer[\s\S]*?src="https:\/\/trace\.ravitejaknts\.com\/p\.js"/,
+  );
+  assert.match(shell, /<AnalyticsConsentButton \/>/);
+  assert.match(shell, /<GoogleAnalyticsConsent measurementId=\{googleAnalyticsId\} \/>/);
+
+  // Strict opt-in: gtag script loads only behind shouldLoadTag, ad signals stay denied.
+  assert.match(consent, /\{shouldLoadTag \? \(\s*<Script/s);
+  assert.match(consent, /ad_personalization:\s*"denied"/);
+  assert.match(consent, /ad_storage:\s*"denied"/);
+  assert.match(consent, /ad_user_data:\s*"denied"/);
+  assert.match(consent, /allow_google_signals:\s*false/);
+  assert.match(consent, /allow_ad_personalization_signals:\s*false/);
+  assert.match(consent, /ads_data_redaction",\s*true/);
+  assert.doesNotMatch(consent, /ad_(?:storage|user_data|personalization):\s*"granted"/);
+  assert.doesNotMatch(consent, /useSearchParams/);
 });
 
 test("Umami collection reaches its handler without public page cache-class headers", async () => {
