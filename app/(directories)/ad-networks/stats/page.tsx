@@ -4,6 +4,7 @@ import { ChartColumn } from "@/components/icons";
 import { Page, PageHeader } from "@/components/layout/page";
 import { MarkedTitle, RegistryJsonLd } from "@/components/layout/registry";
 import { BarList, ColumnBars, SplitBars, StackBars } from "@/components/ui/bars";
+import { Prose } from "@/components/ui/content";
 import { PageMeta } from "@/components/ui/page-parts";
 import { Scatter } from "@/components/ui/scatter";
 import { SwitchViews } from "@/components/ui/switch-views";
@@ -26,6 +27,7 @@ import {
   requireDirectoryPage,
 } from "@/lib/pages/registry";
 import { Block } from "./block";
+import Article from "./content/article.mdx";
 
 const path = "/ad-networks/stats";
 
@@ -117,7 +119,7 @@ export default async function AdNetworkStatsPage() {
       <RegistryJsonLd data={structuredData} />
       <PageHeader
         below={<PageMeta updated={page.updated_at} />}
-        description="How the ad networks we track compare, based on the sites that actually run them."
+        description="See how ad networks compare by the size, age and platform of the sites that run them."
         icon={<ChartColumn strokeWidth={2.2} />}
         title={<MarkedTitle title={page.title} />}
       />
@@ -472,6 +474,9 @@ export default async function AdNetworkStatsPage() {
           </Block>
         ) : null}
       </div>
+      <Prose className="mt-16 md:mt-20">
+        <Article />
+      </Prose>
     </Page>
   );
 }
