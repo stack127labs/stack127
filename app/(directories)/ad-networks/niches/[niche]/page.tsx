@@ -19,7 +19,7 @@ import { getAdNetworkNichePageData } from "@/lib/ad-networks/niches-page";
 import { loadReportMetadata } from "@/lib/ad-networks/shared";
 import { toSitesTablePage } from "@/lib/ad-networks/site-format";
 import { trafficSizeLists } from "@/lib/ad-networks/size-bars";
-import { pageMetadata, pageStructuredData, updatedDate } from "@/lib/pages/copy";
+import { pageStructuredData, registryPageMetadata, updatedDate } from "@/lib/pages/copy";
 import { getPublicationState, requirePageState } from "@/lib/pages/registry";
 import { adNetworksCrumb, nicheCopy } from "../../copy";
 import { nicheIntros } from "./content";
@@ -45,7 +45,7 @@ export async function generateMetadata({ params }: Props) {
     getAdNetworkNichePageData(slug),
   ]);
   return data
-    ? pageMetadata(state, nicheCopy(slug, data.niche.name, data.niche.listed))
+    ? registryPageMetadata(state, nicheCopy(slug, data.niche.name, data.niche.listed))
     : { title: "Not found", robots: { index: false } };
 }
 

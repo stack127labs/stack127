@@ -15,7 +15,7 @@ import {
 } from "@/lib/ad-networks/networks";
 import { loadReportMetadata } from "@/lib/ad-networks/shared";
 import { getAdNetworkStatsPageData } from "@/lib/ad-networks/stats-page";
-import { pageMetadata, pageStructuredData, updatedDate } from "@/lib/pages/copy";
+import { pageStructuredData, registryPageMetadata, updatedDate } from "@/lib/pages/copy";
 import { getPublicationState, getPublishedSlugs, requirePageState } from "@/lib/pages/registry";
 import Article from "./content/article.mdx";
 import { adNetworksCrumb, directoryCopy } from "./copy";
@@ -36,7 +36,7 @@ const methodLabel = (key: string) => methodLabels[key] ?? key.replace(/_/g, " ")
 
 export async function generateMetadata() {
   const [state, data] = await Promise.all([getPublicationState(path), getAdNetworkDirectoryData()]);
-  return pageMetadata(state, directoryCopy(data.networks_tracked));
+  return registryPageMetadata(state, directoryCopy(data.networks_tracked));
 }
 
 export default async function AdNetworksPage() {

@@ -10,7 +10,7 @@ import { networkLogo } from "@/lib/ad-networks/logos";
 import { publishedNichePages } from "@/lib/ad-networks/niche-pages";
 import { getAdNetworkNichesPageData } from "@/lib/ad-networks/niches-page";
 import { loadReportMetadata } from "@/lib/ad-networks/shared";
-import { pageMetadata, pageStructuredData, updatedDate } from "@/lib/pages/copy";
+import { pageStructuredData, registryPageMetadata, updatedDate } from "@/lib/pages/copy";
 import { getPublicationState, requirePageState } from "@/lib/pages/registry";
 import { adNetworksCrumb, nichesCopy } from "../copy";
 import Article from "./content/article.mdx";
@@ -29,7 +29,7 @@ export async function generateMetadata() {
     getPublicationState(path),
     getAdNetworkNichesPageData(),
   ]);
-  return pageMetadata(state, nichesCopy(data.classified, data.niches.length));
+  return registryPageMetadata(state, nichesCopy(data.classified, data.niches.length));
 }
 
 export default async function AdNetworkNichesPage() {

@@ -27,7 +27,7 @@ export function countLabel(value: number) {
 }
 
 /** Title, description, canonical, Open Graph, Twitter and robots for a page. */
-export function pageMetadata(state: PublicationState, copy: PageCopy): Metadata {
+export function registryPageMetadata(state: PublicationState, copy: PageCopy): Metadata {
   if (state.kind === "missing") return { title: "Not found", robots: { index: false } };
   const canonical = pathFromSlug(state.kind === "child" ? state.parentSlug : state.slug);
   const image = state.page.cover_image_url ?? "/android-chrome-512x512.png";

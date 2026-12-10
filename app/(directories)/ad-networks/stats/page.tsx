@@ -21,7 +21,7 @@ import {
   type PairRow,
   PLATFORM_MIN_SITES,
 } from "@/lib/ad-networks/stats-charts";
-import { pageMetadata, pageStructuredData, updatedDate } from "@/lib/pages/copy";
+import { pageStructuredData, registryPageMetadata, updatedDate } from "@/lib/pages/copy";
 import { getPublicationState, requirePageState } from "@/lib/pages/registry";
 import { adNetworksCrumb, statsCopy } from "../copy";
 import { Block } from "./block";
@@ -78,7 +78,7 @@ const liveSites = (counts: { sites: number }[]) => counts.reduce((sum, row) => s
 
 export async function generateMetadata() {
   const [state, stacking] = await Promise.all([getPublicationState(path), getStacking()]);
-  return pageMetadata(state, statsCopy(liveSites(stacking.counts)));
+  return registryPageMetadata(state, statsCopy(liveSites(stacking.counts)));
 }
 
 // Rebuilt one chart at a time (dev-space/stats-tracker.md).
