@@ -11,9 +11,30 @@ export function pageRoute(file) {
 
 export function replaceStaticParameters(source, parameters, file) {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const existing = tree.statements.find(statement => ts.isFunctionDeclaration(statement) && statement.name?.text === "generateStaticParams");
-  if (existing) source = source.slice(0, existing.getFullStart()) + source.slice(existing.end);
-  if (/export\s+const\s+generateStaticParams/.test(source)) throw new Error(`Review the static parameter declaration in ${file}`);
+  const removals = [];
+  for (const statement of tree.statements) {
+    if (ts.isFunctionDeclaration(statement) && statement.name?.text === "generateStaticParams") {
+      removals.push(statement);
+      continue;
+    }
+    if (ts.isVariableStatement(statement)) {
+      const names = statement.declarationList.declarations
+        .map(declaration => ts.isIdentifier(declaration.name) ? declaration.name.text : null);
+      if (names.includes("generateStaticParams")) {
+        throw new Error(`Review the static parameter declaration in ${file}`);
+      }
+      if (names.includes("dynamicParams")) {
+        const exported = statement.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword);
+        if (!exported || statement.declarationList.declarations.length !== 1) {
+          throw new Error(`Review the dynamicParams declaration in ${file}`);
+        }
+        removals.push(statement);
+      }
+    }
+  }
+  for (const statement of removals.sort((a, b) => b.getFullStart() - a.getFullStart())) {
+    source = source.slice(0, statement.getFullStart()) + source.slice(statement.end);
+  }
   return `${source}\nexport const dynamicParams = false;\nexport function generateStaticParams() { return ${JSON.stringify(parameters)}; }\n`;
 }
 

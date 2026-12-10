@@ -16,6 +16,7 @@
       "!scripts/indie-hacker-apps",
       "!scripts/drive-reliability",
       "!scripts/stack127",
+      "!public",
       "!supabase",
       "!tests",
       "!lib/domain/data",

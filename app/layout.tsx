@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { adNetworkSearchEntries } from "@/lib/ad-networks/search";
+import { getUmamiConfig } from "@/lib/analytics";
 import { preferencesScript } from "@/lib/preferences";
 import { siteDescription, siteIndexing, siteName, siteUrl } from "@/lib/site";
 import "./globals.css";
@@ -54,6 +55,7 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon-48x48.png", sizes: "48x48", type: "image/png" },
       { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
       { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
     ],
@@ -74,6 +76,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Read when the site is built (once per process, see lib/memo.ts), so search stays static.
   const searchEntries = await adNetworkSearchEntries();
+  const umami = getUmamiConfig();
   return (
     <html
       className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable} ${markerFont.variable}`}
@@ -85,6 +88,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: preferencesScript }} />
+        {umami ? (
+          <script
+            data-domains="stack127.com,www.stack127.com"
+            data-exclude-search="true"
+            data-website-id={umami.websiteId}
+            defer
+            src={umami.scriptUrl}
+          />
+        ) : null}
       </head>
       <body>
         <AppShell searchEntries={searchEntries}>{children}</AppShell>

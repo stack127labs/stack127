@@ -29,6 +29,9 @@ export async function buildFrontend({ output, environment = process.env } = {}) 
   if (!output) throw new Error("--output is required.");
   const sha = environment.STACK127_RELEASE_SHA || environment.STACK127_BUILD_SHA || environment.GITHUB_SHA;
   staticHeaders(sha);
+  if (process.env.STACK127_BUILD_TARGET === "frontend" || environment.STACK127_BUILD_TARGET === "frontend") {
+    throw new Error("Unset STACK127_BUILD_TARGET before running build.mjs so Next redirects load cleanly.");
+  }
   const pool = new pg.Pool({ connectionString: environment.DATABASE_POOLER_URL || environment.DATABASE_URL, max: 1, connectionTimeoutMillis: 15000 });
   const target = await mkdtemp(path.join(os.tmpdir(), "stack127-frontend-"));
   try {
@@ -46,6 +49,9 @@ export async function buildFrontend({ output, environment = process.env } = {}) 
     const before = await revisions();
     const loadConfig = loadNextConfig.default ?? loadNextConfig;
     const config = await loadConfig("phase-production-build", process.cwd());
+    if (typeof config.redirects !== "function") {
+      throw new Error("next.config.ts must export redirects() when loading static export redirects.");
+    }
     const redirects = await config.redirects();
     await prepareFrontend(process.cwd(), target, pages);
     // Use the copied Next runtime so rendering shares its request context.

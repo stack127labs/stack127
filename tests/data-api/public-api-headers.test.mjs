@@ -89,6 +89,7 @@ test("every public API keeps proxy cache and SEO headers, with and without queri
       "/api/dns/lookup",
       "/api/domain/lookup",
       "/api/ip-asn-lookup",
+      "/api/shortcuts/vscode",
     ]),
   ];
   assert.ok(discovered.length >= 5, `expected at least 5 active public API routes, got ${discovered.length}`);
@@ -115,7 +116,7 @@ test("every public API keeps proxy cache and SEO headers, with and without queri
       }
     }
   }
-  // Removed /api/shortcuts namespace must return 404.
-  const removed = await exportsObj.proxy(new NextRequest("https://stack127.com/api/shortcuts/vscode"));
-  assert.equal(removed.status, 404);
+  // Unknown API namespaces must return 404.
+  const unknown = await exportsObj.proxy(new NextRequest("https://stack127.com/api/unknown-tool/test"));
+  assert.equal(unknown.status, 404);
 });

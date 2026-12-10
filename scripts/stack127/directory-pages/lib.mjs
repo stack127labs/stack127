@@ -10,10 +10,3 @@ export async function insertDirectoryPageIfMissing(client, row) {
   `, [row.slug, row.title, row.card_name ?? null, row.card_description ?? null]);
   return result.rowCount;
 }
-
-export function keyboardShortcutPageCopy(app) {
-  return {
-    slug: `keyboard-shortcuts/${app.slug}`,
-    title: `<mark>${app.name}</mark> keyboard shortcuts`,
-  };
-}

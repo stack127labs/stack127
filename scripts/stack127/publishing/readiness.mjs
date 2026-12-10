@@ -1,5 +1,6 @@
 import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { validateCardKey } from '../card-keys.mjs';
 import { validateToolMarkdown } from '../tool-pages/validate-markdown.mjs';
 
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -19,7 +20,7 @@ export async function repositoryFile(relative, root = process.cwd()) {
 }
 
 export function routeMatches(file, slug) {
-  const parts = file.split('/').slice(2, -1).filter(part => !part.startsWith('('));
+  const parts = file.split('/').slice(1, -1).filter(part => !part.startsWith('('));
   const pattern = parts.map(part => {
     if (/^\[\[\.\.\.[^\]]+\]\]$/.test(part)) return '(?:[^/]+(?:/[^/]+)*)?';
     if (/^\[\.\.\.[^\]]+\]$/.test(part)) return '[^/]+(?:/[^/]+)*';
@@ -66,12 +67,10 @@ export async function freezeRequirements(requirements, state, root = process.cwd
 export async function checkRepositoryRequirements(requirements, state, root = process.cwd()) {
   onlyKeys(requirements, ['route', 'assets', 'checks', 'records', 'smoke'], 'Frozen requirements');
   const group = { tool: '(tools)', catalog: '(catalogs)', directory: '(directories)', course: '(courses)' }[state.family];
-  if (typeof requirements.route !== 'string' || !requirements.route.startsWith(`app/(site)/${group}/`) || !requirements.route.endsWith('/page.tsx') || !routeMatches(requirements.route, state.slug)) {
+  if (typeof requirements.route !== 'string' || !requirements.route.startsWith(`app/${group}/`) || !requirements.route.endsWith('/page.tsx') || !routeMatches(requirements.route, state.slug)) {
     throw new Error(`Route does not match ${state.family} /${state.slug}`);
   }
   await repositoryFile(requirements.route, root);
-  const layout = path.posix.join(path.posix.dirname(requirements.route), 'layout.tsx');
-  if (!(await readFile(await repositoryFile(layout, root), 'utf8')).includes('registryLayout')) throw new Error(`Route needs a registry layout: ${state.slug}`);
   if (!Array.isArray(requirements.assets) || !Array.isArray(requirements.checks) || !Array.isArray(requirements.smoke)) throw new Error('Frozen requirements need assets, checks, and smoke arrays');
   for (const asset of requirements.assets) await repositoryFile(asset, root);
   for (const check of [...requirements.checks, ...(requirements.records?.checks ?? [])]) {
@@ -97,30 +96,18 @@ export async function checkRepositoryRequirements(requirements, state, root = pr
       const markdown = Object.fromEntries(Object.entries(state.content).filter(([key, value]) => key.endsWith('_markdown') && typeof value === 'string'));
       validateToolMarkdown(markdown, { repositoryRoot: root });
     }
-    const keys = async (file, name) => {
-      const source = await readFile(await repositoryFile(file, root), 'utf8');
-      const entries = source.match(new RegExp(`\\bconst ${name}\\s*:[^=]+=[ \\t\\r\\n]*\\{([\\s\\S]*?)^\\s*\\};`, 'm'))?.[1];
-      if (entries === undefined) throw new Error(`Cannot read ${name} registry in ${file}`);
-      return new Set([...entries.matchAll(/^\s*(?:["']([a-z0-9-]+)["']|([a-z0-9]+(?:-[a-z0-9]+)*))\s*:/gm)]
-        .map(match => match[1] ?? match[2]));
-    };
-    const iconKeys = await keys('lib/card-icons.ts', 'icons');
-    const artKeys = await keys('lib/card-art.ts', 'art');
-    const icon = state.content.card_icon_key;
-    const art = [state.content.card_art_key];
-    if (['directory','course'].includes(state.family) && state.registry.is_published) {
-      const source = await readFile(await repositoryFile('lib/page-registry-helpers.ts', root), 'utf8');
-      const homeSlugs = source.match(/\bexport const homePageSlugs\s*=\s*\[([\s\S]*?)\] as const;/)?.[1];
-      if (homeSlugs === undefined) throw new Error('Cannot read homepage slugs in lib/page-registry-helpers.ts');
-      const isHomePage = [...homeSlugs.matchAll(/["']([^"']+)["']/g)].some(match => match[1] === state.slug);
-      if (isHomePage && (icon == null || art.some(key => key == null))) {
-        throw new Error(`Homepage ${state.family} ${state.slug} requires registered card_icon_key and card_art_key`);
+    const nullable = ['directory', 'course'].includes(state.family);
+    for (const field of ['card_icon_key', 'card_art_key']) {
+      const value = state.content[field];
+      if (value == null) {
+        if (!nullable) throw new Error(`Missing icon or card art key for ${state.slug}`);
+      } else {
+        try {
+          validateCardKey(field, value);
+        } catch {
+          throw new Error(`Invalid icon or card art key for ${state.slug}`);
+        }
       }
-    }
-    const nullable = ['directory','course'].includes(state.family);
-    if ((!nullable || icon != null) && !iconKeys.has(icon)
-      || art.some(key => (!nullable || key != null) && !artKeys.has(key))) {
-      throw new Error(`Unregistered icon or card art for ${state.slug}`);
     }
   }
 }

@@ -1,0 +1,60 @@
+# Stack127 redesign migration plan
+
+Plan for turning `stack127UI` (`redesign`) into the complete drop-in replacement for `stack127` (`main`), keeping the new minimal dashboard design and the working backend without bringing over old docs or old UI.
+
+Tracker for individual pages: `dev-space/page-tracker.md` (328 pages left to build: 547 missing minus 219 removed `keyboard-shortcuts` directory pages).
+
+## Step 1 — Shared foundation cleanup (before building more pages)
+
+Do these shared pieces once up front so every page built next gets them automatically:
+
+- [x] **Commit and push Part 1 backend port** (`d4b4b248` on `origin/redesign`: `Dockerfile`, `proxy.ts`, `next.config.ts`, 232 Supabase migrations + cache worker, core APIs `/api/health`, `/api/cache/*`, `/api/v1/ad-networks/*`, `/api/mcp/*`, active background scripts, core backend tests, GitHub workflows).
+- [x] **Add the hidden `stack127-content-revision` meta tag** to every published page:
+  - Select `row_updated_at` in `lib/pages/registry.ts`.
+  - Emit `<meta name="stack127-content-revision" content="...">` automatically in `registryPageMetadata` (`lib/pages/copy.ts`) for all directory and tool pages.
+  - Emit it on the 5 site pages (`/`, `/about`, `/labs`, `/privacy`, `/terms`) via `lib/metadata.ts` + `getPublishedPage`, and respect their registry `is_published`/`is_indexable` flags in `app/sitemap.ts`.
+- [x] **Keep and simplify page-publish scripts** (`scripts/stack127/publishing/readiness.mjs`, `verify.mjs`):
+  - Drop checks for old `app/(site)/` nesting, `registryLayout`, `lib/card-icons.ts`, `lib/card-art.ts`, and `lib/page-registry-helpers.ts`.
+  - Match `stack127UI`'s route groups (`app/(tools)/`, `app/(directories)/`, `app/(catalogs)/`, `app/(courses)/`).
+  - Port and run the publishing unit tests (`tests/stack127/page-publishing.test.mjs`, `tests/stack127/page-publishing-database.test.mjs`).
+- [x] **Copy missing files into `public/`:**
+  - `public/7429684c3cfae61217e08e819cb1db05.txt` (IndexNow verification key)
+  - `public/favicon-48x48.png`
+  - `public/brand/`
+- [x] **Clean up `keyboard-shortcuts` directory leftovers (keep the shortcuts tool API):**
+  - Restore `/api/shortcuts/` in `proxy.ts` (used by `/shortcuts-cheatsheet-generator`).
+  - Remove old `/keyboard-shortcuts` directory references from `scripts/stack127/cache/targets.mjs`, `scripts/stack127/directory-pages/lib.mjs`, and test fixtures.
+- [x] **Add analytics backend & Umami:**
+  - Port `lib/analytics.ts`, `lib/google-analytics.ts`, `app/vitals/core.js/route.ts`, `app/vitals/api/send/route.ts`, and `tests/stack127/analytics.test.mjs`.
+  - Wire the Umami `<script>` into `app/layout.tsx`.
+  - **Open UI decision:** Decide whether to keep Google Analytics (with a minimal cookie consent banner planned in chat first — note `app/(site-pages)/privacy/page.tsx` currently mentions Google Analytics and a consent bar) or stick to cookie-free Umami only.
+- [x] **Run a plain-HTML Cloudflare static export trial** (`STACK127_BUILD_TARGET=frontend`) on a temporary copy of all 76 built pages:
+  - Caught and fixed a duplicate `export const dynamicParams = false` error in `scripts/stack127/frontend/prepare.mjs` (`replaceStaticParameters`), plus omitted `headers`/`redirects` on `output: "export"` in `next.config.ts` to eliminate export warnings.
+  - Verified 76/76 exported HTML files pass `inspectIndexingHtml` + exact `stack127-content-revision` tag, `sitemap.xml` (76 URLs), `robots.txt`, `check-static-routes --strict` (0 problems), `inspectAssets` (874 files, 35.5 MB), and `assertNoPrivateCredentials`.
+
+## Step 2 — Build remaining pages one at a time
+
+No shared tool shells or batch building — design and build one page at a time:
+
+1. Plan inputs, outputs, and 2–3 minimal dashboard UI options in chat first.
+2. Bring over that page's backend from `stack127` (`lib/`, API route, packages, images in `public/`, tests).
+3. Use `registryPageMetadata` so published state, indexing, canonical, and `stack127-content-revision` come from `stack127_pages`.
+4. Wire sitemap (`app/sitemap.ts`), site search, section bar (`lib/section-bars.ts`), cache tags in `proxy.ts`, cache verifier in `app/api/cache/refresh/route.ts` (for directory APIs), and `dev-space/page-tracker.md`.
+5. If it is a brand-new page with no row in `stack127_pages`, create its row.
+6. Run `npm run check`, `npm run test`, `npm run build`, show live screenshots, and run a separate `reviewer` pass before committing/pushing.
+
+### Still to come with their pages
+- 20 remaining API routes: `dns` (7), `domain` (4), `app-directories` (2), `resource-planner` (2), `self-host-apps` (2), `cli-apps` (1), `ip-asn` (1), `shortcuts` (1, for `/shortcuts-cheatsheet-generator`).
+- Remaining tool-specific npm packages (`dns-packet`, `@namefi/dnssec-audit`, `pdf-lib`, `pdfjs-dist`, `@zxing/library`, `bwip-js`, `yaml`, etc.).
+- Directory/course image folders in `public/` (`launch-directories/`, `platform-fees/`, `indie-hacker-apps/`, `course-images/`).
+
+## Step 3 — Final cutover (only after all pages are built)
+
+1. **Decide on the 219 removed `keyboard-shortcuts` URLs:** return `404` or redirect to `/shortcuts-cheatsheet-generator`, then unpublish their rows in `stack127_pages` (otherwise the static export fails).
+2. Confirm every published row in `stack127_pages` has a built page in `stack127UI` and restore strict `stack127-content-revision` enforcement in `app/api/cache/refresh/route.ts`.
+3. Set `SITE_INDEXING=true` for production in Infisical **and** pass `SITE_INDEXING: "true"` in `.github/workflows/stack127-frontend-refresh.yml`, `.github/workflows/stack127-release-e2e.yml`, and `Dockerfile` (or flip `siteIndexing` default to `true` at cutover — without it every page outputs `noindex`).
+4. Audit OVH and homelab timers/services for any references to retired npm scripts (`keyboard-shortcuts:sync`, `keyboard-shortcuts:check`, `quality`, `stack127:marker-art`, `stack127:icons`, `stack127:content:export`, `predev`) or the old dev port `3333` (new dev port is `3440`).
+5. Open a PR from `redesign` to `main` so CI runs the full plain-HTML build and isolated Cloudflare preview, and verify the preview.
+6. Merge to `main` (triggers migrations, Docker build, OVH Dokploy deploy, Cloudflare static deploy, cache purge, and IndexNow).
+7. Smoke-test live production: pages from each family, `/sitemap.xml`, `/robots.txt`, `/api/health`, `/api/v1/ad-networks/*` + `/api/mcp`, Umami analytics receiving visits, and the cache worker showing green on the automation dashboard.
+8. Clean up: remove the `com.ravitejaknts.stack127ui-dev` LaunchAgent on MacBook Pro and this `stack127UI` checkout once replaced, and ask Teja before updating any docs.

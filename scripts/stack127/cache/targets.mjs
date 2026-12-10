@@ -67,8 +67,6 @@ export function targetsForEvents(events, catalogSlugs = [], toolSlugs = []) {
           addPage("/launch-directories/compare");
         }
       }
-      // Child headings inherit these parent directory icons.
-      if (slug === "keyboard-shortcuts") edgeTags.add("keyboard-shortcuts-catalog");
       if (slug === "ad-networks" || slug.startsWith("ad-networks/") || slug === "ad-network-checker") {
         edgeTags.add("ad-networks-catalog");
         addPage("/api/ad-networks/sites", false);

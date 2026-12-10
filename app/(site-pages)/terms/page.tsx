@@ -1,15 +1,18 @@
 import { siteHeroTermsArt } from "@/art/site--hero-terms";
 import { InfoPage } from "@/components/layout/info-page";
-import { pageMetadata } from "@/lib/metadata";
+import { requireSitePage, sitePageMetadata } from "@/lib/metadata";
 
-export const metadata = pageMetadata({
-  fullTitle: "Terms and conditions to use stack127",
-  description:
-    "Read the terms for using stack127 tools, directories, reference pages, and courses, including acceptable use, information accuracy, and third-party resources.",
-  path: "/terms",
-});
+export function generateMetadata() {
+  return sitePageMetadata({
+    fullTitle: "Terms and conditions to use stack127",
+    description:
+      "Read the terms for using stack127 tools, directories, reference pages, and courses, including acceptable use, information accuracy, and third-party resources.",
+    path: "/terms",
+  });
+}
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  await requireSitePage("/terms");
   return (
     <InfoPage
       art={siteHeroTermsArt}

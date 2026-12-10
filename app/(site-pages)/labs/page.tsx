@@ -1,15 +1,18 @@
 import { Page, PageHeader } from "@/components/layout/page";
 import { Placeholder } from "@/components/layout/placeholder";
-import { pageMetadata } from "@/lib/metadata";
+import { requireSitePage, sitePageMetadata } from "@/lib/metadata";
 
-export const metadata = pageMetadata({
-  title: "Labs",
-  description: "Placeholder for the labs section.",
-  path: "/labs",
-});
+export function generateMetadata() {
+  return sitePageMetadata({
+    title: "Labs",
+    description: "Placeholder for the labs section.",
+    path: "/labs",
+  });
+}
 
 // Layout preview: full-width page (wide tables, charts).
-export default function LabsPage() {
+export default async function LabsPage() {
+  await requireSitePage("/labs");
   return (
     <Page width="full">
       <PageHeader title="Labs" description="Full-width page." />

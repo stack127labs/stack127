@@ -4,10 +4,10 @@ import { mkdtemp, mkdir, readFile, writeFile, rm, symlink } from "node:fs/promis
 import path from "node:path";
 import os from "node:os";
 import { inspectAssets, assertNoPrivateCredentials, routeParameters, freeFileSizeLimit } from "../../scripts/stack127/frontend/assets.mjs";
-import { prepareFrontend } from "../../scripts/stack127/frontend/prepare.mjs";
+import { prepareFrontend, replaceStaticParameters } from "../../scripts/stack127/frontend/prepare.mjs";
 import { activateFrontend } from "../../scripts/stack127/frontend/cloudflare.mjs";
 import { verifyFrontend } from "../../scripts/stack127/frontend/deploy.mjs";
-import { readFrontendSourceRevisions } from "../../scripts/stack127/frontend/build.mjs";
+import { buildFrontend, readFrontendSourceRevisions } from "../../scripts/stack127/frontend/build.mjs";
 
 async function temporary(t) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "stack127-static-test-"));
@@ -43,6 +43,35 @@ test("export contains published pages and registry-selected dynamic parameters",
   assert.deepEqual(routeParameters("/platform-fees/[section]", [{ slug: "platform-fees/payments", page_family: "directory" }, { slug: "unrelated", page_family: "directory" }]), [{ section: "payments" }]);
   const launchPages = [{ slug: "launch-directories/uneed", page_family: "directory" }, { slug: "launch-directories/compare", page_family: "directory" }];
   assert.deepEqual(routeParameters("/launch-directories/[slug]", launchPages, new Set(["/launch-directories/compare"])), [{ slug: "uneed" }]);
+});
+
+test("replaceStaticParameters strips existing generateStaticParams and dynamicParams exports", () => {
+  const original = `export async function generateStaticParams() {
+  return [{ slug: "old" }];
+}
+export const dynamicParams = false;
+export default function Page() { return null; }
+`;
+  const replaced = replaceStaticParameters(original, [{ slug: "mediavine" }], "app/(directories)/ad-networks/[slug]/page.tsx");
+  assert.equal((replaced.match(/export const dynamicParams\b/g) ?? []).length, 1);
+  assert.equal((replaced.match(/generateStaticParams/g) ?? []).length, 1);
+  assert.match(replaced, /return \[\{"slug":"mediavine"\}\]/);
+  assert.throws(() => replaceStaticParameters("const dynamicParams = true;\nexport default function Page() {}", [], "page.tsx"), /dynamicParams/);
+  assert.throws(() => replaceStaticParameters("export const generateStaticParams = () => [];\n", [], "page.tsx"), /static parameter/);
+});
+
+test("buildFrontend refuses to run when STACK127_BUILD_TARGET=frontend is already set", async () => {
+  await assert.rejects(
+    buildFrontend({
+      output: "/tmp/unused",
+      environment: {
+        GITHUB_ACTIONS: "true",
+        STACK127_RELEASE_SHA: "a".repeat(40),
+        STACK127_BUILD_TARGET: "frontend",
+      },
+    }),
+    /Unset STACK127_BUILD_TARGET/,
+  );
 });
 
 test("static upload rejects missing pages, oversized assets, symlinks and private credentials", async t => {

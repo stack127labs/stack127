@@ -1,16 +1,19 @@
 import Link from "next/link";
 import { siteHeroAboutArt } from "@/art/site--hero-about";
 import { InfoPage } from "@/components/layout/info-page";
-import { pageMetadata } from "@/lib/metadata";
+import { requireSitePage, sitePageMetadata } from "@/lib/metadata";
 
-export const metadata = pageMetadata({
-  fullTitle: "About stack127",
-  description:
-    "Meet the person behind stack127 and see the tools, directories, references, and courses built for indie hackers, solo developers, and digital creators.",
-  path: "/about",
-});
+export function generateMetadata() {
+  return sitePageMetadata({
+    fullTitle: "About stack127",
+    description:
+      "Meet the person behind stack127 and see the tools, directories, references, and courses built for indie hackers, solo developers, and digital creators.",
+    path: "/about",
+  });
+}
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  await requireSitePage("/about");
   return (
     <InfoPage
       art={siteHeroAboutArt}

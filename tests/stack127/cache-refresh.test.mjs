@@ -78,10 +78,10 @@ test("a failed public refresh cannot be acknowledged as a successful update", as
 });
 
 test("directory copy changes invalidate the page reader and homepage cards", () => {
-  const targets = targetsForEvents([{ entity_type: "page", slug: "keyboard-shortcuts/vscode" }]);
-  assert.ok(targets.nextTags.includes("stack127-directory-page:keyboard-shortcuts/vscode"));
+  const targets = targetsForEvents([{ entity_type: "page", slug: "launch-directories/product-hunt" }]);
+  assert.ok(targets.nextTags.includes("stack127-directory-page:launch-directories/product-hunt"));
   assert.ok(targets.nextTags.includes("stack127-home-pages"));
-  assert.ok(targets.paths.includes("/keyboard-shortcuts/vscode"));
+  assert.ok(targets.paths.includes("/launch-directories/product-hunt"));
   assert.ok(targets.paths.includes("/"));
 });
 

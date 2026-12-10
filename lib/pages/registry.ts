@@ -17,6 +17,7 @@ export type RegistryPage = {
   is_indexable: boolean;
   published_at: string;
   updated_at: string;
+  row_updated_at: string;
   cover_image_url: string | null;
 };
 
@@ -25,21 +26,23 @@ export type PublicationState =
   | { kind: "child"; index: false; page: RegistryPage; parentSlug: string; slug: string }
   | { kind: "missing"; slug: string };
 
-type Row = Omit<RegistryPage, "published_at" | "updated_at"> & {
+type Row = Omit<RegistryPage, "published_at" | "updated_at" | "row_updated_at"> & {
   published_at: Date | string;
   updated_at: Date | string;
+  row_updated_at: Date | string;
 };
 
 const iso = (value: Date | string) => new Date(value).toISOString();
 
 const select = `
-  select slug, is_published, is_indexable, published_at, updated_at, cover_image_url
+  select slug, is_published, is_indexable, published_at, updated_at, row_updated_at, cover_image_url
   from public.stack127_pages`;
 
 const toPage = (row: Row): RegistryPage => ({
   ...row,
   published_at: iso(row.published_at),
   updated_at: iso(row.updated_at),
+  row_updated_at: iso(row.row_updated_at),
 });
 
 /** One registry row by slug, published or not. */

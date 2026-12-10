@@ -3,13 +3,19 @@ import { listAdNetworks } from "@/lib/ad-networks/networks";
 import { publishedNichePages } from "@/lib/ad-networks/niche-pages";
 import { loadReportMetadata } from "@/lib/ad-networks/shared";
 import { allNav, sitePages } from "@/lib/navigation";
-import { getSitemapPages } from "@/lib/pages/registry";
+import { getSitemapPages, pathFromSlug } from "@/lib/pages/registry";
 import { absoluteUrl } from "@/lib/site";
+
+export const dynamic = "force-static";
+export const revalidate = false;
+
+const siteSlugs = ["", "about", "labs", "privacy", "terms"];
 
 /** stack127 pages moved over so far. Listed only while the registry has them published and indexable. */
 async function movedSlugs() {
   const [networks, niches] = await Promise.all([listAdNetworks(), publishedNichePages()]);
   return [
+    ...siteSlugs,
     "ad-networks",
     ...networks.map((network) => `ad-networks/${network.slug}`),
     "ad-networks/niches",
@@ -22,8 +28,16 @@ async function movedSlugs() {
 }
 
 /** A data page's last change: its registry date, or its data's last check when newer. Network
- * pages use their own network's check; the rest use the whole market's. */
+ * pages use their own network's check; the rest of the ad-network section uses the whole market's. */
 async function lastChange(slug: string, stored: string) {
+  if (
+    slug !== "ad-networks" &&
+    !slug.startsWith("ad-networks/") &&
+    slug !== "ad-network-checker" &&
+    slug !== "ad-network-requirements-checker"
+  ) {
+    return stored;
+  }
   const network = /^ad-networks\/(?!niches$|stats$)([^/]+)$/.exec(slug)?.[1] ?? null;
   const report = await loadReportMetadata(network);
   return [stored, report.updated_at]
@@ -45,7 +59,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
   const dates = await Promise.all(registry.map((page) => lastChange(page.slug, page.updated_at)));
   registry.forEach((page, index) => {
-    const href = `/${page.slug}`;
+    const href = pathFromSlug(page.slug);
     entries.set(href, { url: absoluteUrl(href), lastModified: dates[index] });
   });
   return [...entries.values()];

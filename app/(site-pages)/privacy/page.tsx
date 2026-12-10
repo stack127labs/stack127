@@ -1,15 +1,18 @@
 import { siteHeroPrivacyArt } from "@/art/site--hero-privacy";
 import { InfoPage } from "@/components/layout/info-page";
-import { pageMetadata } from "@/lib/metadata";
+import { requireSitePage, sitePageMetadata } from "@/lib/metadata";
 
-export const metadata = pageMetadata({
-  fullTitle: "Privacy policy of stack127",
-  description:
-    "Read how stack127 handles server logs, Cloudflare traffic, self-hosted analytics, contact email, and third-party links.",
-  path: "/privacy",
-});
+export function generateMetadata() {
+  return sitePageMetadata({
+    fullTitle: "Privacy policy of stack127",
+    description:
+      "Read how stack127 handles server logs, Cloudflare traffic, self-hosted analytics, contact email, and third-party links.",
+    path: "/privacy",
+  });
+}
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  await requireSitePage("/privacy");
   return (
     <InfoPage
       art={siteHeroPrivacyArt}

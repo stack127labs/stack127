@@ -49,6 +49,7 @@ export function registryPageMetadata(state: PublicationState, copy: PageCopy): M
       description: copy.description,
       images: [image],
     },
+    other: { "stack127-content-revision": state.page.row_updated_at },
     // Only a page the registry marks not indexable says so; the site-wide switch is in the layout.
     ...(state.index ? {} : { robots: { index: false, follow: true } }),
   };
