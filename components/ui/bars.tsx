@@ -57,8 +57,12 @@ export function BarList({
       )}
     </span>
   );
+  // The ": " keeps "Ezoic: 37%" apart for readers of the text; the eye uses the gap.
   const display = (row: BarListRow) => (
-    <span className="tabular relative shrink-0 font-mono text-xs text-muted">{row.display}</span>
+    <span className="tabular relative shrink-0 font-mono text-xs text-muted">
+      <span className="sr-only">: </span>
+      {row.display}
+    </span>
   );
 
   if (look === "fill")
@@ -300,6 +304,7 @@ export function StackBars({
   series,
   rows,
   look = "default",
+  displayLabel,
   className,
 }: {
   /** What the chart shows, in one sentence. Read by screen readers. */
@@ -310,9 +315,14 @@ export function StackBars({
   /** "thin": slim bars with no shares inside and a `display` number on the right, for long
    * lists such as one row per network. */
   look?: "default" | "thin";
+  /** What the thin look's `display` number is, for readers of the text: "in the top 1M". */
+  displayLabel?: string;
   className?: string;
 }) {
   const thin = look === "thin";
+  // A single bar has no rows to compare, so its legend carries the shares.
+  const single = rows.length === 1;
+  const singleTotal = single ? rows[0].values.reduce((sum, value) => sum + value, 0) : 0;
   // Data colors 1 to 7 in order; a muted series is grey.
   const color = (index: number) =>
     series[index]?.color ??
@@ -358,6 +368,7 @@ export function StackBars({
                 </span>
               ) : null}
               <span className="sr-only">
+                {row.label ? ": " : ""}
                 {series
                   .flatMap((item, index) =>
                     row.values[index]
@@ -365,6 +376,7 @@ export function StackBars({
                       : [],
                   )
                   .join(", ")}
+                {thin && row.display ? `. ${displayLabel ?? "Total"}: ${row.display}.` : "."}
               </span>
               {/* Hovering a bar shows every share in it; screen readers get the line above. */}
               <span aria-hidden className="group relative block py-1">
@@ -409,7 +421,7 @@ export function StackBars({
                 </span>
               </span>
               {thin ? (
-                <span className="tabular text-right font-mono text-xs text-muted">
+                <span aria-hidden className="tabular text-right font-mono text-xs text-muted">
                   {row.display}
                 </span>
               ) : null}
@@ -422,6 +434,11 @@ export function StackBars({
           <li className="flex items-center gap-1.5" key={item.label}>
             <span className="size-2.5 rounded-sm" style={{ background: color(index) }} />
             {item.label}
+            {single ? (
+              <span className="tabular font-mono text-xs">
+                {text(percent(rows[0].values[index] ?? 0, singleTotal))}
+              </span>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -489,7 +506,7 @@ export function SplitBars({
                 row.label
               )}
               <span className="sr-only">
-                : {series[0]} {row.left}, {series[1]} {row.right},
+                : {series[0]} {row.left}, {series[1]} {row.right}, net {row.display}.
               </span>
             </span>
             <span aria-hidden className="flex h-3 justify-end border-r border-line-strong">
@@ -504,7 +521,9 @@ export function SplitBars({
                 style={{ width: width(row.right) }}
               />
             </span>
-            <span className="tabular text-right font-mono text-xs text-muted">{row.display}</span>
+            <span aria-hidden className="tabular text-right font-mono text-xs text-muted">
+              {row.display}
+            </span>
           </li>
         ))}
       </ul>

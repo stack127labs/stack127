@@ -123,7 +123,6 @@ export default async function AdNetworksPage() {
     ),
   ].filter(Boolean);
   const methods = stats.verification_methods.filter((row) => row.count > 0);
-  const methodTotal = methods.reduce((sum, row) => sum + row.count, 0);
 
   const year = new Date().getUTCFullYear();
   const intro = data.listed ? (
@@ -176,7 +175,7 @@ export default async function AdNetworksPage() {
               label="How each site's ad network link is confirmed"
               rows={[{ label: "", values: methods.map((row) => row.count) }]}
               series={methods.map((row) => ({
-                label: `${methodLabel(row.key)} ${formatPercent((row.count / methodTotal) * 100)}`,
+                label: methodLabel(row.key),
               }))}
             />
           ) : null}

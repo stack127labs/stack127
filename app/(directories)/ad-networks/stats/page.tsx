@@ -58,8 +58,8 @@ const namedOnScatter = new Set([
 // Sites by how many tracked networks they run: one quiet, then stronger for more.
 const stackSeries = [
   { label: "1 network", muted: true },
-  { label: "2", color: "var(--accent-text)" },
-  { label: "3", color: "var(--data-2)" },
+  { label: "2 networks", color: "var(--accent-text)" },
+  { label: "3 networks", color: "var(--data-2)" },
   { label: "4 or more", color: "var(--data-4)" },
 ];
 
@@ -170,6 +170,7 @@ export default async function AdNetworkStatsPage() {
           >
             <StackBars
               label="Share of each network's managed sites in each Chrome rank group"
+              displayLabel="In Chrome's top 1M"
               look="thin"
               rows={ladder.map((row) => ({
                 label: shortNetworkName(row.name),
@@ -417,10 +418,7 @@ export default async function AdNetworkStatsPage() {
                       values: [1, 2, 3, 4].map((networks) => sitesRunning(networks)),
                     },
                   ]}
-                  series={stackSeries.map((series, index) => ({
-                    ...series,
-                    label: `${series.label} ${formatPercent((sitesRunning(index + 1) / stackTotal) * 100)}`,
-                  }))}
+                  series={stackSeries}
                 />
                 <SwitchViews
                   className="mt-8"
