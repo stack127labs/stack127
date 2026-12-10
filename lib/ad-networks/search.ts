@@ -18,6 +18,7 @@ export async function adNetworkSearchEntries(): Promise<SearchEntry[]> {
     "ad-networks/niches",
     "ad-networks/stats",
     "ad-network-checker",
+    "ad-network-requirements-checker",
     ...nicheSlugs,
   ]);
   const networkEntries = networks.flatMap((network) => {
@@ -47,6 +48,7 @@ export async function adNetworkSearchEntries(): Promise<SearchEntry[]> {
   const index = published.has("ad-networks/niches") ? "Ad networks by niche" : null;
   const stats = published.has("ad-networks/stats") ? "Ad network stats" : null;
   const checker = published.has("ad-network-checker");
+  const requirements = published.has("ad-network-requirements-checker");
   return [
     ...networkEntries,
     ...(index
@@ -77,6 +79,17 @@ export async function adNetworkSearchEntries(): Promise<SearchEntry[]> {
             href: "/ad-network-checker",
             kind: "Tool",
             keywords: "check site domain lookup which ad network ads.txt manager",
+          },
+        ]
+      : []),
+    ...(requirements
+      ? [
+          {
+            title: "Ad network requirements",
+            href: "/ad-network-requirements-checker",
+            kind: "Tool",
+            keywords:
+              "requirements eligibility qualify minimum traffic pageviews tier 1 ad network finder",
           },
         ]
       : []),
