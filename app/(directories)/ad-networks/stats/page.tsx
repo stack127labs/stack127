@@ -119,7 +119,7 @@ export default async function AdNetworkStatsPage() {
       <RegistryJsonLd data={structuredData} />
       <PageHeader
         below={<PageMeta updated={page.updated_at} />}
-        description="See how ad networks compare by the size, age and platform of the sites that run them."
+        description="I read the ads.txt file and ad code of every site here, so these charts show who each network really works with, not who it says it wants. Use them to see where a site like yours fits before you apply."
         icon={<ChartColumn strokeWidth={2.2} />}
         title={<MarkedTitle title={page.title} />}
       />
