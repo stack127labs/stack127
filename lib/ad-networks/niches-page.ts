@@ -13,7 +13,6 @@ import {
 } from "./shared.ts";
 import { defaultAdNetworkSitesQuery, getAdNetworkSites } from "./sites.ts";
 import {
-  iso,
   loadNetworkIdentities,
   memo,
   PUBLIC_AD_NETWORKS,
@@ -167,13 +166,6 @@ export const getAdNetworkNichePageData = memo(
       dr,
       switches,
       domain_age_strip,
-      newest_arrivals: recentRows.rows.map(
-        ({ first_confirmed_at, arrived_network, ...record }) => ({
-          site: toSite(record, identities),
-          network: arrived_network,
-          observed_at: iso(first_confirmed_at) ?? first_confirmed_at,
-        }),
-      ),
       newest_sites: recentRows.rows.map(
         ({ first_confirmed_at, arrived_network: _, ...record }) => ({
           ...toSite(record, identities),

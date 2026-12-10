@@ -1,7 +1,9 @@
 "use client";
 
-import { BarList, ColumnBars, StackBars } from "@/components/ui/bars";
+import { BarList, ColumnBars, SplitBars, StackBars } from "@/components/ui/bars";
 import { Chart } from "@/components/ui/chart";
+import { Scatter } from "@/components/ui/scatter";
+import { SwitchViews } from "@/components/ui/switch-views";
 import { Example } from "../gallery";
 
 const months = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -126,6 +128,120 @@ export function ChartsExamples() {
             { label: "Mediavine" },
             { label: "Ezoic" },
             { label: "Other", muted: true },
+          ]}
+        />
+      </Example>
+      <Example
+        components={["ColumnBars"]}
+        note="The dense look fits many columns, such as one per year: no numbers above the columns, a tick only where you set one, a card on hover, and a dashed reference line such as the average. Every column is still a sentence in the HTML."
+        source="components/ui/bars.tsx"
+        title="Many columns"
+        usage={`<ColumnBars look="dense" max={60} reference={{ value: 36, label: "All sites 36%" }} items={[{ label: "Registered 2020", tick: "2020", value: 25, display: "25% managed", details: ["2,624 of 10,367 sites"] }, …]} />`}
+      >
+        <ColumnBars
+          className="max-w-3xl"
+          height={140}
+          items={[48, 44, 47, 42, 38, 35, 30, 25, 24, 28, 27, 37, 36].map((value, index) => ({
+            label: `Registered ${2014 + index}`,
+            tick: (2014 + index) % 5 === 0 ? String(2014 + index) : undefined,
+            value,
+            display: `${value}% managed`,
+            highlight: value < 36,
+          }))}
+          label="Share of sites with a manager, by the year their domain was registered"
+          look="dense"
+          max={60}
+          reference={{ value: 36, label: "All sites 36%" }}
+        />
+      </Example>
+      <Example
+        components={["SplitBars"]}
+        note="Two bars per row, back to back from a middle line: what went out on the left, what came in on the right, on one scale. The number on the right is usually the net change. HTML, no JavaScript."
+        source="components/ui/bars.tsx"
+        title="Back-to-back bars"
+        usage={`<SplitBars label="Sites that left and joined each network" series={["Left", "Joined"]} rows={[{ label: "Network A", left: 86, right: 101, display: "+15" }, …]} />`}
+      >
+        <SplitBars
+          className="max-w-xl"
+          label="Sites that left and joined each network in the last 30 days"
+          rows={[
+            { label: "Network A", left: 399, right: 115, display: "-284" },
+            { label: "Network B", left: 86, right: 101, display: "+15" },
+            { label: "Network C", left: 31, right: 45, display: "+14" },
+            { label: "Network D", left: 29, right: 27, display: "-2" },
+          ]}
+          series={["Left", "Joined"]}
+        />
+      </Example>
+      <Example
+        components={["Scatter"]}
+        note="Bubbles placed by two numbers and sized by a third, with a few names written beside them and a card on hover or keyboard focus. Names pick a side that stays off other bubbles. Every point is a sentence in the HTML. Show the same data as a list on phones."
+        source="components/ui/scatter.tsx"
+        title="Bubble scatter"
+        usage={`<Scatter label="…" xMax={30} yMax={80} xTicks={…} yTicks={…} xTitle="Median domain age" yTitle="Median DR" points={[{ key: "a", name: "Network A", x: 10.4, y: 32, size: 8465, labelled: true, details: ["10.4 years old", "DR 32"] }, …]} />`}
+      >
+        <Scatter
+          className="max-w-3xl"
+          corners={{ low: "Starter", high: "Established" }}
+          height={260}
+          label="Median domain age and Domain Rating of each network's sites"
+          points={[
+            { key: "a", name: "Network A", x: 4.3, y: 7, size: 6666, labelled: true },
+            { key: "b", name: "Network B", x: 10.4, y: 32, size: 8465, labelled: true },
+            { key: "c", name: "Network C", x: 11.5, y: 38, size: 6916, labelled: true },
+            { key: "d", name: "Network D", x: 18.9, y: 63, size: 511, labelled: true },
+            { key: "e", name: "Network E", x: 13.7, y: 44, size: 1149 },
+          ].map((point) => ({
+            ...point,
+            details: [
+              `${point.x} years old`,
+              `DR ${point.y}`,
+              `${point.size.toLocaleString("en-US")} sites`,
+            ],
+          }))}
+          xMax={25}
+          xTicks={[0, 5, 10, 15, 20, 25].map((value) => ({ value, label: `${value}y` }))}
+          xTitle="Median domain age"
+          yMax={80}
+          yTicks={[0, 20, 40, 60, 80].map((value) => ({ value, label: String(value) }))}
+          yTitle="Median DR"
+        />
+      </Example>
+      <Example
+        components={["SwitchViews"]}
+        note="A small segmented switch over two to four views of the same thing. Every view stays in the page's HTML, so search engines and agents read all of them; the switch only hides the others."
+        source="components/ui/switch-views.tsx"
+        title="Switch between views"
+        usage={`<SwitchViews label="Show pairs" views={[{ value: "all", label: "All pairs", content: <BarList … /> }, { value: "no-adsense", label: "Without AdSense", content: <BarList … /> }]} />`}
+      >
+        <SwitchViews
+          className="max-w-md"
+          label="Show pairs"
+          views={[
+            {
+              value: "all",
+              label: "All pairs",
+              content: (
+                <BarList
+                  rows={[
+                    { label: "Network A + AdSense", value: 2293, display: "2,293" },
+                    { label: "AdSense + Network B", value: 830, display: "830" },
+                  ]}
+                />
+              ),
+            },
+            {
+              value: "other",
+              label: "Without AdSense",
+              content: (
+                <BarList
+                  rows={[
+                    { label: "Network C + Network D", value: 53, display: "53" },
+                    { label: "Network E + Network F", value: 46, display: "46" },
+                  ]}
+                />
+              ),
+            },
           ]}
         />
       </Example>

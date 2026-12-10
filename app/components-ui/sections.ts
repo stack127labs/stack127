@@ -82,9 +82,17 @@ export const gallerySections: GallerySection[] = [
     slug: "charts",
     label: "Charts",
     description:
-      "Line, area, bar and donut charts in the site's colors, and small HTML bar charts.",
+      "Line, area, bar and donut charts in the site's colors, small HTML bar charts, a bubble scatter, and a view switch.",
     icon: ChartColumn,
-    components: ["Chart", "BarList", "ColumnBars", "StackBars"],
+    components: [
+      "Chart",
+      "BarList",
+      "ColumnBars",
+      "StackBars",
+      "SplitBars",
+      "Scatter",
+      "SwitchViews",
+    ],
   },
   {
     slug: "content",

@@ -44,7 +44,6 @@ const namedOnScatter = new Set([
   "ezoic",
   "mediavine",
   "raptive",
-  "newor-media",
   "freestar",
   "aditude",
   "opti-digital",
@@ -159,8 +158,9 @@ export default async function AdNetworkStatsPage() {
                   in the top 1M.
                 </p>
                 <p>
-                  Not ranked means a site isn't on that list, not that it has no traffic. Networks
-                  with fewer than {REACH_MIN_SITES} managed sites are left out.
+                  Not ranked means a site isn't on that list, not that it has no traffic. Sites I
+                  haven't checked yet, and networks with fewer than {REACH_MIN_SITES} managed sites,
+                  are left out.
                 </p>
               </>
             }

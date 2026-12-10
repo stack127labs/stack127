@@ -135,7 +135,7 @@ export function Scatter({
                 </span>
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 flex-col gap-0.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 py-2 text-xs shadow-float group-hover:flex"
+                  className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 flex-col gap-0.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 py-2 text-xs shadow-float group-focus-within:flex group-hover:flex"
                 >
                   <span className="font-medium text-fg">{point.name}</span>
                   {point.details.map((detail) => (

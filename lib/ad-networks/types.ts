@@ -142,11 +142,6 @@ export type AdNetworkMovementPeriod = {
   left: number;
   net: number;
 };
-export type AdNetworkArrival = {
-  site: AdNetworkSiteRow;
-  network: AdNetworkRef;
-  observed_at: string;
-};
 /** One network's Domain Rating summary over its rated listed sites. */
 export type AdNetworkDomainRatingSummary = AdNetworkRef &
   AhrefsAttribution & {
@@ -223,7 +218,6 @@ export type AdNetworkNichesPageData = {
 };
 export type AdNetworkNichePageData = {
   domain_age_strip?: AdNetworkDomainAgeStrip | null;
-  newest_arrivals?: AdNetworkArrival[];
   newest_sites: (AdNetworkSiteRow & { first_confirmed_at: string })[];
   niche: AdNetworkNicheRow;
   sites: AdNetworkSitesResponse;

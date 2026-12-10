@@ -8,13 +8,13 @@ import { StackBars } from "@/components/ui/bars";
 import { Prose } from "@/components/ui/content";
 import { PageMeta } from "@/components/ui/page-parts";
 import { formatCount, formatPercent } from "@/lib/ad-networks/format";
+import { getFreshness } from "@/lib/ad-networks/freshness";
 import { networkLogo } from "@/lib/ad-networks/logos";
 import {
   getAdNetworkDirectoryCardFacts,
   getAdNetworkDirectoryData,
 } from "@/lib/ad-networks/networks";
 import { loadReportMetadata } from "@/lib/ad-networks/shared";
-import { getAdNetworkStatsPageData } from "@/lib/ad-networks/stats-page";
 import { pageStructuredData, registryPageMetadata, updatedDate } from "@/lib/pages/copy";
 import { getPublicationState, getPublishedSlugs, requirePageState } from "@/lib/pages/registry";
 import Article from "./content/article.mdx";
@@ -32,19 +32,17 @@ const methodLabels: Record<string, string> = {
 };
 const methodLabel = (key: string) => methodLabels[key] ?? key.replace(/_/g, " ");
 
-// A real confirmed site, shown as an example the search box can check.
-
 export async function generateMetadata() {
   const [state, data] = await Promise.all([getPublicationState(path), getAdNetworkDirectoryData()]);
   return registryPageMetadata(state, directoryCopy(data.networks_tracked, data.listed));
 }
 
 export default async function AdNetworksPage() {
-  const [state, data, cardFacts, stats, report] = await Promise.all([
+  const [state, data, cardFacts, freshness, report] = await Promise.all([
     requirePageState(path),
     getAdNetworkDirectoryData(),
     getAdNetworkDirectoryCardFacts(),
-    getAdNetworkStatsPageData(),
+    getFreshness(),
     loadReportMetadata(null),
   ]);
   const copy = directoryCopy(data.networks_tracked, data.listed);
@@ -98,8 +96,7 @@ export default async function AdNetworksPage() {
   ];
 
   // How fresh is this data? One sentence of the numbers we have, then how links are confirmed.
-  const { checked_share: checked, new_last_week: newSites } = stats.freshness;
-  const live = stats.confirmed_share;
+  const { checkedShare: checked, confirmedShare: live, newLastWeek: newSites } = freshness;
   const facts = [
     checked === null && live === null ? null : checked !== null && live !== null ? (
       <Fragment key="checked">
@@ -122,7 +119,7 @@ export default async function AdNetworksPage() {
       </Fragment>
     ),
   ].filter(Boolean);
-  const methods = stats.verification_methods.filter((row) => row.count > 0);
+  const methods = report.verification_methods.filter((row) => row.count > 0);
 
   const year = new Date().getUTCFullYear();
   const intro = data.listed ? (

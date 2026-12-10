@@ -35,7 +35,7 @@ export function Block({
       <p aria-hidden className="tabular mb-2 font-mono text-xs text-faint">
         {String(number).padStart(2, "0")}
       </p>
-      <h2 className="mb-2 text-xl text-balance" id={id}>
+      <h2 className="mb-2 scroll-mt-24 text-xl text-balance" id={id}>
         {title}
       </h2>
       {layout === "wide" ? null : (
@@ -45,10 +45,7 @@ export function Block({
   );
 
   return (
-    <section
-      aria-labelledby={id}
-      className={cx("scroll-mt-24 border-t border-line pt-8 md:pt-10", className)}
-    >
+    <section aria-labelledby={id} className={cx("border-t border-line pt-8 md:pt-10", className)}>
       {layout === "wide" ? (
         <div className="mb-6 grid gap-x-12 gap-y-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
           {head}

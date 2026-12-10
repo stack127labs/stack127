@@ -70,20 +70,30 @@ export type PlatformList = {
 
 /** Each platform with enough managed sites, biggest first, with its top managers. */
 export const getPlatformLists = memo(async (): Promise<PlatformList[]> => {
-  const result = await query<{ platform: string; slug: string; name: string; sites: number }>(
+  // Grouping sets give each network's sites per platform, and (slug null) each platform's own
+  // count of distinct sites, so a site with two managers counts once in the total.
+  const result = await query<{
+    platform: string;
+    slug: string | null;
+    name: string | null;
+    sites: number;
+  }>(
     `select p.platform,n.slug,n.name,count(distinct p.id)::int as sites
     from ${PUBLIC_RELATIONSHIPS} r join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id
     join public.ad_network_publishers p on p.id=r.publisher_id
     where r.status in ('confirmed','stale') and r.relationship_type='primary_or_exclusive_manager'
       and p.platform is not null
-    group by 1,2,3`,
+    group by grouping sets ((p.platform,n.slug,n.name),(p.platform))`,
   );
   const byPlatform = new Map<string, PlatformList>();
   for (const row of result.rows) {
     const list = byPlatform.get(row.platform) ?? { platform: row.platform, sites: 0, rows: [] };
-    list.sites += row.sites;
-    list.rows.push({ slug: row.slug, name: row.name, sites: row.sites });
     byPlatform.set(row.platform, list);
+    if (row.slug === null || row.name === null) {
+      list.sites = row.sites;
+      continue;
+    }
+    list.rows.push({ slug: row.slug, name: row.name, sites: row.sites });
   }
   return [...byPlatform.values()]
     .filter((list) => list.sites >= PLATFORM_MIN_SITES)

@@ -36,8 +36,8 @@ const matches = (network: DirectoryNetwork, needle: string) =>
  * search engines and visitors without JavaScript see the whole list. A shared link's `?q=`,
  * `?sort=` and `?niche=` are applied in the browser after the page loads.
  *
- * Typing filters the cards. Enter on a domain opens the checker, on a niche's name opens its
- * page, and on a name that matches one network opens that network.
+ * Typing filters the cards. Enter on a niche's name opens its page, and on a name that matches
+ * one network opens that network.
  */
 export function DirectoryBrowser({
   cards,

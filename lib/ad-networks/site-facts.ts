@@ -1,5 +1,5 @@
 // Manager resolution, ported from stack127's lib/ad-network-site-facts.mjs.
-// Pure functions: the site rows, the checker and the reports all resolve managers the same way.
+// Pure functions: the site rows and the reports resolve managers the same way.
 import type { AdNetworkCount, AdNetworkRef } from "./types.ts";
 
 export type NetworkIdentity = { slug: string; name: string; manager_domains: string[] };
