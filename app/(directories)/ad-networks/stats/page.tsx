@@ -34,22 +34,8 @@ const monthLabel = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   timeZone: "UTC",
 });
-const weekLabel = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
 const day = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
 const href = (slug: string) => `/ad-networks/${slug}`;
-
-/** How we confirmed each link, in words. Keys come from the verifier. */
-const methodLabels: Record<string, string> = {
-  ads_txt_managerdomain: "ads.txt MANAGERDOMAIN line",
-  ads_txt_and_adsense_account: "ads.txt and AdSense account",
-  ads_txt_and_page_signature: "ads.txt and page ad setup",
-  page_signature: "Page ad setup only",
-};
-const methodLabel = (key: string) => methodLabels[key] ?? key.replace(/_/g, " ");
 
 /** Month-end counts of the biggest networks, on the dates every line has. */
 function shareOverTime(history: AdNetworkStatsPageData["history"]) {
@@ -123,25 +109,6 @@ export default async function AdNetworkStatsPage() {
 
   const ads = data.ads_txt_metrics;
   const fileTop = Math.max(0, ...data.ads_txt.file_sizes.map((row) => row.count));
-
-  // How fresh is this data?
-  const fresh = data.freshness;
-  const freshNumbers: Stat[] = [
-    ...(fresh.checked_share === null
-      ? []
-      : [{ label: "Checked in the last 7 days", value: formatPercent(fresh.checked_share) }]),
-    ...(data.confirmed_share === null
-      ? []
-      : [{ label: "Confirmed live", value: `${data.confirmed_share.toFixed(1)}%` }]),
-    ...(fresh.new_last_week === null
-      ? []
-      : [{ label: "New sites last week", value: formatCount(fresh.new_last_week) }]),
-  ];
-  const weeks = fresh.weekly;
-  const fromChecker = weeks.reduce((sum, row) => sum + row.checker, 0);
-  const weekTotal = weeks.reduce((sum, row) => sum + row.discovered + row.checker, 0);
-  const methods = data.verification_methods;
-  const methodTotal = methods.reduce((sum, row) => sum + row.count, 0);
 
   const compare = [
     rules.length > 1 ? (
@@ -395,47 +362,6 @@ export default async function AdNetworkStatsPage() {
                 </Panel>
               </PanelGrid>
             ) : null}
-          </Section>
-        ) : null}
-
-        {freshNumbers.length || weeks.length || methods.length ? (
-          <Section id="freshness" title="How fresh is this data?">
-            {freshNumbers.length ? <Stats items={freshNumbers} minWidth="8rem" /> : null}
-            <PanelGrid layout="grid">
-              {/* data-gate: real new-site observations with a source for each site fill the weeks. */}
-              {weeks.length ? (
-                <Panel title="New sites per week">
-                  <ColumnBars
-                    height={120}
-                    items={weeks.map((row, index) => ({
-                      label: `Week of ${weekLabel.format(day(row.week))}`,
-                      tick: weekLabel.format(day(row.week)),
-                      value: row.discovered + row.checker,
-                      display: formatCount(row.discovered + row.checker),
-                      highlight: index === weeks.length - 1,
-                    }))}
-                    label="New sites added to the directory each week"
-                  />
-                  <PanelNote>
-                    {fromChecker
-                      ? `${formatCount(fromChecker)} of ${formatCount(weekTotal)} came from people using the checker; the rest from our scans.`
-                      : "All found by our scans; none came from the checker."}
-                  </PanelNote>
-                </Panel>
-              ) : null}
-              {methods.length ? (
-                <Panel title="How each link is confirmed">
-                  <BarList
-                    rows={methods.map((row) => ({
-                      label: methodLabel(row.key),
-                      value: row.count,
-                      display: `${formatPercent(methodTotal ? (row.count / methodTotal) * 100 : 0)} · ${formatCount(row.count)}`,
-                    }))}
-                  />
-                  <PanelNote>A site with two networks has two links.</PanelNote>
-                </Panel>
-              ) : null}
-            </PanelGrid>
           </Section>
         ) : null}
       </div>

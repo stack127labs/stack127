@@ -1,16 +1,19 @@
+import { Fragment } from "react";
 import { AhrefsCredit } from "@/components/ad-networks/ahrefs-credit";
 import { NetworkCard } from "@/components/ad-networks/network-card";
 import { CategoryIcon } from "@/components/icons/category";
 import { Page, PageHeader } from "@/components/layout/page";
 import { MarkedTitle, RegistryJsonLd } from "@/components/layout/registry";
+import { StackBars } from "@/components/ui/bars";
 import { Prose } from "@/components/ui/content";
 import { PageMeta } from "@/components/ui/page-parts";
-import { formatCount } from "@/lib/ad-networks/format";
+import { formatCount, formatPercent } from "@/lib/ad-networks/format";
 import { networkLogo } from "@/lib/ad-networks/logos";
 import {
   getAdNetworkDirectoryCardFacts,
   getAdNetworkDirectoryData,
 } from "@/lib/ad-networks/networks";
+import { getAdNetworkStatsPageData } from "@/lib/ad-networks/stats-page";
 import {
   getPublicationState,
   getPublishedSlugs,
@@ -24,6 +27,15 @@ import { DirectoryBrowser, type DirectoryNiche } from "./directory-browser";
 
 const path = "/ad-networks";
 
+/** How we confirmed each link, in words. Keys come from the verifier. */
+const methodLabels: Record<string, string> = {
+  ads_txt_managerdomain: "ads.txt MANAGERDOMAIN line",
+  ads_txt_and_adsense_account: "ads.txt + AdSense account",
+  ads_txt_and_page_signature: "ads.txt + page ad setup",
+  page_signature: "Page ad setup only",
+};
+const methodLabel = (key: string) => methodLabels[key] ?? key.replace(/_/g, " ");
+
 // A real confirmed site, shown as an example the search box can check.
 
 export function generateMetadata() {
@@ -31,11 +43,12 @@ export function generateMetadata() {
 }
 
 export default async function AdNetworksPage() {
-  const [page, state, data, cardFacts] = await Promise.all([
+  const [page, state, data, cardFacts, stats] = await Promise.all([
     requireDirectoryPage("ad-networks"),
     getPublicationState(path),
     getAdNetworkDirectoryData(),
     getAdNetworkDirectoryCardFacts(),
+    getAdNetworkStatsPageData(),
   ]);
 
   // data-gate: by_niche fills once niche coverage passes; until then the By niche sort, niche
@@ -87,6 +100,34 @@ export default async function AdNetworksPage() {
       : []),
   ];
 
+  // How fresh is this data? One sentence of the numbers we have, then how links are confirmed.
+  const { checked_share: checked, new_last_week: newSites } = stats.freshness;
+  const live = stats.confirmed_share;
+  const facts = [
+    checked === null && live === null ? null : checked !== null && live !== null ? (
+      <Fragment key="checked">
+        We checked <strong>{formatPercent(checked)}</strong> of these sites in the last 7 days, and{" "}
+        <strong>{live.toFixed(1)}%</strong> are confirmed live.
+      </Fragment>
+    ) : checked !== null ? (
+      <Fragment key="checked">
+        We checked <strong>{formatPercent(checked)}</strong> of these sites in the last 7 days.
+      </Fragment>
+    ) : (
+      <Fragment key="checked">
+        <strong>{live?.toFixed(1)}%</strong> of these sites are confirmed live.
+      </Fragment>
+    ),
+    newSites === null ? null : (
+      <Fragment key="new">
+        {" "}
+        Last week we found <strong>{formatCount(newSites)}</strong> new sites.
+      </Fragment>
+    ),
+  ].filter(Boolean);
+  const methods = stats.verification_methods.filter((row) => row.count > 0);
+  const methodTotal = methods.reduce((sum, row) => sum + row.count, 0);
+
   const year = currentText("[year]");
   const intro = data.listed ? (
     <>
@@ -127,6 +168,23 @@ export default async function AdNetworksPage() {
       <Prose className="mt-14 md:mt-16">
         <Article sites={formatCount(data.listed)} />
       </Prose>
+      {facts.length || methods.length ? (
+        <section aria-labelledby="freshness" className="mt-12 max-w-prose">
+          <h2 className="mb-3 text-xl" id="freshness">
+            How fresh is this data?
+          </h2>
+          {facts.length ? <p className="mb-5 text-pretty">{facts}</p> : null}
+          {methods.length ? (
+            <StackBars
+              label="How each site's ad network link is confirmed"
+              rows={[{ label: "", values: methods.map((row) => row.count) }]}
+              series={methods.map((row) => ({
+                label: `${methodLabel(row.key)} ${formatPercent((row.count / methodTotal) * 100)}`,
+              }))}
+            />
+          ) : null}
+        </section>
+      ) : null}
     </Page>
   );
 }

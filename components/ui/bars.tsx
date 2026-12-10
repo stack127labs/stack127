@@ -181,7 +181,7 @@ export function ColumnBars({
 }
 
 export type StackBarsRow = {
-  /** The group, such as "Top 10k". */
+  /** The group, such as "Top 10k". Empty for a single bar with no label column. */
   label: string;
   /** A few words under the label, such as "77 sites". */
   note?: string;
@@ -223,15 +223,22 @@ export function StackBars({
           const total = row.values.reduce((sum, value) => sum + value, 0);
           return (
             <li
-              className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3"
+              className={cx(
+                "grid items-center gap-3",
+                row.label ? "grid-cols-[6.5rem_minmax(0,1fr)]" : "grid-cols-1",
+              )}
               key={row.label}
             >
-              <span className="flex flex-col leading-tight">
-                <span className="text-sm">{row.label}</span>
-                {row.note ? (
-                  <span className="tabular font-mono text-[0.6875rem] text-faint">{row.note}</span>
-                ) : null}
-              </span>
+              {row.label ? (
+                <span className="flex flex-col leading-tight">
+                  <span className="text-sm">{row.label}</span>
+                  {row.note ? (
+                    <span className="tabular font-mono text-[0.6875rem] text-faint">
+                      {row.note}
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
               <span className="sr-only">
                 {series
                   .flatMap((item, index) =>
