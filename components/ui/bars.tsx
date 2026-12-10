@@ -187,6 +187,10 @@ export type StackBarsRow = {
   note?: string;
   /** One value per series, in the order of `series`. Drawn as shares of the row's total. */
   values: number[];
+  /** Links the label. */
+  href?: string;
+  /** A number on the right, such as the row's headline share. Thin look only. */
+  display?: string;
 };
 
 /**
@@ -202,36 +206,57 @@ export function StackBars({
   label,
   series,
   rows,
+  look = "default",
   className,
 }: {
   /** What the chart shows, in one sentence. Read by screen readers. */
   label: string;
-  series: { label: string; muted?: boolean }[];
+  /** `color` overrides the data color, for series that are steps of one scale. */
+  series: { label: string; muted?: boolean; color?: string }[];
   rows: StackBarsRow[];
+  /** "thin": slim bars with no shares inside and a `display` number on the right, for long
+   * lists such as one row per network. */
+  look?: "default" | "thin";
   className?: string;
 }) {
+  const thin = look === "thin";
   // Data colors 1 to 7 in order; a muted series is grey.
   const color = (index: number) =>
-    series[index]?.muted ? "var(--surface-2)" : `var(--data-${(index % 7) + 1})`;
+    series[index]?.color ??
+    (series[index]?.muted ? "var(--surface-2)" : `var(--data-${(index % 7) + 1})`);
   const percent = (value: number, total: number) => (total ? (value / total) * 100 : 0);
   const text = (share: number) => (share > 0 && share < 1 ? "<1%" : `${Math.round(share)}%`);
   return (
     <figure className={cx("m-0 flex flex-col gap-3", className)}>
       <figcaption className="sr-only">{label}</figcaption>
-      <ul className="flex flex-col gap-2.5">
+      <ul className={cx("flex flex-col", thin ? "gap-1.5" : "gap-2.5")}>
         {rows.map((row) => {
           const total = row.values.reduce((sum, value) => sum + value, 0);
           return (
             <li
               className={cx(
                 "grid items-center gap-3",
-                row.label ? "grid-cols-[6.5rem_minmax(0,1fr)]" : "grid-cols-1",
+                thin
+                  ? "grid-cols-[minmax(6rem,10rem)_minmax(0,1fr)_2.75rem] max-sm:grid-cols-[6.5rem_minmax(0,1fr)_2.5rem]"
+                  : row.label
+                    ? "grid-cols-[6.5rem_minmax(0,1fr)]"
+                    : "grid-cols-1",
               )}
               key={row.label}
             >
               {row.label ? (
-                <span className="flex flex-col leading-tight">
-                  <span className="text-sm">{row.label}</span>
+                <span className="flex min-w-0 flex-col leading-tight">
+                  {row.href ? (
+                    <Link
+                      className="truncate text-sm text-fg hover:underline hover:underline-offset-3"
+                      href={row.href}
+                      prefetch={false}
+                    >
+                      {row.label}
+                    </Link>
+                  ) : (
+                    <span className="truncate text-sm">{row.label}</span>
+                  )}
                   {row.note ? (
                     <span className="tabular font-mono text-[0.6875rem] text-faint">
                       {row.note}
@@ -248,7 +273,10 @@ export function StackBars({
                   )
                   .join(", ")}
               </span>
-              <span aria-hidden className="flex h-6 gap-px overflow-hidden rounded-sm">
+              <span
+                aria-hidden
+                className={cx("flex gap-px overflow-hidden rounded-sm", thin ? "h-3" : "h-6")}
+              >
                 {row.values.map((value, index) => {
                   const share = percent(value, total);
                   if (share <= 0) return null;
@@ -262,11 +290,16 @@ export function StackBars({
                       style={{ width: `${share}%`, background: color(index) }}
                       title={`${series[index]?.label}: ${text(share)}`}
                     >
-                      {share >= 10 ? text(share) : null}
+                      {!thin && share >= 10 ? text(share) : null}
                     </span>
                   );
                 })}
               </span>
+              {thin ? (
+                <span className="tabular text-right font-mono text-xs text-muted">
+                  {row.display}
+                </span>
+              ) : null}
             </li>
           );
         })}
