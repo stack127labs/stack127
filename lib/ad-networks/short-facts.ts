@@ -34,7 +34,8 @@ export const adNetworkShortFacts: Record<string, AdNetworkShortFacts> = {
   },
   adpushup: {
     join: [
-      { label: "Traffic", value: "No minimum published" },
+      { label: "Ad revenue", value: "At least $5,000 a month (FAQ)" },
+      { label: "Traffic", value: "No pageview minimum published" },
       { label: "How to apply", value: "Site review, then install code" },
       { label: "Content", value: "No illegal or infringing content" },
       { label: "Safety", value: "No porn, hate, fraud, invalid traffic" },
@@ -218,7 +219,7 @@ export const adNetworkShortFacts: Record<string, AdNetworkShortFacts> = {
   },
   mediavine: {
     join: [
-      { label: "Ad revenue", value: "$5,000 last calendar year" },
+      { label: "Ad revenue", value: "$5,000 in annual ad revenue" },
       { label: "Content", value: "Original, brand-safe" },
       { label: "Google account", value: "Good standing, no policy issues" },
       { label: "Traffic", value: "Official: no traffic minimum" },
@@ -257,7 +258,7 @@ export const adNetworkShortFacts: Record<string, AdNetworkShortFacts> = {
       { label: "Traffic", value: "Propel: 10K to 80K pageviews a month" },
       { label: "Visitors from", value: "50%+ from US, UK, Australia, Canada" },
       { label: "Content", value: "English; no pornography, drugs, hate" },
-      { label: "Propel setup", value: "WordPress/Blogger; $99 setup fee" },
+      { label: "Propel setup", value: "WordPress/Blogger, 300px sidebar, $99 fee" },
     ],
     pay: [
       { label: "Pay day", value: "Net 60, first 10 business days" },
@@ -280,9 +281,9 @@ export const adNetworkShortFacts: Record<string, AdNetworkShortFacts> = {
   },
   nitropay: {
     join: [
-      { label: "Traffic", value: "No numeric minimum published" },
+      { label: "Traffic", value: "100,000 pageviews a month (blog FAQ)" },
       { label: "Visitors from", value: "Reviewed; regions not listed" },
-      { label: "Content", value: "Bars adult, illegal, violent" },
+      { label: "Content", value: "Bars adult, illegal, violent; 1% IVT cap" },
       { label: "Google account", value: "Ad Manager network code needed" },
       { label: "Analytics", value: "GA4 access speeds review" },
     ],
@@ -371,6 +372,7 @@ export const adNetworkShortFacts: Record<string, AdNetworkShortFacts> = {
   pubnation: { join: [{ label: "Status", value: "No longer available" }], pay: [] },
   pubpower: {
     join: [
+      { label: "Traffic", value: "No strict rule; old guide said 100K" },
       { label: "Content", value: "Follow policy; no pop-ups/redirects" },
       { label: "Must connect", value: "Add ads.txt lines and install ad tag" },
       { label: "How to apply", value: "Create account, add domain, wait" },
@@ -446,7 +448,8 @@ export const adNetworkShortFacts: Record<string, AdNetworkShortFacts> = {
       { label: "Traffic", value: "50K standard; smaller sites reviewed" },
       { label: "Visitors from", value: "At least 30% US" },
       { label: "Site age", value: "At least 90 days" },
-      { label: "Content", value: "Original, brand-safe, human-led" },
+      { label: "Contract", value: "Exclusive banners; 12-mo auto-renew" },
+      { label: "Content", value: "Original, brand-safe; AI disclosure" },
       { label: "Analytics", value: "Google Analytics access" },
     ],
     pay: [

@@ -106,27 +106,32 @@ export const profileFacts: Record<
       {
         metric: "ad_revenue_month",
         comparator: "at_least",
-        amount: 3000,
+        amount: 5000,
         currency: "USD",
         period: "month",
-        scope: "small publisher discussion",
+        scope: "publisher website",
         program: null,
-        kind: "guidance",
-        sourceUrl: "https://www.adpushup.com/blog/best-ad-networks-for-small-publishers/",
-        checkedAt: "2026-10-22",
+        kind: "requirement",
+        sourceUrl: "https://adpushup.com/frequently-asked-questions",
+        checkedAt: "2026-12-10",
       },
     ],
     alsoNeeds: ["content_policies"],
     sources: [
       {
+        label: "AdPushup: FAQ",
+        url: "https://adpushup.com/frequently-asked-questions",
+        checkedAt: "2026-12-10",
+      },
+      {
         label: "AdPushup: Onboarding",
         url: "https://www.adpushup.com/publisher/get-started/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
       {
         label: "AdPushup: Small-publisher article",
         url: "https://www.adpushup.com/blog/best-ad-networks-for-small-publishers/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
       {
         label: "AdPushup: Terms",
@@ -140,8 +145,8 @@ export const profileFacts: Record<
       },
     ],
     joiningSourceUrls: [
+      "https://adpushup.com/frequently-asked-questions",
       "https://www.adpushup.com/publisher/get-started/",
-      "https://www.adpushup.com/blog/best-ad-networks-for-small-publishers/",
       "https://www.adpushup.com/wp-content/uploads/2022/04/Terms-of-Service.pdf",
     ],
   },
@@ -209,12 +214,25 @@ export const profileFacts: Record<
   },
   "buysellads-carbon-ads": {
     applyUrl: "https://www.carbonads.net/join",
-    bars: [],
+    bars: [
+      {
+        metric: "pageviews",
+        comparator: "at_least",
+        amount: 10000,
+        currency: null,
+        period: "30_days",
+        scope: "publisher site",
+        program: null,
+        kind: "requirement",
+        sourceUrl: "https://www.carbonads.net/faq",
+        checkedAt: "2026-12-10",
+      },
+    ],
     alsoNeeds: ["english", "exclusive"],
     sources: [
-      { label: "Carbon: FAQ", url: "https://www.carbonads.net/faq", checkedAt: "2026-10-22" },
+      { label: "Carbon: FAQ", url: "https://www.carbonads.net/faq", checkedAt: "2026-12-10" },
       { label: "Carbon: About", url: "https://www.carbonads.net/about", checkedAt: "2026-10-22" },
-      { label: "Carbon: Join", url: "https://www.carbonads.net/join", checkedAt: "2026-10-22" },
+      { label: "Carbon: Join", url: "https://www.carbonads.net/join", checkedAt: "2026-12-10" },
       {
         label: "Carbon: Partner comparison",
         url: "https://www.reddit.com/r/adops/comments/1oxy825",
@@ -738,7 +756,7 @@ export const profileFacts: Record<
         kind: "requirement",
         sourceUrl:
           "https://journeymv.zendesk.com/hc/en-us/articles/24633185741723-Journey-Minimum-Requirements",
-        checkedAt: "2026-11-19",
+        checkedAt: "2026-12-10",
       },
     ],
     alsoNeeds: ["domain_age_4_months", "ga_access", "not_wix", "not_blogspot", "google_standing"],
@@ -828,7 +846,7 @@ export const profileFacts: Record<
     ],
   },
   mediavine: {
-    applyUrl: "https://www.mediavine.com/application-requirements/",
+    applyUrl: "https://publishers.mediavine.com/join",
     bars: [
       {
         metric: "ad_revenue_previous_calendar_year",
@@ -839,16 +857,21 @@ export const profileFacts: Record<
         scope: "site",
         program: null,
         kind: "requirement",
-        sourceUrl: "https://help.mediavine.com/programs-and-the-publisher-path-to-growth",
-        checkedAt: "2026-10-22",
+        sourceUrl: "https://www.mediavine.com/application-requirements/",
+        checkedAt: "2026-12-10",
       },
     ],
     alsoNeeds: ["content_policies", "google_standing"],
     sources: [
       {
-        label: "Mediavine: Publisher Path and previous-year revenue",
+        label: "Mediavine: Application requirements",
+        url: "https://www.mediavine.com/application-requirements/",
+        checkedAt: "2026-12-10",
+      },
+      {
+        label: "Mediavine: Publisher Path and revenue tiers",
         url: "https://help.mediavine.com/programs-and-the-publisher-path-to-growth",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
       {
         label: "Mediavine: Official criteria",
@@ -882,6 +905,7 @@ export const profileFacts: Record<
       },
     ],
     joiningSourceUrls: [
+      "https://www.mediavine.com/application-requirements/",
       "https://help.mediavine.com/programs-and-the-publisher-path-to-growth",
       "https://help.mediavine.com/mediavine-official",
     ],
@@ -960,7 +984,7 @@ export const profileFacts: Record<
         program: null,
         kind: "requirement",
         sourceUrl: "https://www.monetizemore.com/solutions/pubguru-premium/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
       {
         metric: "pageviews",
@@ -972,7 +996,7 @@ export const profileFacts: Record<
         program: null,
         kind: "requirement",
         sourceUrl: "https://www.monetizemore.com/solutions/pubguru-premium/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
     ],
     alsoNeeds: [],
@@ -980,7 +1004,12 @@ export const profileFacts: Record<
       {
         label: "PubGuru: Premium requirements",
         url: "https://www.monetizemore.com/solutions/pubguru-premium/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
+      },
+      {
+        label: "MonetizeMore: Premium overview",
+        url: "https://www.monetizemore.com/premium/",
+        checkedAt: "2026-12-10",
       },
       {
         label: "PubGuru: MonetizeMore FAQ",
@@ -1000,11 +1029,12 @@ export const profileFacts: Record<
     ],
     joiningSourceUrls: [
       "https://www.monetizemore.com/solutions/pubguru-premium/",
+      "https://www.monetizemore.com/premium/",
       "https://www.monetizemore.com/frequently-asked-questions/",
     ],
   },
   monumetric: {
-    applyUrl: "https://www.monumetric.com/get-started/",
+    applyUrl: "https://www.monumetric.com/join/",
     bars: [
       {
         metric: "pageviews",
@@ -1016,7 +1046,7 @@ export const profileFacts: Record<
         program: null,
         kind: "requirement",
         sourceUrl: "https://www.monumetric.com/monumetric-program-overview/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
       {
         metric: "tier1_share",
@@ -1028,13 +1058,15 @@ export const profileFacts: Record<
         program: null,
         kind: "requirement",
         sourceUrl: "https://www.monumetric.com/what-are-the-requirements-to-work-with-monumetric/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
     ],
     alsoNeeds: [
       "english",
       "propel_setup_fee_99_usd",
       "propel_six_ad_slots",
+      "propel_300px_sidebar",
+      "major_advertiser_approval",
       "three_month_history",
       "propel_wordpress_or_blogger",
     ],
@@ -1042,17 +1074,17 @@ export const profileFacts: Record<
       {
         label: "Monumetric: Program overview",
         url: "https://www.monumetric.com/monumetric-program-overview/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
       {
         label: "Monumetric: Eligibility",
         url: "https://www.monumetric.com/what-are-the-requirements-to-work-with-monumetric/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
       {
         label: "Monumetric: Propel requirements",
         url: "https://www.monumetric.com/requirements-for-the-propel-program/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
       {
         label: "Monumetric: Payment terms",
@@ -1163,18 +1195,37 @@ export const profileFacts: Record<
   },
   nitropay: {
     applyUrl: "https://nitropay.com/publishers/",
-    bars: [],
-    alsoNeeds: [],
+    bars: [
+      {
+        metric: "pageviews",
+        comparator: "at_least",
+        amount: 100000,
+        currency: null,
+        period: "month",
+        scope: "publisher site",
+        program: null,
+        kind: "requirement",
+        sourceUrl:
+          "https://blog.nitropay.com/gaming-ad-networks-vs-general-ad-networks-which-is-right-for-your-site/",
+        checkedAt: "2026-12-10",
+      },
+    ],
+    alsoNeeds: ["own_gam"],
     sources: [
+      {
+        label: "NitroPay: Blog FAQ (100K monthly pageviews)",
+        url: "https://blog.nitropay.com/gaming-ad-networks-vs-general-ad-networks-which-is-right-for-your-site/",
+        checkedAt: "2026-12-10",
+      },
       {
         label: "NitroPay: Approval and onboarding",
         url: "https://nitropay.com/docs/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
       {
         label: "NitroPay: Publisher Guidelines",
         url: "https://blog.nitropay.com/guidelines/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
       {
         label: "NitroPay: Gaming site reports 600k views and $133",
@@ -1184,10 +1235,11 @@ export const profileFacts: Record<
       {
         label: "NitroPay: Publisher application form",
         url: "https://nitropay.com/publishers/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
     ],
     joiningSourceUrls: [
+      "https://blog.nitropay.com/gaming-ad-networks-vs-general-ad-networks-which-is-right-for-your-site/",
       "https://nitropay.com/docs/",
       "https://blog.nitropay.com/guidelines/",
       "https://nitropay.com/publishers/",
@@ -1545,7 +1597,7 @@ export const profileFacts: Record<
         program: null,
         kind: "guidance",
         sourceUrl: "https://help.pubpower.io/article/website-requirements",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
     ],
     alsoNeeds: [],
@@ -1553,7 +1605,12 @@ export const profileFacts: Record<
       {
         label: "PubPower: Website requirements",
         url: "https://help.pubpower.io/article/website-requirements",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
+      },
+      {
+        label: "PubPower: Terms of service",
+        url: "https://pubpower.io/term.html",
+        checkedAt: "2026-12-10",
       },
       {
         label: "PubPower: Payment methods and terms",
@@ -1756,7 +1813,7 @@ export const profileFacts: Record<
         program: "Self-Serve",
         kind: "requirement",
         sourceUrl: "https://setupad.com/setupad-self-serve/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
       {
         metric: "visits",
@@ -1768,7 +1825,7 @@ export const profileFacts: Record<
         program: "Self-Serve",
         kind: "guidance",
         sourceUrl: "https://setupad.com/setupad-self-serve/",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
     ],
     alsoNeeds: [],
@@ -1818,7 +1875,7 @@ export const profileFacts: Record<
         program: null,
         kind: "requirement",
         sourceUrl: "https://www.shemedia.com/partner-network/faqs",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
       {
         metric: "us_share",
@@ -1830,15 +1887,23 @@ export const profileFacts: Record<
         program: null,
         kind: "requirement",
         sourceUrl: "https://www.shemedia.com/partner-network/faqs",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
     ],
-    alsoNeeds: ["ga_access", "not_wix", "site_live_90_days"],
+    alsoNeeds: [
+      "ga_access",
+      "not_wix",
+      "site_live_90_days",
+      "exclusive",
+      "contract_12_months",
+      "ai_disclosure",
+      "reapply_wait_6_months",
+    ],
     sources: [
       {
         label: "SHE Media: Partner FAQ",
         url: "https://www.shemedia.com/partner-network/faqs",
-        checkedAt: "2026-10-22",
+        checkedAt: "2026-12-10",
       },
       {
         label: "SHE Media: Member Guide, updated March 2023",

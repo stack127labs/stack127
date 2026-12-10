@@ -171,7 +171,7 @@ const networkWords: Record<string, NetworkWords> = {
   },
   mediavine: {
     description:
-      "Explore sites using Mediavine and its $5,000 previous-calendar-year ad revenue rule. Compare publisher tiers, revenue shares, payment terms, and sources.",
+      "Explore sites using Mediavine and its $5,000 annual ad revenue rule. Compare publisher tiers, revenue shares, payment terms, and sources.",
   },
   mgid: {
     description:
@@ -191,7 +191,7 @@ const networkWords: Record<string, NetworkWords> = {
   },
   nitropay: {
     description:
-      "See the sites we found running NitroPay, with their traffic, niches, and platforms, plus how it reviews sites and how fast it pays, with sources.",
+      "See the sites we found running NitroPay, with their traffic, niches, and platforms, plus its 100,000-pageview requirement and Net 7 payouts, with sources.",
   },
   "opti-digital": {
     description:

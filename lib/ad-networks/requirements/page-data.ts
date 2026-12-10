@@ -50,5 +50,11 @@ export const loadRequirementsPageData = memo(async (): Promise<RequirementsPageD
   const activeCount = adNetworkProfiles.filter(
     (profile) => profile.lane !== "legacy" && bySlug.has(profile.slug),
   ).length;
-  return { networks, activeCount, peers };
+  const peerTotals: Partial<Record<string, number>> = {};
+  for (const nicheMap of Object.values(peers)) {
+    for (const [slug, count] of Object.entries(nicheMap)) {
+      if (count) peerTotals[slug] = (peerTotals[slug] ?? 0) + count;
+    }
+  }
+  return { networks, activeCount, peers, peerTotals };
 });

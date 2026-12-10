@@ -200,6 +200,7 @@ function runEngine(
     input,
     input.niche === "other" ? null : data.peers[input.niche],
     profiles,
+    data.peerTotals,
   );
   const measures = estimateMeasures(input);
   return { ok: true, shown: { input, measures, result, shareRaw: { ...raw } } };

@@ -79,6 +79,7 @@ export type ReasonCode =
   | "sales_led"
   | "upgrade"
   | "check_contract"
+  | "needs_revenue"
   | "fit_estimate";
 
 export type BarFact = {
@@ -211,4 +212,6 @@ export type RequirementsPageData = {
   /** Count of active (non-legacy) recommendable networks. */
   activeCount: number;
   peers: Record<NicheSlug, Partial<Record<string, number>>>;
+  /** Total niche-classified confirmed sites per network across all niches. */
+  peerTotals: Partial<Record<string, number>>;
 };

@@ -33,8 +33,8 @@ const currentOptions = new Set([
   "none",
   "other",
 ]);
-const evidenceWeights = { high: 1, medium: 0.9, low: 0.75 };
-const accessWeights = { open: 1, form: 0.95, contact: 0.8, invite: 0.6 };
+const evidenceWeights = { high: 1, medium: 0.96, low: 0.9 };
+const accessWeights = { open: 1, form: 0.98, contact: 0.94, invite: 0.82 };
 const nativeWidgets = new Set(["mgid", "revcontent", "taboola"]);
 const exclusive = new Set([
   "raptive",
@@ -146,15 +146,15 @@ function userTier(measures: Measures): number | null {
       ? 0
       : pv >= 2_000_000
         ? 4
-        : pv >= 250_000
+        : pv >= 300_000
           ? 3
-          : pv >= 50_000
+          : pv >= 25_000
             ? 2
-            : pv >= 10_000
+            : pv >= 8_000
               ? 1
               : 0;
   const revenueTier =
-    rev === undefined ? 0 : rev >= 15_000 ? 4 : rev >= 3000 ? 3 : rev >= 500 ? 2 : 0;
+    rev === undefined ? 0 : rev >= 15_000 ? 4 : rev >= 2_000 ? 3 : rev >= 400 ? 2 : 0;
   return Math.max(trafficTier, revenueTier);
 }
 
@@ -218,6 +218,8 @@ function routeBar(
   if (profile.slug === "mediavine") {
     return profile.bars.find((b) => b.metric === "ad_revenue_previous_calendar_year");
   }
+  // Never attach a published bar to an internal editorial estimate route.
+  if (!route.official) return undefined;
   const matches = profile.bars.filter(
     (b) =>
       b.metric === barMetrics[route.metric] &&
@@ -270,7 +272,7 @@ function requirementsFor(
 
 function ageFactor(months: number | undefined, band: RecommendationInput["siteAge"]) {
   if (months === undefined) return 1;
-  if (!band) return 0.8;
+  if (!band) return 0.95;
   const [lo, hi] = ageBands[band];
   return lo >= months ? 1 : hi <= months ? 0.5 : 0.85;
 }
@@ -291,8 +293,9 @@ function scale(route: ScaleRoute, value: Interval | undefined): number {
   if (value.lo >= route.floor) {
     return 0.85 + (0.15 * (value.lo - route.floor)) / (route.comfortable - route.floor);
   }
-  if (value.hi >= route.floor) return 0.6;
-  if (value.hi >= 0.7 * route.floor) return 0.35;
+  if (value.hi >= route.floor) return 0.65;
+  if (value.hi >= 0.7 * route.floor) return route.kind === "soft" ? 0.58 : 0.4;
+  if (route.kind === "soft" && value.hi >= 0.5 * route.floor) return 0.45;
   return 0.1;
 }
 
@@ -322,7 +325,53 @@ function predicateKey(item: Failed) {
 }
 
 type Candidate = { card: Recommendation; E: number; A: number; tier: number; family?: string };
-type Growth = { target: GrowthTarget; closeness: number; tier: number; E: number };
+type Growth = {
+  target: GrowthTarget;
+  closeness: number;
+  priority: number;
+  tier: number;
+  E: number;
+};
+
+function nicheFitFor(
+  profile: AdNetworkProfile,
+  niche: RecommendationInput["niche"],
+  peers: Partial<Record<string, number>> | null,
+  peerTotals: Partial<Record<string, number>> | null,
+): { fit: number; peerCount: number | undefined; hasDbCoverage: boolean } {
+  if (niche === "other") {
+    return { fit: 0.7, peerCount: undefined, hasDbCoverage: false };
+  }
+  const isStrong = profile.strong.includes(niche);
+  const isWeak = profile.weak.includes(niche);
+  const edFit = isStrong ? 1 : isWeak ? 0.15 : 0.48;
+
+  const peerCount = peers?.[profile.slug];
+  const total = peerTotals?.[profile.slug];
+  const hasDbCoverage = peers !== null && total !== undefined && total >= 20;
+
+  if (!hasDbCoverage) {
+    if (peers !== null && peerCount !== undefined && peerCount >= 5) {
+      const vol = clamp(Math.log10(peerCount + 1) / Math.log10(300), 0, 1);
+      const fit = isWeak ? Math.min(0.22, 0.5 * vol + 0.5 * edFit) : 0.4 * vol + 0.6 * edFit;
+      return { fit, peerCount, hasDbCoverage: false };
+    }
+    // Untracked networks (0 DB coverage, e.g. Media.net/Concert) shouldn't outrank proven DB networks.
+    const unverifiedEdFit = isStrong ? 0.72 : isWeak ? 0.15 : 0.44;
+    return { fit: peers === null ? edFit : unverifiedEdFit, peerCount, hasDbCoverage: false };
+  }
+
+  const count = peerCount ?? 0;
+  const nicheShare = count / total;
+  const vol = count > 0 ? clamp(Math.log10(count + 1) / Math.log10(300), 0, 1) : 0;
+  const focus = clamp(nicheShare / 0.3, 0, 1);
+  const dbFit = 0.52 * vol + 0.48 * focus;
+
+  let fit = 0.65 * dbFit + 0.35 * edFit;
+  if (isWeak) fit = Math.min(fit, 0.22);
+  if (total >= 50 && count < 5 && !isStrong) fit = Math.min(fit, 0.35);
+  return { fit, peerCount, hasDbCoverage: true };
+}
 
 function candidateOrder(a: Candidate, b: Candidate) {
   const diff = b.card.debug.rank - a.card.debug.rank;
@@ -338,6 +387,7 @@ export function recommendAdNetworks(
   input: RecommendationInput,
   peers: Partial<Record<string, number>> | null,
   profiles: AdNetworkProfile[] = adNetworkProfiles,
+  peerTotals: Partial<Record<string, number>> | null = null,
 ): RecommendationResult {
   const measures = estimateMeasures(input);
   const ut = userTier(measures);
@@ -414,10 +464,11 @@ export function recommendAdNetworks(
       playwireGuidance = true;
     }
 
-    // Publift's main rule is >$2,000/mo ad revenue; its 500K pageviews note is secondary guidance.
-    // When the user entered ad revenue and failed the hard rule, don't let guidance override it.
+    // Publift and AdPushup publish hard revenue requirements; when entered revenue fails,
+    // don't let secondary guidance or internal traffic estimates override the failure.
     const hardFailedBlocksSoft =
-      slug === "publift" && evaluated.some((r) => r.route.kind === "hard" && r.pass === false);
+      (slug === "publift" || slug === "adpushup") &&
+      evaluated.some((r) => r.route.kind === "hard" && r.pass === false);
 
     const passing = hardFailedBlocksSoft
       ? []
@@ -425,8 +476,8 @@ export function recommendAdNetworks(
           .filter((r) => r.pass === true)
           .sort(
             (a, b) =>
-              b.S - a.S ||
               Number(b.route.official) - Number(a.route.official) ||
+              b.S - a.S ||
               Number(b.route.kind === "hard") - Number(a.route.kind === "hard"),
           );
 
@@ -478,15 +529,27 @@ export function recommendAdNetworks(
       }
     }
 
+    const {
+      fit: nicheFit,
+      peerCount: count,
+      hasDbCoverage,
+    } = nicheFitFor(profile, input.niche, peers, peerTotals);
+
     if (failed.length) {
-      if (profile.lane === "main") {
+      const weakNiche = input.niche !== "other" && profile.weak.includes(input.niche);
+      if (profile.lane === "main" && !weakNiche) {
         const distinct = new Map(failed.map((f) => [predicateKey(f), f]));
         const closeness = [...distinct.values()].reduce((n, f) => n * f.ratio, 1);
         const bar = [...distinct.values()].find((f) => f.bar)?.bar;
         if (closeness >= 0.2 && bar) {
+          const specialistBoost =
+            profile.specialist && input.niche !== "other" && profile.strong.includes(input.niche)
+              ? 0.15
+              : 0;
           growth.push({
             target: { slug, program: program.name, bar },
             closeness,
+            priority: closeness * (0.65 + 0.35 * nicheFit) + specialistBoost,
             tier: program.tier,
             E,
           });
@@ -501,7 +564,7 @@ export function recommendAdNetworks(
     let S = deciding.S;
     if (slug === "google-adsense") {
       const pageviews = measures.pageviews?.lo ?? 0;
-      S *= pageviews < 25_000 ? 1 : pageviews < 100_000 ? 0.75 : pageviews < 500_000 ? 0.45 : 0.3;
+      S *= pageviews < 25_000 ? 1 : pageviews < 100_000 ? 0.7 : pageviews < 500_000 ? 0.4 : 0.25;
     }
 
     let basis: Basis;
@@ -532,57 +595,93 @@ export function recommendAdNetworks(
     const diff = program.tier - (ut ?? program.tier);
     const TM =
       profile.lane !== "main" || ut === null
-        ? 0.8
+        ? 0.85
         : diff === 0
           ? 1
-          : diff === -1
-            ? 0.85
-            : diff === 1
-              ? 0.75
+          : diff === 1
+            ? 0.95
+            : diff === -1
+              ? 0.72
               : diff <= -2
-                ? 0.55
-                : 0.4;
+                ? 0.4
+                : 0.65;
     const Cc =
       profile.lane !== "main" || currentTier === undefined
         ? 0.8
         : upgrade || program.tier > currentTier
           ? 1
           : 0.7;
-    const count = input.niche === "other" ? undefined : peers?.[slug];
-    const P = count !== undefined && count >= 5 ? Math.min(1, count / 20) : null;
+    const P = count !== undefined && count >= 5 ? round(nicheFit) : null;
     const Aeff = ut === null ? A : 1 - (1 - A) * Math.max(0, (3 - ut) / 3);
     const Aage = ageFactor(profile.ageMonths, input.siteAge);
-    const Nmult =
-      input.niche === "other"
-        ? 0.92
-        : profile.strong.includes(input.niche)
-          ? 1
-          : profile.weak.includes(input.niche)
-            ? 0.75
-            : 0.92;
-    const base =
-      (0.4 * S + 0.2 * TM + 0.2 * G + 0.1 * Cc + (P === null ? 0 : 0.1 * P)) /
-      (P === null ? 0.9 : 1);
-    const score = Math.min(
-      E === 0.75 && S < 0.85 ? 40 : Number.POSITIVE_INFINITY,
-      100 * base * E * Aeff * Aage * Nmult,
-    );
+    const isStrongNiche = input.niche !== "other" && profile.strong.includes(input.niche);
+    const isWeakNiche = input.niche !== "other" && profile.weak.includes(input.niche);
+    const Nmult = input.niche === "other" ? 0.95 : isWeakNiche ? 0.72 : 0.84 + 0.2 * nicheFit;
+    const base = 0.34 * S + 0.28 * nicheFit + 0.18 * TM + 0.14 * G + 0.06 * Cc;
+    const score = clamp(100 * base * E * Aeff * Aage * Nmult, 0, 100);
+    const tierStrength =
+      profile.lane === "main" && S >= 0.75
+        ? [0, 0, 3, 6, 7][Math.min(4, Math.max(0, program.tier))]
+        : 0;
+    // When a network's primary official rule is a hard revenue requirement (AdPushup, Publift)
+    // and the user didn't enter ad revenue, don't let guidance or internal PV mark it Good fit.
+    const hasUncheckedHardRoute =
+      (slug === "adpushup" || slug === "publift") &&
+      route.kind !== "hard" &&
+      evaluated.some((r) => r.route.kind === "hard" && r.pass === null);
+    const softBelowGuide = route.kind === "soft" && S < 0.85;
+    const reviewLedGoodFit =
+      basis === "review_led" &&
+      !caseByCase &&
+      !playwireGuidance &&
+      !softBelowGuide &&
+      !hasUncheckedHardRoute &&
+      slug !== "the-moneytizer" &&
+      hasDbCoverage &&
+      S >= 0.9 &&
+      score >= 74 &&
+      nicheFit >= 0.65;
+    const cardStatus =
+      caseByCase ||
+      playwireGuidance ||
+      softBelowGuide ||
+      hasUncheckedHardRoute ||
+      slug === "the-moneytizer"
+        ? "worth_a_try"
+        : basis !== "review_led"
+          ? score >= 68
+            ? "good_fit"
+            : "worth_a_try"
+          : reviewLedGoodFit
+            ? "good_fit"
+            : "worth_a_try";
     const rank =
       score +
-      { published_number: 6, estimate: 3, no_minimum: 0, review_led: -6 }[basis] +
+      { published_number: 2, estimate: 1, no_minimum: 0, review_led: -1 }[basis] +
+      (cardStatus === "good_fit" ? 4 : 0) +
+      tierStrength +
       (upgrade ? 8 : 0) +
-      (profile.specialist ? 5 : 0);
+      (profile.specialist && isStrongNiche && diff >= -1 ? 5 : 0);
     const checkContract = profile.lane === "add" && exclusive.has(current ?? "");
+    const uncheckedRevBar = hasUncheckedHardRoute
+      ? profile.bars.find((b) => b.kind === "requirement" && b.metric === "ad_revenue_month")
+      : undefined;
     const bar = playwireGuidance
       ? (profile.bars.find((b) => b.kind === "guidance" && b.metric === "pageviews") ??
         routeBar(profile, route, program))
-      : routeBar(profile, route, program);
+      : (uncheckedRevBar ?? routeBar(profile, route, program));
     const reason = reasonFor(
       profile,
       route,
       basis,
       deciding.value,
-      { upgrade, checkContract, caseByCase, playwireGuidance },
+      {
+        upgrade,
+        checkContract,
+        caseByCase,
+        playwireGuidance,
+        needsRevenue: Boolean(uncheckedRevBar),
+      },
       bar,
       input,
     );
@@ -602,10 +701,7 @@ export function recommendAdNetworks(
     }
 
     const detailBars = profile.bars.filter(
-      (b) =>
-        !["newor-media", "setupad"].includes(slug) ||
-        b.program === null ||
-        b.program === program.name,
+      (b) => program.name === null || b.program === null || b.program === program.name,
     );
     const joiningUrls = new Set(profile.joiningSourceUrls);
     const sourceUrls = [
@@ -631,7 +727,7 @@ export function recommendAdNetworks(
         slug,
         program: program.name,
         lane: profile.lane,
-        status: basis !== "review_led" && score >= 70 ? "good_fit" : "worth_a_try",
+        status: cardStatus,
         reason,
         upgrade,
         checkContract,
@@ -708,6 +804,7 @@ export function recommendAdNetworks(
 
   growth.sort(
     (a, b) =>
+      b.priority - a.priority ||
       b.closeness - a.closeness ||
       a.tier - b.tier ||
       b.E - a.E ||
@@ -756,6 +853,7 @@ function reasonFor(
     checkContract: boolean;
     caseByCase: boolean;
     playwireGuidance: boolean;
+    needsRevenue: boolean;
   },
   bar: BarFact | undefined,
   input: RecommendationInput,
@@ -763,10 +861,11 @@ function reasonFor(
   const values: Record<string, number | string> = { metric: bar?.metric ?? route.metric };
   if (bar?.amount !== null && bar?.amount !== undefined) values.bar = bar.amount;
   if (bar?.currency) values.currency = bar.currency;
-  if (value?.exact) values.yours = value.lo;
+  if (value?.exact && !flags.needsRevenue) values.yours = value.lo;
   if (flags.upgrade) return { code: "upgrade", values: { current: input.current ?? "" } };
   if (flags.checkContract)
     return { code: "check_contract", values: { current: input.current ?? "" } };
+  if (flags.needsRevenue) return { code: "needs_revenue", values };
   if (profile.specialist) return { code: "niche_specialist", values: { niche: input.niche } };
   if (profile.slug === "mediavine") return { code: "revenue_signal", values: {} };
   if (flags.caseByCase) return { code: "case_by_case", values: {} };

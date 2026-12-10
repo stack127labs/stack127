@@ -174,8 +174,14 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
     minTraffic: null,
   },
   adpushup: {
-    checkedAt: "2026-11-02",
+    checkedAt: "2026-12-10",
     keyNumbers: [
+      {
+        label: "Ad revenue to join",
+        value: "$5,000/month",
+        note: "Existing monthly ad revenue minimum from AdPushup's official FAQ.",
+        sourceUrl: "https://adpushup.com/frequently-asked-questions",
+      },
       {
         label: "Payment minimum",
         value: "$50 USD or equivalent",
@@ -191,16 +197,16 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
     ],
     joining: [
       {
-        label: "Traffic",
-        value: "No minimum published.",
-        note: "AdPushup's own blog says there's no pageview minimum. Its sign-up page doesn't mention traffic.",
-        sourceUrl: "https://www.adpushup.com/blog/best-ad-networks-for-small-publishers/",
+        label: "Revenue",
+        value: "At least $5,000 a month in existing ad revenue, per AdPushup's official FAQ.",
+        note: "An older AdPushup blog post mentions $3,000 a month; the FAQ states $5,000.",
+        sourceUrl: "https://adpushup.com/frequently-asked-questions",
       },
       {
-        label: "Revenue",
-        value: "About $3,000 a month, per AdPushup's own blog",
-        note: "That's a blog post, not a stated rule. Its sign-up page doesn't list a minimum.",
-        sourceUrl: "https://www.adpushup.com/blog/best-ad-networks-for-small-publishers/",
+        label: "Traffic",
+        value: "No pageview minimum published.",
+        note: "AdPushup evaluates baseline ad revenue rather than a pageview cutoff.",
+        sourceUrl: "https://adpushup.com/frequently-asked-questions",
       },
       {
         label: "Application",
@@ -226,6 +232,10 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
     paymentMethods: ["Direct deposit", "Wire transfer", "PayPal"],
     sources: [
       {
+        label: "AdPushup FAQ",
+        url: "https://adpushup.com/frequently-asked-questions",
+      },
+      {
         label: "AdPushup blog: ad networks for small publishers",
         url: "https://www.adpushup.com/blog/best-ad-networks-for-small-publishers/",
       },
@@ -235,6 +245,7 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
       },
       { label: "Onboarding", url: "https://www.adpushup.com/publisher/get-started/" },
     ],
+    joinSummary: "$5,000 a month in ad revenue",
     minTraffic: null,
   },
   "amazon-publisher-services": {
@@ -344,8 +355,14 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
     minTraffic: null,
   },
   "buysellads-carbon-ads": {
-    checkedAt: "2026-11-02",
+    checkedAt: "2026-12-10",
     keyNumbers: [
+      {
+        label: "Traffic to apply",
+        value: "10,000",
+        note: "pageviews in the last 30 days.",
+        sourceUrl: "https://www.carbonads.net/faq",
+      },
       {
         label: "Withdrawal balance",
         value: "$1",
@@ -1125,7 +1142,7 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
     minTraffic: { amount: 0, unit: "pageviews" },
   },
   "journey-by-mediavine": {
-    checkedAt: "2026-11-19",
+    checkedAt: "2026-12-10",
     keyNumbers: [
       {
         label: "Sessions to apply",
@@ -1189,6 +1206,11 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
         label: "Google standing",
         value: "No active AdSense or Ad Exchange policy issues",
         sourceUrl: "https://help.mediavine.com/what-does-it-take-to-get-approved-by-mediavine/",
+      },
+      {
+        label: "Application",
+        value: "One Mediavine application routes sites to Journey or Mediavine; Grow is optional.",
+        sourceUrl: "https://www.mediavine.com/application-requirements/",
       },
     ],
     revenueShare: "70%",
@@ -1262,13 +1284,13 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
     minTraffic: null,
   },
   mediavine: {
-    checkedAt: "2026-11-02",
+    checkedAt: "2026-12-10",
     keyNumbers: [
       {
         label: "Ad revenue for Official",
         value: "$5,000",
-        note: "Site ad revenue in the previous calendar year, not the last month or last 12 months.",
-        sourceUrl: "https://help.mediavine.com/programs-and-the-publisher-path-to-growth",
+        note: "Minimum annual ad revenue. Sites below that route to Journey through the same application.",
+        sourceUrl: "https://www.mediavine.com/application-requirements/",
       },
       {
         label: "Official tier share",
@@ -1286,8 +1308,9 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
     joining: [
       {
         label: "Revenue",
-        value: "At least $5,000 in site ad revenue in the previous calendar year.",
-        sourceUrl: "https://help.mediavine.com/programs-and-the-publisher-path-to-growth",
+        value: "Generate at least $5,000 in annual ad revenue.",
+        note: "One application routes sites to Mediavine or Journey. New sites can start at Select with documented prior-partner revenue.",
+        sourceUrl: "https://www.mediavine.com/application-requirements/",
       },
       {
         label: "Content",
@@ -1358,7 +1381,7 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
       },
       { label: "Official criteria", url: "https://help.mediavine.com/mediavine-official" },
     ],
-    joinSummary: "$5,000 in site ad revenue in the prior calendar year",
+    joinSummary: "$5,000 in annual ad revenue",
     minTraffic: null,
   },
   mgid: {
@@ -1438,7 +1461,7 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
     joinSummary: "3,000 unique visitors a day OR 90,000 visitors a month",
   },
   "monetizemore-pubguru": {
-    checkedAt: "2026-11-02",
+    checkedAt: "2026-12-10",
     keyNumbers: [
       {
         label: "Entry options",
@@ -1457,6 +1480,7 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
       {
         label: "Traffic",
         value: "PubGuru Premium: 2 million pageviews a month, or $5,000 a month in ad revenue.",
+        note: "MonetizeMore's /premium/ overview page lists 5M+ monthly pageviews while its PubGuru Premium page lists 2 million; the $5,000/month revenue rule matches on both.",
         sourceUrl: "https://www.monetizemore.com/solutions/pubguru-premium/",
       },
       {
@@ -1487,6 +1511,10 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
         url: "https://www.monetizemore.com/solutions/pubguru-premium/",
       },
       {
+        label: "MonetizeMore Premium overview",
+        url: "https://www.monetizemore.com/premium/",
+      },
+      {
         label: "PubGuru and header-bidding setup",
         url: "https://www.monetizemore.com/blog/header-bidding-platforms/",
       },
@@ -1506,7 +1534,7 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
     minTraffic: { amount: 2000000, unit: "pageviews" },
   },
   monumetric: {
-    checkedAt: "2026-11-02",
+    checkedAt: "2026-12-10",
     keyNumbers: [
       {
         label: "Propel traffic",
@@ -1572,6 +1600,7 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
         url: "https://www.monumetric.com/payment-terms-and-how-you-are-paid/",
       },
       { label: "Program overview", url: "https://www.monumetric.com/monumetric-program-overview/" },
+      { label: "Join (apply)", url: "https://www.monumetric.com/join/" },
     ],
     joinSummary: "10,000 pageviews/month for 3 consecutive months (Propel)",
     minTraffic: { amount: 10000, unit: "pageviews" },
@@ -1660,8 +1689,15 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
     },
   },
   nitropay: {
-    checkedAt: "2026-11-02",
+    checkedAt: "2026-12-10",
     keyNumbers: [
+      {
+        label: "Traffic to join",
+        value: "100,000",
+        note: "monthly pageviews, from Nitro's official blog FAQ",
+        sourceUrl:
+          "https://blog.nitropay.com/gaming-ad-networks-vs-general-ad-networks-which-is-right-for-your-site/",
+      },
       { label: "Pay day", value: "Net 7", sourceUrl: "https://nitropay.com/docs/" },
       {
         label: "Payout minimum",
@@ -1669,19 +1705,14 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
         note: "above transaction fees",
         sourceUrl: "https://nitropay.com/docs/",
       },
-      {
-        label: "Go-live time",
-        value: "5–7 business days",
-        note: "after your site is accepted",
-        sourceUrl: "https://nitropay.com/docs/",
-      },
     ],
     joining: [
       {
         label: "Traffic",
-        value:
-          "Traffic amount, pageviews and sessions are reviewed; no numeric minimum is published",
-        sourceUrl: "https://nitropay.com/docs/",
+        value: "100,000 monthly pageviews, per Nitro's official blog FAQ.",
+        note: "Nitro's docs and sign-up page review pageviews and sessions without stating a separate cutoff.",
+        sourceUrl:
+          "https://blog.nitropay.com/gaming-ad-networks-vs-general-ad-networks-which-is-right-for-your-site/",
       },
       {
         label: "Visitor location",
@@ -1691,7 +1722,7 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
       {
         label: "Content",
         value:
-          "Site content and niche are reviewed; guidelines bar adult, illegal, violent, or infringing content",
+          "Site content and niche are reviewed; guidelines bar adult, illegal, violent, or infringing content and cap invalid traffic at 1%",
         sourceUrl: "https://blog.nitropay.com/guidelines/",
       },
       {
@@ -1723,13 +1754,17 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
     ],
     sources: [
       {
+        label: "Nitro blog FAQ: minimum traffic to join",
+        url: "https://blog.nitropay.com/gaming-ad-networks-vs-general-ad-networks-which-is-right-for-your-site/",
+      },
+      {
         label: "Nitro Docs Archive: approval, onboarding, and payments",
         url: "https://nitropay.com/docs/",
       },
       { label: "Publisher Guidelines", url: "https://blog.nitropay.com/guidelines/" },
       { label: "Publisher application form", url: "https://nitropay.com/publishers/" },
     ],
-    minTraffic: null,
+    minTraffic: { amount: 100000, unit: "pageviews", label: "100,000 pageviews a month" },
   },
   "opti-digital": {
     checkedAt: "2026-11-02",
@@ -2198,7 +2233,7 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
       'Mediavine says PubNation is no longer available; its homepage still shows "Apply Now"',
   },
   pubpower: {
-    checkedAt: "2026-11-02",
+    checkedAt: "2026-12-10",
     keyNumbers: [
       {
         label: "Old traffic figure",
@@ -2249,6 +2284,12 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
           "Create a PubPower publisher account, add the domain, then wait for PubPower's quality review.",
         sourceUrl: "https://help.pubpower.io/article/quick-start-to-your-monetization",
       },
+      {
+        label: "Account volume (TOS)",
+        value:
+          "Terms of service let PubPower end an account delivering under 750,000 impressions a month across its sites.",
+        sourceUrl: "https://pubpower.io/term.html",
+      },
     ],
     revenueShare:
       "Essential publisher revenue share is tailored; Advanced custom bidders have no revenue share",
@@ -2284,6 +2325,7 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
         url: "https://help.pubpower.io/article/payment-methods-terms",
       },
       { label: "Publisher account registration", url: "https://apps.pubpower.io/register" },
+      { label: "Terms of service", url: "https://pubpower.io/term.html" },
     ],
     minTraffic: null,
   },
@@ -2513,7 +2555,7 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
     minTraffic: { amount: 0, unit: "pageviews" },
   },
   setupad: {
-    checkedAt: "2026-11-02",
+    checkedAt: "2026-12-10",
     keyNumbers: [
       {
         label: "Self-Serve entry",
@@ -2539,7 +2581,7 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
         label: "Traffic",
         value:
           "Self-Serve plans start at 10 million visits a month. The managed service has no clear minimum.",
-        note: "Setupad's older guides differ: one gives 100,000 monthly visitors, another 100,000 monthly sessions.",
+        note: "Setupad's referral page asks for 100,000+ monthly visitors, and older guides cite 100,000 visitors or sessions.",
         sourceUrl: "https://setupad.com/setupad-self-serve/",
       },
       {
@@ -2595,12 +2637,16 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
         label: "Older Setupad traffic comparison",
         url: "https://setupad.com/blog/ezoic-vs-adsense-vs-setupad/",
       },
+      {
+        label: "Setupad referral program qualification",
+        url: "https://setupad.com/?p=1128",
+      },
     ],
     minTraffic: null,
     joinSummary: "Self-Serve: 10M+ monthly visits; managed service has no clear public minimum",
   },
   "she-media": {
-    checkedAt: "2026-11-02",
+    checkedAt: "2026-12-10",
     keyNumbers: [
       {
         label: "Traffic to join",
@@ -2669,6 +2715,17 @@ export const adNetworkFacts: Record<string, AdNetworkFacts> = {
         label: "Ad inventory",
         value: "Exclusive mobile and desktop banner ads",
         note: "Affiliate links and banners are exceptions",
+        sourceUrl: "https://www.shemedia.com/partner-network/faqs",
+      },
+      {
+        label: "Contract",
+        value:
+          "12-month auto-renewing agreement (60 days' notice to cancel); rejected sites wait 6 months to reapply",
+        sourceUrl: "https://www.shemedia.com/partner-network/faqs",
+      },
+      {
+        label: "Payout countries",
+        value: "Applicants must live in a PayPal-supported country",
         sourceUrl: "https://www.shemedia.com/partner-network/faqs",
       },
       {

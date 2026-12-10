@@ -36,8 +36,10 @@ export const AGE_NEED_KEYS = new Set([
 ]);
 
 export const ALSO_NEEDS: Record<string, string> = {
+  ai_disclosure: "AI-generated content must be disclosed",
   audience_age: "Audience not mostly under 16",
   content_policies: "Original, policy-safe content",
+  contract_12_months: "12-month auto-renewing contract",
   direct_representation: "Sell the site's ads directly",
   domain_age_4_months: "Domain at least 4 months old",
   domain_age_6_months: "Domain at least 6 months old",
@@ -52,6 +54,7 @@ export const ALSO_NEEDS: Record<string, string> = {
   https: "HTTPS enabled",
   incubator_limited: "Under 250K users: limited Incubator program only",
   invitation_only: "Invitation required",
+  major_advertiser_approval: "Approval by major ad partners",
   not_blogspot: "Not built on Blogspot",
   not_jimdo: "Not built on Jimdo",
   not_wix: "Not built on Wix",
@@ -59,15 +62,17 @@ export const ALSO_NEEDS: Record<string, string> = {
   own_domain: "Custom domain (not a subdomain)",
   own_gam: "Own Google Ad Manager account",
   privacy_policy: "Published privacy policy",
+  propel_300px_sidebar: "Propel: 300px sidebar",
+  propel_setup_fee_99_usd: "Propel: $99 one-time setup fee",
+  propel_six_ad_slots: "Propel: six ad slots",
+  propel_wordpress_or_blogger: "Propel: WordPress or Blogger",
+  reapply_wait_6_months: "6-month wait to reapply if rejected",
   recent_content: "New content published in last 4 months",
   replace_adsense_adexchange: "No AdSense or Ad Exchange beside their tags",
   server_access: "Server access for ads.txt",
-  propel_setup_fee_99_usd: "Propel: $99 one-time setup fee",
   site_live_90_days: "Site live at least 90 days",
-  propel_six_ad_slots: "Propel: six ad slots",
   ten_current_articles: "At least 10 current articles",
   three_month_history: "Traffic held for 3 months straight",
-  propel_wordpress_or_blogger: "Propel: WordPress or Blogger",
 };
 
 const QUIET_SCOPES = new Set([
@@ -109,7 +114,7 @@ export function barText(bar: BarFact): string {
         : bar.period === "30_days"
           ? " in 30 days"
           : bar.period === "previous_calendar_year"
-            ? " in the previous calendar year"
+            ? " a year"
             : "";
   const scope = bar.scope && !QUIET_SCOPES.has(bar.scope) ? bar.scope : null;
 
@@ -296,7 +301,7 @@ export function reasonText(card: Recommendation, nameOf: NameOf): string {
     case "niche_specialist":
       return `Built for ${getAdNetworkNiche(String(values.niche))?.name.toLowerCase() ?? "sites like yours"} sites.`;
     case "revenue_signal":
-      return "Your ad revenue clears the mark if you earned $5,000+ last calendar year.";
+      return "Your ad revenue clears the mark if you earn $5,000+ a year.";
     case "case_by_case":
       return "Standard bar is 50,000 pageviews, but smaller sites are reviewed case by case.";
     case "no_minimum":
@@ -305,6 +310,17 @@ export function reasonText(card: Recommendation, nameOf: NameOf): string {
       return "No fixed public number. Their team reviews sites your size.";
     case "fit_estimate":
       return "No published minimum. Fits sites your size.";
+    case "needs_revenue": {
+      if (!bar) return "Enter your monthly ad revenue to check this requirement.";
+      const source = card.detail.bars.find(
+        (fact) => fact.metric === values.metric && fact.amount === values.bar,
+      );
+      const asks =
+        source?.comparator === "more_than"
+          ? `Asks for more than ${bar}.`
+          : `Asks for at least ${bar}.`;
+      return `${asks} Enter ad revenue to check.`;
+    }
     case "apply_guidance":
       return bar ? `Sites usually apply from ${bar}.` : "No fixed minimum. Fits sites your size.";
     case "revenue_bar":
@@ -466,7 +482,7 @@ export function checksFor(
         const annual = rev !== undefined ? rev * 12 : undefined;
         checks.push({
           label: "Ad revenue",
-          rule: `${money(bar.amount, bar.currency)} prev. year`,
+          rule: `${money(bar.amount, bar.currency)}/yr`,
           yours: annual !== undefined ? `${money(annual)}/yr run rate` : "Not entered",
           state:
             annual === undefined
