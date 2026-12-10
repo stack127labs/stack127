@@ -36,7 +36,7 @@ const methodLabel = (key: string) => methodLabels[key] ?? key.replace(/_/g, " ")
 
 export async function generateMetadata() {
   const [state, data] = await Promise.all([getPublicationState(path), getAdNetworkDirectoryData()]);
-  return registryPageMetadata(state, directoryCopy(data.networks_tracked));
+  return registryPageMetadata(state, directoryCopy(data.networks_tracked, data.listed));
 }
 
 export default async function AdNetworksPage() {
@@ -47,7 +47,7 @@ export default async function AdNetworksPage() {
     getAdNetworkStatsPageData(),
     loadReportMetadata(null),
   ]);
-  const copy = directoryCopy(data.networks_tracked);
+  const copy = directoryCopy(data.networks_tracked, data.listed);
   const updated = updatedDate(state, report.updated_at);
 
   // data-gate: by_niche fills once niche coverage passes; until then the By niche sort, niche

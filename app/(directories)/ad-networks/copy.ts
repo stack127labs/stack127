@@ -8,12 +8,12 @@ const year = () => new Date().getUTCFullYear();
 /** The section's breadcrumb root. */
 export const adNetworksCrumb = { label: "Ad networks", href: "/ad-networks" };
 
-export function directoryCopy(networks: number): PageCopy {
-  const count = countLabel(networks);
+export function directoryCopy(networks: number, sites: number): PageCopy {
+  const count = countLabel(sites);
   return {
-    title: `${count} Top Ad Networks for Websites in ${year()}`,
-    h1: `${count} Top <mark>Ad Networks</mark> for Websites in ${year()}`,
-    description: `Ad networks for websites, ranked by how many real sites use them. See ${count} networks, their join rules, how each one pays, and find one that fits your site.`,
+    title: `Best Ad Networks for Websites (${year()}): ${networks} Ranked by Real Sites`,
+    h1: `The ${networks} <mark>ad networks</mark> ${count} websites actually run`,
+    description: `I checked the ads.txt files of ${count} websites to see which ad networks they really run. Compare ${networks} by sites, traffic rules and pay, then find yours.`,
     type: "CollectionPage",
   };
 }
@@ -21,10 +21,9 @@ export function directoryCopy(networks: number): PageCopy {
 export function nichesCopy(sites: number, niches: number): PageCopy {
   const count = countLabel(sites);
   return {
-    title: `Ad networks by niche: what ${count} sites in ${niches} niches run`,
-    h1: `The <mark>ad networks</mark> ${count} sites run, sorted into ${niches} niches`,
-    description:
-      "Pick your niche and see which ad networks sites like yours run, how those networks compare, and what it takes to join each one, from food to gaming.",
+    title: `Best Ad Networks by Niche (${year()}): What ${count} Sites Use`,
+    h1: "Which <mark>ad networks</mark> do sites in your niche run?",
+    description: `Food, travel, gaming, finance and ${niches - 4} more niches. See which ad networks ${count} real sites run in each, and what it takes to join them.`,
     type: "CollectionPage",
   };
 }
@@ -64,15 +63,19 @@ const nicheNouns: Record<string, string> = {
   travel: "travel blogs",
 };
 
+/** "home and DIY blogs" becomes "Home and DIY Blogs" for titles. */
+const titleCase = (words: string) =>
+  words.replace(/\b[a-z]+/g, (word) =>
+    word === "and" ? word : word[0].toUpperCase() + word.slice(1),
+  );
+
 export function nicheCopy(slug: string, name: string, sites: number): PageCopy {
   const noun = nicheNouns[slug] ?? `${name.toLowerCase()} sites`;
   const count = countLabel(sites);
-  // Long nouns drop "real sites" so the title stays short.
-  const what = noun.length > 15 ? count : `${count} real sites`;
   return {
-    title: `Ad networks for ${noun}: what ${what} use`,
-    h1: `The <mark>ad networks</mark> ${count} ${noun} run, and how to join them`,
-    description: `See which ad networks ${noun} run, how those networks compare, and what it takes to join each one, with the sites and traffic behind each.`,
+    title: `Best Ad Networks for ${titleCase(noun)} (${year()}): What ${count} Use`,
+    h1: `The <mark>ad networks</mark> ${count} ${noun} actually run`,
+    description: `See which ad networks ${count} ${noun} really run, which ones take smaller sites, and what it takes to join each.`,
     type: "CollectionPage",
   };
 }
@@ -105,9 +108,6 @@ const networkWords: Record<string, NetworkWords> = {
   "amazon-publisher-services": {
     description:
       "See the sites we found running Amazon Publisher Services, with their traffic, niches, and platforms, plus its fees, setup, and pay terms, with sources.",
-    title: (name, count) => `${name}: ${count} sites, fees, and pay terms`,
-    h1: (name, count) =>
-      `${count} sites running <mark>${name}</mark>, plus its fees, pay terms, and traffic stats`,
   },
   "anymind-anymanager": {
     description:
@@ -163,9 +163,6 @@ const networkWords: Record<string, NetworkWords> = {
   "journey-by-mediavine": {
     description:
       "Compare Journey by Mediavine sites and joining rules: 5,000 sessions in 30 days, a 4-month-old domain, GA4, review, revenue share, and pay terms.",
-    title: (name, count) => `${name}: ${count} sites, requirements, and pay`,
-    h1: (name, count) =>
-      `${count} sites running <mark>${name}</mark>, plus its requirements, pay, and traffic stats`,
   },
   "media-net": {
     description:
@@ -229,9 +226,6 @@ const networkWords: Record<string, NetworkWords> = {
   "publisher-collective": {
     description:
       "Explore Publisher Collective sites and its core niches, individual review, three-million-pageview rule for other niches, revenue guidance, and payment terms.",
-    title: (name, count) => `${count} ${name} sites: requirements, pay, stats`,
-    h1: (name, count) =>
-      `${count} sites running <mark>${name}</mark>, plus its requirements, pay, and traffic stats`,
   },
   pubnation: {
     description:
@@ -270,7 +264,7 @@ const networkWords: Record<string, NetworkWords> = {
   snigel: {
     description:
       "See what Snigel takes to join and how it pays, and browse the sites that run it, confirmed from their ads.txt files.",
-    title: (name) => `${name}: requirements and sites that use it | stack127`,
+    title: (name) => `${name}: requirements and sites that use it`,
     h1: (name) => `<mark>${name}</mark> ad network`,
   },
   sovrn: {
@@ -294,9 +288,6 @@ const networkWords: Record<string, NetworkWords> = {
   "the-moneytizer": {
     description:
       "Check The Moneytizer's US validation rule: 300,000 unique organic visitors in 30 days from the US, UK, or Canada. Compare tracked sites, setup, and pay terms.",
-    title: (name, count) => `${count} sites using ${name}: requirements, pay, stats`,
-    h1: (name, count) =>
-      `${count} sites running <mark>${name}</mark>, plus its requirements, pay, and traffic stats`,
   },
   venatus: {
     description:
@@ -309,10 +300,14 @@ export function networkCopy(slug: string, name: string, sites: number): PageCopy
   const words = networkWords[slug];
   return {
     title:
-      words?.title?.(name, count) ?? `${count} sites using ${name}: requirements, pay, and stats`,
+      words?.title?.(name, count) ??
+      // Long names drop "& Pay" so the title stays near 60 characters.
+      (name.length > 16
+        ? `${name} Requirements (${year()}): ${count} Sites Use It`
+        : `${name} Requirements & Pay (${year()}): ${count} Sites Use It`),
     h1:
       words?.h1?.(name, count) ??
-      `${count} sites running <mark>${name}</mark>, plus its requirements, pay, and traffic stats`,
+      `${count} sites run <mark>${name}</mark>. Here's what it takes to join`,
     description:
       words?.description ??
       `See the sites we found running ${name}, with their traffic, niches, and platforms, plus what it takes to join and how it pays.`,
