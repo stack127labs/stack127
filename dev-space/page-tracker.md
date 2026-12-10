@@ -87,18 +87,16 @@ How to use it:
 | Ad network requirements                   | `/ad-network-requirements-checker`           | 1     | Indexed | [x]     | [x]  |
 | Ad revenue calculator                     | `/ad-revenue-calculator`                     | 1     | Indexed | [x]     | [x]  |
 | Annual plan discount                      | `/annual-plan-discount-calculator`           | 1     | Indexed | [ ]     | [ ]  |
-| ARPU / ARPA calculator                    | `/arpu-arpa-calculator`                      | 1     | Indexed | [ ]     | [ ]  |
-| ARR calculator                            | `/arr-calculator`                            | 1     | Indexed | [ ]     | [ ]  |
+| ARR calculator (upgrade)                  | `/arr-calculator`                            | 1     | Indexed | [ ]     | [ ]  |
 | Backup 3-2-1 calculator                   | `/backup-321-calculator`                     | 1     | Indexed | [ ]     | [ ]  |
 | Break-even MRR calculator                 | `/break-even-mrr-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
-| Burn multiple calculator                  | `/burn-multiple-calculator`                  | 1     | Indexed | [ ]     | [ ]  |
 | CAA Policy Checker                        | `/caa-checker`                               | 1     | Indexed | [ ]     | [ ]  |
 | CAC payback calculator                    | `/cac-payback-calculator`                    | 1     | Indexed | [ ]     | [ ]  |
 | Ceph capacity planner                     | `/ceph-capacity-calculator`                  | 1     | Indexed | [ ]     | [ ]  |
 | Chmod calculator                          | `/chmod-calculator`                          | 1     | Indexed | [ ]     | [ ]  |
 | Churn rate converter                      | `/churn-rate-converter`                      | 1     | Indexed | [ ]     | [ ]  |
 | Customer acquisition cost calculator      | `/customer-acquisition-cost-calculator`      | 1     | Indexed | [ ]     | [ ]  |
-| Customer churn calculator                 | `/customer-churn-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
+| Customer churn calculator (upgrade)       | `/customer-churn-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
 | Customer lifetime value calculator        | `/customer-lifetime-value-calculator`        | 1     | Indexed | [ ]     | [ ]  |
 | DNS Change Checker                        | `/dns-change-checker`                        | 1     | Indexed | [ ]     | [ ]  |
 | DNS lookup                                | `/dns-lookup`                                | 1     | Indexed | [ ]     | [ ]  |
@@ -120,16 +118,13 @@ How to use it:
 | KDP backend keywords builder              | `/kdp-backend-keywords-builder`              | 1     | Indexed | [ ]     | [ ]  |
 | KDP book description formatter            | `/kdp-book-description-formatter`            | 1     | Indexed | [ ]     | [ ]  |
 | KDP book setup calculator                 | `/kdp-book-setup-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
-| KDP book title analyzer                   | `/kdp-book-title-analyzer`                   | 1     | Indexed | [ ]     | [ ]  |
-| KDP Break-Even ACoS Calculator            | `/kdp-break-even-acos-calculator`            | 1     | Indexed | [ ]     | [ ]  |
+| KDP Break-Even ACoS Calculator (upgrade)  | `/kdp-break-even-acos-calculator`            | 1     | Indexed | [ ]     | [ ]  |
 | KDP image DPI checker                     | `/kdp-image-dpi-checker`                     | 1     | Indexed | [ ]     | [ ]  |
-| KDP metadata checker                      | `/kdp-metadata-checker`                      | 1     | Indexed | [ ]     | [ ]  |
-| KDP Minimum List Price Calculator         | `/kdp-minimum-list-price-calculator`         | 1     | Indexed | [ ]     | [ ]  |
-| KDP page count estimator                  | `/kdp-page-count-estimator`                  | 1     | Indexed | [ ]     | [ ]  |
-| KDP payment date calculator               | `/kdp-payment-date-calculator`               | 1     | Indexed | [ ]     | [ ]  |
+| KDP metadata checker (absorbs title)      | `/kdp-metadata-checker`                      | 1     | Indexed | [ ]     | [ ]  |
+| KDP page count estimator (upgrade)        | `/kdp-page-count-estimator`                  | 1     | Indexed | [ ]     | [ ]  |
+| KDP payment date calculator (upgrade)     | `/kdp-payment-date-calculator`               | 1     | Indexed | [ ]     | [ ]  |
 | KDP PDF preflight checker                 | `/kdp-pdf-preflight-checker`                 | 1     | Indexed | [ ]     | [ ]  |
-| KDP Price & Profit Calculator             | `/kdp-price-profit-calculator`               | 1     | Indexed | [ ]     | [ ]  |
-| KDP royalty calculator                    | `/kdp-royalty-calculator`                    | 1     | Indexed | [ ]     | [ ]  |
+| KDP royalty calculator (absorbs price)    | `/kdp-royalty-calculator`                    | 1     | Indexed | [ ]     | [ ]  |
 | Kindle Unlimited KENP Earnings Calculator | `/kindle-unlimited-kenp-earnings-calculator` | 1     | Indexed | [ ]     | [ ]  |
 | LTV:CAC calculator                        | `/ltv-cac-calculator`                        | 1     | Indexed | [ ]     | [ ]  |
 | LXC ID mapping checker                    | `/lxc-idmap-checker`                         | 1     | Indexed | [ ]     | [ ]  |
@@ -147,17 +142,16 @@ How to use it:
 | RAIDZ expansion                           | `/raidz-expansion-planner`                   | 1     | Indexed | [ ]     | [ ]  |
 | Rebuild calculator                        | `/rebuild-calculator`                        | 1     | Indexed | [ ]     | [ ]  |
 | Restic retention simulator                | `/restic-retention-simulator`                | 1     | Indexed | [ ]     | [ ]  |
-| Revenue Churn Calculator                  | `/revenue-churn-calculator`                  | 1     | Indexed | [ ]     | [ ]  |
 | Rsync filter tester                       | `/rsync-filter-tester`                       | 1     | Indexed | [ ]     | [ ]  |
 | SaaS gross margin calculator              | `/saas-gross-margin-calculator`              | 1     | Indexed | [ ]     | [ ]  |
-| SaaS metrics calculator                   | `/saas-metrics-calculator`                   | 1     | Indexed | [ ]     | [ ]  |
+| SaaS metrics calculator (absorbs ARPU)    | `/saas-metrics-calculator`                   | 1     | Indexed | [ ]     | [ ]  |
 | Self-hosted app resource planner          | `/self-hosted-app-resource-planner`          | 1     | Indexed | [ ]     | [ ]  |
 | KDP series read-through calculator        | `/series-read-through-calculator`            | 1     | Indexed | [ ]     | [ ]  |
 | Keyboard shortcuts cheat sheet generator  | `/shortcuts-cheatsheet-generator`            | 1     | Indexed | [ ]     | [ ]  |
 | SHR capacity calculator                   | `/shr-calculator`                            | 1     | Indexed | [ ]     | [ ]  |
 | Snapraid and mergerfs planner             | `/snapraid-mergerfs-planner`                 | 1     | Indexed | [ ]     | [ ]  |
 | SOA Consistency Checker                   | `/soa-checker`                               | 1     | Indexed | [ ]     | [ ]  |
-| Startup runway calculator                 | `/startup-runway-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
+| Startup runway calculator (absorbs burn)  | `/startup-runway-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
 | Storage growth planner                    | `/storage-growth-planner`                    | 1     | Indexed | [ ]     | [ ]  |
 | Storage layout advisor                    | `/storage-layout-advisor`                    | 1     | Indexed | [ ]     | [ ]  |
 | Domain Transfer Readiness                 | `/transfer-readiness`                        | 1     | Indexed | [ ]     | [ ]  |
@@ -167,9 +161,15 @@ How to use it:
 
 ## Not doing
 
-Pages we are removing from the site, so they won't be brought over.
+Pages we are removing or merging into stronger tools, so they won't be brought over as standalone pages.
 
-| Page                                     | Address                      | Pages     | State       |
-| ---------------------------------------- | ---------------------------- | --------- | ----------- |
-| Keyboard shortcuts                       | `/keyboard-shortcuts`        | 1         | Indexed     |
-| Keyboard shortcut pages (e.g. 1Password) | `/keyboard-shortcuts/[slug]` | 218 pages | Not indexed |
+| Page                                      | Address                             | Pages     | State       | Plan                                        |
+| ----------------------------------------- | ----------------------------------- | --------- | ----------- | ------------------------------------------- |
+| Keyboard shortcuts                        | `/keyboard-shortcuts`               | 1         | Indexed     | Remove (decide 404 vs redirect at cutover)  |
+| Keyboard shortcut pages (e.g. 1Password)  | `/keyboard-shortcuts/[slug]`        | 218 pages | Not indexed | Remove (decide 404 vs redirect at cutover)  |
+| ARPU / ARPA calculator                    | `/arpu-arpa-calculator`             | 1         | Indexed     | Merge into `/saas-metrics-calculator` (301) |
+| Burn multiple calculator                  | `/burn-multiple-calculator`         | 1         | Indexed     | Merge into `/startup-runway-calculator` (301) |
+| KDP book title analyzer                   | `/kdp-book-title-analyzer`          | 1         | Indexed     | Merge into `/kdp-metadata-checker` (301)    |
+| KDP Minimum List Price Calculator         | `/kdp-minimum-list-price-calculator`| 1         | Indexed     | Merge into `/kdp-royalty-calculator` (301)  |
+| KDP Price & Profit Calculator             | `/kdp-price-profit-calculator`      | 1         | Indexed     | Merge into `/kdp-royalty-calculator` (301)  |
+| Revenue Churn Calculator                  | `/revenue-churn-calculator`         | 1         | Indexed     | Merge into `/customer-churn-calculator` (301) |

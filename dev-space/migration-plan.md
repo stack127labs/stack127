@@ -2,7 +2,7 @@
 
 Plan for turning `stack127UI` (`redesign`) into the complete drop-in replacement for `stack127` (`main`), keeping the new minimal dashboard design and the working backend without bringing over old docs or old UI.
 
-Tracker for individual pages: `dev-space/page-tracker.md` (328 pages left to build: 547 missing minus 219 removed `keyboard-shortcuts` directory pages).
+Tracker for individual pages: `dev-space/page-tracker.md` (322 pages left to build: 547 missing minus 219 removed `keyboard-shortcuts` pages and 6 merged tools).
 
 ## Step 1 — Shared foundation cleanup (before building more pages)
 
@@ -50,7 +50,9 @@ No shared tool shells or batch building — design and build one page at a time:
 
 ## Step 3 — Final cutover (only after all pages are built)
 
-1. **Decide on the 219 removed `keyboard-shortcuts` URLs:** return `404` or redirect to `/shortcuts-cheatsheet-generator`, then unpublish their rows in `stack127_pages` (otherwise the static export fails).
+1. **Handle removed/merged URLs before cutover:**
+   - Decide on the 219 removed `keyboard-shortcuts` URLs (`404` or redirect to `/shortcuts-cheatsheet-generator`) and unpublish their rows in `stack127_pages`.
+   - Add 301 redirects in `next.config.ts` and unpublish the 6 merged tool rows in `stack127_pages`: `/arpu-arpa-calculator` → `/saas-metrics-calculator`, `/burn-multiple-calculator` → `/startup-runway-calculator`, `/kdp-book-title-analyzer` → `/kdp-metadata-checker`, `/kdp-minimum-list-price-calculator` & `/kdp-price-profit-calculator` → `/kdp-royalty-calculator`, `/revenue-churn-calculator` → `/customer-churn-calculator`.
 2. Confirm every published row in `stack127_pages` has a built page in `stack127UI` and restore strict `stack127-content-revision` enforcement in `app/api/cache/refresh/route.ts`.
 3. Set `SITE_INDEXING=true` for production in Infisical **and** pass `SITE_INDEXING: "true"` in `.github/workflows/stack127-frontend-refresh.yml`, `.github/workflows/stack127-release-e2e.yml`, and `Dockerfile` (or flip `siteIndexing` default to `true` at cutover — without it every page outputs `noindex`).
 4. Audit OVH and homelab timers/services for any references to retired npm scripts (`keyboard-shortcuts:sync`, `keyboard-shortcuts:check`, `quality`, `stack127:marker-art`, `stack127:icons`, `stack127:content:export`, `predev`) or the old dev port `3333` (new dev port is `3440`).
