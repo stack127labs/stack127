@@ -15,7 +15,7 @@ import { networkLogo } from "@/lib/ad-networks/logos";
 import { publishedNichePages } from "@/lib/ad-networks/niche-pages";
 import type { AdNetworkNicheSlug } from "@/lib/ad-networks/niches";
 import { getAdNetworkNichePageData } from "@/lib/ad-networks/niches-page";
-import { formatDay, toSitesTablePage } from "@/lib/ad-networks/site-format";
+import { toSitesTablePage } from "@/lib/ad-networks/site-format";
 import { trafficSizeBars } from "@/lib/ad-networks/size-bars";
 import {
   getPublicationState,
@@ -90,7 +90,6 @@ export default async function AdNetworkNichePage({ params }: Props) {
 
   const sizes = trafficSizeBars(data.traffic);
   const moves = switches.slice(0, 6);
-  const newest = data.newest_arrivals ?? [];
 
   return (
     <Page width="full">
@@ -167,49 +166,22 @@ export default async function AdNetworkNichePage({ params }: Props) {
           </section>
         ) : null}
 
-        {/* data-gate: the verifier's manager replacements fill switches; observed arrivals (never
-            the starting import) fill the newest sites. */}
-        {moves.length || newest.length ? (
+        {/* data-gate: the verifier's manager replacements fill switches. */}
+        {moves.length ? (
           <section aria-labelledby="moves">
             <h2 className="mb-4 text-xl" id="moves">
               Which networks are {noun} moving to?
             </h2>
             <PanelGrid className="max-w-4xl" layout="grid">
-              {moves.length ? (
-                <Panel title="Switches, last 90 days">
-                  <BarList
-                    rows={moves.map((row) => ({
-                      label: `${shortNetworkName(row.from.name)} → ${shortNetworkName(row.to.name)}`,
-                      value: row.count,
-                      display: formatCount(row.count),
-                    }))}
-                  />
-                </Panel>
-              ) : null}
-              {newest.length ? (
-                <Panel title={`Newest ${noun}`}>
-                  <ul className="flex flex-col divide-y divide-line text-sm">
-                    {newest.map((arrival) => (
-                      <li
-                        className="grid grid-cols-[minmax(0,1fr)_auto_3.5rem] items-baseline gap-3 py-1.5 first:pt-0 last:pb-0"
-                        key={arrival.site.domain}
-                      >
-                        <span className="truncate font-medium">{arrival.site.domain}</span>
-                        <Link
-                          className={link}
-                          href={`/ad-networks/${arrival.network.slug}`}
-                          prefetch={false}
-                        >
-                          {shortNetworkName(arrival.network.name)}
-                        </Link>
-                        <span className="tabular text-right font-mono text-xs text-muted">
-                          {formatDay(arrival.observed_at)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </Panel>
-              ) : null}
+              <Panel title="Switches, last 90 days">
+                <BarList
+                  rows={moves.map((row) => ({
+                    label: `${shortNetworkName(row.from.name)} → ${shortNetworkName(row.to.name)}`,
+                    value: row.count,
+                    display: formatCount(row.count),
+                  }))}
+                />
+              </Panel>
             </PanelGrid>
           </section>
         ) : null}
