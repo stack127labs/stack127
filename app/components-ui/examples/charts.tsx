@@ -66,13 +66,14 @@ export function ChartsExamples() {
       </Example>
       <Example
         components={["BarList", "ColumnBars"]}
-        note="Small bar charts drawn in HTML: in the page's HTML, no JavaScript, a few hundred bytes. BarList ranks a few shares (pass max={100} for shares of a whole; muted for rows like Other). ColumnBars shows a distribution in buckets; highlight marks one column, such as the median. Use Chart for time series and many points."
+        note="Small bar charts drawn in HTML: in the page's HTML, no JavaScript, a few hundred bytes. BarList ranks a few shares, with a thin bar under each label (look=line, the default) or a bar filling the row (look=fill). Pass max={100} for shares of a whole, or the same max to lists side by side; muted for rows like Other. ColumnBars shows a distribution in buckets; highlight marks one column, such as the median. Use Chart for time series and many points."
         source="components/ui/bars.tsx"
         title="Bar list and columns"
         usage={`<BarList rows={[{ label: "Food", value: 25, display: "25%" }, …]} />
+<BarList look="fill" rows={…} />
 <ColumnBars label="Sites by domain age" items={[{ label: "0–2 years", tick: "0–2", value: 4, display: "4%" }, …]} />`}
       >
-        <div className="grid gap-8 lg:grid-cols-2">
+        <div className="grid gap-8 lg:grid-cols-3">
           <BarList
             rows={[
               { label: "Food", value: 25, display: "25%" },
@@ -80,6 +81,16 @@ export function ChartsExamples() {
               { label: "Lifestyle", value: 10, display: "10%" },
               { label: "Home & DIY", value: 6, display: "6%" },
               { label: "Other", value: 35, display: "35%", muted: true },
+            ]}
+          />
+          <BarList
+            look="fill"
+            rows={[
+              { label: "/ad-networks", value: 1962, display: "1,962" },
+              { label: "/dns-lookup", value: 760, display: "760" },
+              { label: "/", value: 483, display: "483" },
+              { label: "/self-host-apps", value: 174, display: "174" },
+              { label: "/domain-tools", value: 84, display: "84" },
             ]}
           />
           <ColumnBars

@@ -38,3 +38,32 @@ export function trafficSizeBars(traffic: readonly AdNetworkTrafficShare[], shown
     ],
   };
 }
+
+/**
+ * Each traffic group's own top networks (`shown` of them), as shares of the group's sites, for
+ * BarLists side by side. `max` is the largest share across groups, so every list uses one scale.
+ */
+export function trafficSizeLists(traffic: readonly AdNetworkTrafficShare[], shown = 7) {
+  const groups = [...traffic]
+    .filter((group) => group.sites > 0)
+    .sort((a, b) => trafficOrder(a.traffic_group) - trafficOrder(b.traffic_group))
+    .map((group) => ({
+      key: group.traffic_group,
+      label: trafficText(group.traffic_group),
+      note: `${formatCount(group.sites)} ${group.sites === 1 ? "site" : "sites"}`,
+      rows: [...group.networks]
+        .sort((a, b) => b.count - a.count)
+        .slice(0, shown)
+        .map((network) => {
+          const share = (network.count / group.sites) * 100;
+          return {
+            slug: network.slug,
+            label: shortNetworkName(network.name),
+            value: share,
+            display: `${Math.round(share)}%`,
+          };
+        }),
+    }));
+  const max = Math.max(0, ...groups.flatMap((group) => group.rows.map((row) => row.value)));
+  return { groups, max };
+}

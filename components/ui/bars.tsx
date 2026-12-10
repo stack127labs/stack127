@@ -21,40 +21,76 @@ export type BarListRow = {
 };
 
 /**
- * A ranked list with a thin bar under each label: top niches, the networks a site also runs.
- * Bars are drawn against `max` (default: the largest value), so the first row fills the width.
+ * A ranked list with a bar for each row: top niches, the networks a site also runs.
+ * Looks: "line" (a thin bar under each label) or "fill" (the bar fills the row behind the label,
+ * like an analytics top-pages list). Bars are drawn against `max` (default: the largest value),
+ * so the first row fills the width. Pass the same `max` to lists shown side by side, so a bar
+ * means the same value in each.
  */
 export function BarList({
   rows,
   max,
+  look = "line",
   className,
 }: {
   rows: BarListRow[];
   /** Pass 100 for shares of a whole, so a 40% bar is 40% long. */
   max?: number;
+  look?: "line" | "fill";
   className?: string;
 }) {
   const top = max ?? Math.max(0, ...rows.map((row) => row.value));
+  const width = (row: BarListRow) => `${top > 0 ? Math.min(100, (row.value / top) * 100) : 0}%`;
+  const label = (row: BarListRow) => (
+    <span className="relative flex min-w-0 items-center gap-2">
+      {row.icon ? <span className="shrink-0 text-faint">{row.icon}</span> : null}
+      {row.href ? (
+        <Link
+          className="truncate text-fg underline decoration-line-strong underline-offset-3 hover:decoration-current"
+          href={row.href}
+          prefetch={false}
+        >
+          {row.label}
+        </Link>
+      ) : (
+        <span className="truncate">{row.label}</span>
+      )}
+    </span>
+  );
+  const display = (row: BarListRow) => (
+    <span className="tabular relative shrink-0 font-mono text-xs text-muted">{row.display}</span>
+  );
+
+  if (look === "fill")
+    return (
+      <ul className={cx("flex flex-col gap-1", className)}>
+        {rows.map((row, index) => (
+          <li
+            className="relative flex items-center justify-between gap-3 overflow-hidden rounded-md px-2.5 py-1.5 text-sm"
+            key={index}
+          >
+            <span
+              aria-hidden
+              className={cx(
+                "absolute inset-y-0 left-0 rounded-md",
+                row.muted ? "bg-faint/15" : "bg-accent-text/15",
+              )}
+              style={{ width: width(row) }}
+            />
+            {label(row)}
+            {display(row)}
+          </li>
+        ))}
+      </ul>
+    );
+
   return (
     <ul className={cx("flex flex-col gap-2.5", className)}>
       {rows.map((row, index) => (
         <li className="flex flex-col gap-1" key={index}>
           <span className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="flex min-w-0 items-center gap-2">
-              {row.icon ? <span className="shrink-0 text-faint">{row.icon}</span> : null}
-              {row.href ? (
-                <Link
-                  className="truncate text-fg underline decoration-line-strong underline-offset-3 hover:decoration-current"
-                  href={row.href}
-                  prefetch={false}
-                >
-                  {row.label}
-                </Link>
-              ) : (
-                <span className="truncate">{row.label}</span>
-              )}
-            </span>
-            <span className="tabular shrink-0 font-mono text-xs text-muted">{row.display}</span>
+            {label(row)}
+            {display(row)}
           </span>
           <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-surface-2">
             <span
@@ -62,7 +98,7 @@ export function BarList({
                 "block h-full rounded-full",
                 row.muted ? "bg-faint/50" : "bg-accent-text",
               )}
-              style={{ width: `${top > 0 ? Math.min(100, (row.value / top) * 100) : 0}%` }}
+              style={{ width: width(row) }}
             />
           </span>
         </li>

@@ -5,7 +5,7 @@ import { NicheIcon } from "@/components/ad-networks/niche-icon";
 import { SitesTable } from "@/components/ad-networks/sites-table";
 import { Page, PageHeader } from "@/components/layout/page";
 import { MarkedTitle, RegistryJsonLd } from "@/components/layout/registry";
-import { BarList, StackBars } from "@/components/ui/bars";
+import { BarList } from "@/components/ui/bars";
 import { PageMeta } from "@/components/ui/page-parts";
 import { Panel, PanelGrid } from "@/components/ui/panel";
 import { Stats } from "@/components/ui/results";
@@ -16,7 +16,7 @@ import { publishedNichePages } from "@/lib/ad-networks/niche-pages";
 import type { AdNetworkNicheSlug } from "@/lib/ad-networks/niches";
 import { getAdNetworkNichePageData } from "@/lib/ad-networks/niches-page";
 import { toSitesTablePage } from "@/lib/ad-networks/site-format";
-import { trafficSizeBars } from "@/lib/ad-networks/size-bars";
+import { trafficSizeLists } from "@/lib/ad-networks/size-bars";
 import {
   getPublicationState,
   getRegistryMetadata,
@@ -88,7 +88,7 @@ export default async function AdNetworkNichePage({ params }: Props) {
     };
   });
 
-  const sizes = trafficSizeBars(data.traffic);
+  const sizes = trafficSizeLists(data.traffic);
   const moves = switches.slice(0, 6);
 
   return (
@@ -148,7 +148,7 @@ export default async function AdNetworkNichePage({ params }: Props) {
         ) : null}
 
         {/* data-gate: the traffic run and resolved main managers fill the size groups. */}
-        {sizes.rows.length ? (
+        {sizes.groups.length ? (
           <section aria-labelledby="sizes">
             <h2 className="mb-1 text-xl" id="sizes">
               What do {noun} of each size run?
@@ -157,12 +157,23 @@ export default async function AdNetworkNichePage({ params }: Props) {
               Sites grouped by their place in Chrome's list of the most visited sites. Each site
               counts once, under its main ad network.
             </p>
-            <StackBars
-              className="max-w-4xl"
-              label={`Main ad network of ${noun} in each traffic group`}
-              rows={sizes.rows}
-              series={sizes.series}
-            />
+            <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
+              {sizes.groups.map((group) => (
+                <div className="min-w-0" key={group.key}>
+                  <h3 className="text-sm font-semibold">{group.label}</h3>
+                  <p className="tabular mb-3 font-mono text-xs text-muted">{group.note}</p>
+                  <BarList
+                    max={sizes.max}
+                    rows={group.rows.map((row) => ({
+                      label: row.label,
+                      value: row.value,
+                      display: row.display,
+                      href: `/ad-networks/${row.slug}`,
+                    }))}
+                  />
+                </div>
+              ))}
+            </div>
           </section>
         ) : null}
 
