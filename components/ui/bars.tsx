@@ -428,3 +428,86 @@ export function StackBars({
     </figure>
   );
 }
+
+export type SplitBarsRow = {
+  label: string;
+  href?: string;
+  /** Drawn from the middle to the left, such as sites that left. */
+  left: number;
+  /** Drawn from the middle to the right, such as sites that joined. */
+  right: number;
+  /** On the far right, such as the net change "+14". */
+  display: string;
+};
+
+/**
+ * Two bars per row, back to back from a middle line: what went out on the left, what came in on
+ * the right, such as sites that left and joined a network. Both sides share one scale. Each row
+ * reads to screen readers as "label: left …, right …, display".
+ */
+export function SplitBars({
+  label,
+  rows,
+  series,
+  className,
+}: {
+  label: string;
+  rows: SplitBarsRow[];
+  /** Names of the two sides, such as ["Left", "Joined"]. */
+  series: [string, string];
+  className?: string;
+}) {
+  const top = Math.max(1, ...rows.flatMap((row) => [row.left, row.right]));
+  const width = (value: number) => `${value > 0 ? Math.max(2, (value / top) * 100) : 0}%`;
+  return (
+    <figure className={cx("m-0", className)}>
+      <figcaption className="sr-only">{label}</figcaption>
+      <div
+        aria-hidden
+        className="mb-2 grid grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem] gap-x-1 text-xs text-muted sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem]"
+      >
+        <span />
+        <span className="pr-1 text-right">← {series[0]}</span>
+        <span className="pl-1">{series[1]} →</span>
+      </div>
+      <ul className="flex flex-col gap-1.5">
+        {rows.map((row) => (
+          <li
+            className="grid grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-center gap-x-1 text-sm sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem]"
+            key={row.label}
+          >
+            <span className="truncate pr-2">
+              {row.href ? (
+                <Link
+                  className="hover:underline hover:underline-offset-3"
+                  href={row.href}
+                  prefetch={false}
+                >
+                  {row.label}
+                </Link>
+              ) : (
+                row.label
+              )}
+              <span className="sr-only">
+                : {series[0]} {row.left}, {series[1]} {row.right},
+              </span>
+            </span>
+            <span aria-hidden className="flex h-3 justify-end border-r border-line-strong">
+              <span
+                className="h-full rounded-l-[3px] bg-(--data-5)"
+                style={{ width: width(row.left) }}
+              />
+            </span>
+            <span aria-hidden className="flex h-3">
+              <span
+                className="h-full rounded-r-[3px] bg-accent-text"
+                style={{ width: width(row.right) }}
+              />
+            </span>
+            <span className="tabular text-right font-mono text-xs text-muted">{row.display}</span>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}

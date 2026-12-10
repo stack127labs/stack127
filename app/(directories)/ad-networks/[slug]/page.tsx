@@ -22,6 +22,7 @@ import {
 import { networkIntros } from "./content";
 import { NetworkStats } from "./network-stats";
 import { NetworkTerms } from "./network-terms";
+import { RecentJoins } from "./recent-joins";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -160,6 +161,7 @@ export default async function AdNetworkPage({ params }: Props) {
           </section>
         )}
         <NetworkTerms slug={slug} />
+        <RecentJoins name={network.name} slug={slug} />
         <NetworkStats name={network.name} nichePages={nichePages} stats={stats} />
       </div>
     </Page>

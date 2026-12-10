@@ -50,7 +50,17 @@ function Lists({ view, note }: { view: View; note: string }) {
  * The top networks for each size of site, grouped by Chrome rank or by Domain Rating. Both views
  * are in the page's HTML, so crawlers read every list; the switch only hides the other one. Domain Rating is the default; `?by=traffic` opens Chrome rank.
  */
-export function SizeLists({ traffic, dr }: { traffic: View; dr: View | null }) {
+export function SizeLists({
+  traffic,
+  dr,
+  notes: customNotes,
+}: {
+  traffic: View;
+  dr: View | null;
+  /** Replaces the line above each view's lists. */
+  notes?: Record<By, string>;
+}) {
+  const shown = customNotes ?? notes;
   const [by, setBy] = useState<By>(dr ? "dr" : "traffic");
 
   useEffect(() => {
@@ -92,12 +102,12 @@ export function SizeLists({ traffic, dr }: { traffic: View; dr: View | null }) {
       ) : null}
       {dr ? (
         <div hidden={by !== "dr"}>
-          <Lists note={notes.dr} view={dr} />
+          <Lists note={shown.dr} view={dr} />
           <AhrefsCredit className="mt-6" />
         </div>
       ) : null}
       <div hidden={by !== "traffic"}>
-        <Lists note={notes.traffic} view={traffic} />
+        <Lists note={shown.traffic} view={traffic} />
       </div>
     </>
   );

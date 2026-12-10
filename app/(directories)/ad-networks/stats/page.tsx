@@ -1,19 +1,31 @@
 import { AhrefsCredit } from "@/components/ad-networks/ahrefs-credit";
+import { SizeLists } from "@/components/ad-networks/size-lists";
 import { ChartColumn } from "@/components/icons";
 import { Page, PageHeader } from "@/components/layout/page";
 import { MarkedTitle, RegistryJsonLd } from "@/components/layout/registry";
-import { ColumnBars, StackBars } from "@/components/ui/bars";
+import { BarList, ColumnBars, SplitBars, StackBars } from "@/components/ui/bars";
 import { PageMeta } from "@/components/ui/page-parts";
 import { Scatter } from "@/components/ui/scatter";
+import { SwitchViews } from "@/components/ui/switch-views";
 import { DOMAIN_YEAR_FLOOR, getManagedByYear } from "@/lib/ad-networks/domain-years";
 import { formatPercent, shortNetworkName } from "@/lib/ad-networks/format";
 import { getReachLadder, REACH_MIN_SITES } from "@/lib/ad-networks/reach";
+import {
+  getLevelLists,
+  getNetworkMoves,
+  getPlatformLists,
+  getStacking,
+  MOVE_DAYS,
+  type PairRow,
+  PLATFORM_MIN_SITES,
+} from "@/lib/ad-networks/stats-charts";
 import {
   getPublicationState,
   getRegistryMetadata,
   getRegistryStructuredData,
   requireDirectoryPage,
 } from "@/lib/pages/registry";
+import { Block } from "./block";
 
 const path = "/ad-networks/stats";
 
@@ -43,17 +55,39 @@ const namedOnScatter = new Set([
   "snack-media",
 ]);
 
+// Sites by how many tracked networks they run: one quiet, then stronger for more.
+const stackSeries = [
+  { label: "1 network", muted: true },
+  { label: "2", color: "var(--accent-text)" },
+  { label: "3", color: "var(--data-2)" },
+  { label: "4 or more", color: "var(--data-4)" },
+];
+
+const count = (value: number) => value.toLocaleString("en-US");
+
+function pairRows(pairs: PairRow[]) {
+  return pairs.map((pair) => ({
+    label: `${shortNetworkName(pair.a)} + ${shortNetworkName(pair.b)}`,
+    value: pair.sites,
+    display: count(pair.sites),
+  }));
+}
+
 export function generateMetadata() {
   return getRegistryMetadata(path);
 }
 
 // Rebuilt one chart at a time (dev-space/stats-tracker.md).
 export default async function AdNetworkStatsPage() {
-  const [page, state, ladder, years] = await Promise.all([
+  const [page, state, ladder, years, levels, moves, stacking, platforms] = await Promise.all([
     requireDirectoryPage("ad-networks/stats"),
     getPublicationState(path),
     getReachLadder(),
     getManagedByYear(),
+    getLevelLists(),
+    getNetworkMoves(),
+    getStacking(),
+    getPlatformLists(),
   ]);
   const structuredData = await getRegistryStructuredData(state);
   const aged = ladder
@@ -64,6 +98,19 @@ export default async function AdNetworkStatsPage() {
     )
     .sort((a, b) => b.dr - a.dr || b.age - a.age);
   const oldest = Math.max(1, ...aged.map((row) => row.age));
+  const stackTotal = stacking.counts.reduce((sum, row) => sum + row.sites, 0);
+  const sitesRunning = (networks: number) =>
+    stacking.counts.find((row) => row.networks === networks)?.sites ?? 0;
+
+  const jumps = [
+    ladder.length && { id: "reach", label: "Big sites" },
+    aged.length && { id: "age-dr", label: "Starter or established" },
+    years.rows.length && { id: "domain-year", label: "Newer sites" },
+    levels.traffic.groups.length && { id: "levels", label: "Sites at your level" },
+    moves.rows.length && { id: "moves", label: "Gaining and losing" },
+    stackTotal && { id: "together", label: "Run together" },
+    platforms.length && { id: "platforms", label: "Platforms" },
+  ].filter((jump) => !!jump);
 
   return (
     <Page width="full">
@@ -74,21 +121,45 @@ export default async function AdNetworkStatsPage() {
         icon={<ChartColumn strokeWidth={2.2} />}
         title={<MarkedTitle title={page.title} />}
       />
-      <div className="flex flex-col gap-14 md:gap-16">
+      {jumps.length > 1 ? (
+        <nav aria-label="Charts on this page" className="-mt-2 mb-10 md:mb-12">
+          <ol className="flex gap-x-5 gap-y-2 overflow-x-auto text-sm whitespace-nowrap [scrollbar-width:none] md:flex-wrap">
+            {jumps.map((jump, index) => (
+              <li key={jump.id}>
+                <a className="group text-muted hover:text-fg" href={`#${jump.id}`}>
+                  <span className="tabular mr-1.5 font-mono text-xs text-faint group-hover:text-accent-text">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  {jump.label}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      ) : null}
+      <div className="flex flex-col gap-14 md:gap-20">
         {/* data-gate: networks with at least REACH_MIN_SITES managed sites. */}
         {ladder.length ? (
-          <section aria-labelledby="reach">
-            <h2 className="mb-1 text-xl" id="reach">
-              Which networks run on big sites?
-            </h2>
-            <p className="mb-5 max-w-prose text-sm text-muted">
-              Each network's managed sites (the site's ads.txt names it as the manager), split by
-              their place in Chrome's list of the most visited sites. The number is the share in the
-              top 1M. Not ranked means a site isn't on that list, not that it has no traffic.
-              Networks with fewer than {REACH_MIN_SITES} managed sites are left out.
-            </p>
+          <Block
+            id="reach"
+            intro={
+              <>
+                <p>
+                  Each network's managed sites (the site's ads.txt names it as the manager), split
+                  by their place in Chrome's list of the most visited sites. The number is the share
+                  in the top 1M.
+                </p>
+                <p>
+                  Not ranked means a site isn't on that list, not that it has no traffic. Networks
+                  with fewer than {REACH_MIN_SITES} managed sites are left out.
+                </p>
+              </>
+            }
+            layout="side"
+            number={jumps.findIndex((jump) => jump.id === "reach") + 1}
+            title="Which networks run on big sites?"
+          >
             <StackBars
-              className="max-w-4xl"
               label="Share of each network's managed sites in each Chrome rank group"
               look="thin"
               rows={ladder.map((row) => ({
@@ -99,21 +170,25 @@ export default async function AdNetworkStatsPage() {
               }))}
               series={rankSeries}
             />
-          </section>
+          </Block>
         ) : null}
 
         {aged.length ? (
-          <section aria-labelledby="age-dr">
-            <h2 className="mb-1 text-xl" id="age-dr">
-              Which networks are for starter sites, and which for established ones?
-            </h2>
-            <p className="mb-5 max-w-prose text-sm text-muted">
-              The typical managed site of each network: how many years ago its domain was
-              registered, and its Domain Rating. Both are medians, so half the sites sit above and
-              half below. A bigger bubble means more managed sites.
-            </p>
+          <Block
+            id="age-dr"
+            intro={
+              <p>
+                The typical managed site of each network: how many years ago its domain was
+                registered, and its Domain Rating. Both are medians, so half the sites sit above and
+                half below. A bigger bubble means more managed sites.
+              </p>
+            }
+            layout="wide"
+            number={jumps.findIndex((jump) => jump.id === "age-dr") + 1}
+            title="Which networks are for starter sites, and which for established ones?"
+          >
             <Scatter
-              className="max-w-4xl max-md:hidden"
+              className="max-md:hidden"
               corners={{ low: "Starter", high: "Established" }}
               label="Median domain age and median Domain Rating of each network's managed sites"
               points={aged.map((row) => ({
@@ -176,24 +251,33 @@ export default async function AdNetworkStatsPage() {
               ))}
             </ul>
             <AhrefsCredit className="mt-4" />
-          </section>
+          </Block>
         ) : null}
 
         {years.rows.length ? (
-          <section aria-labelledby="domain-year">
-            <h2 className="mb-1 text-xl" id="domain-year">
-              Do newer sites get into managed ad networks?
-            </h2>
-            <p className="mb-6 max-w-prose text-sm text-muted">
-              A managed site hands its ads to one company, like Mediavine, Raptive or Ezoic. That
-              company sets up the ads, finds the buyers and pays the site each month, and the site's
-              ads.txt names it as the manager. The rest run their own ads, through AdSense or a few
-              networks side by side. Each column is the share of sites with a manager, by the year
-              their domain was registered. Sites with no known domain date are left out.
-            </p>
+          <Block
+            id="domain-year"
+            intro={
+              <>
+                <p>
+                  A managed site hands its ads to one company, like Mediavine, Raptive or Ezoic.
+                  That company sets up the ads, finds the buyers and pays the site each month, and
+                  the site's ads.txt names it as the manager. The rest run their own ads, through
+                  AdSense or a few networks side by side.
+                </p>
+                <p>
+                  Each column is the share of sites with a manager, by the year their domain was
+                  registered. Sites with no known domain date are left out.
+                </p>
+              </>
+            }
+            layout="side-end"
+            number={jumps.findIndex((jump) => jump.id === "domain-year") + 1}
+            title="Do newer sites get into managed ad networks?"
+          >
             <ColumnBars
-              className="max-w-4xl"
-              height={180}
+              className="lg:mt-10"
+              height={240}
               items={years.rows.map((row) => {
                 const share = (row.managed / row.sites) * 100;
                 const year =
@@ -223,7 +307,169 @@ export default async function AdNetworkStatsPage() {
               }
               reference={{ value: years.share, label: `All sites ${formatPercent(years.share)}` }}
             />
-          </section>
+          </Block>
+        ) : null}
+
+        {levels.traffic.groups.length ? (
+          <Block
+            id="levels"
+            intro={
+              <p>
+                Find your site's level, by Domain Rating or by its place in Chrome's list of the
+                most visited sites, and see which managers sites like yours use. Each site counts
+                once, under its main network.
+              </p>
+            }
+            layout="wide"
+            number={jumps.findIndex((jump) => jump.id === "levels") + 1}
+            title="What do sites at your level run?"
+          >
+            <SizeLists
+              dr={levels.dr.groups.length ? levels.dr : null}
+              notes={{
+                dr: "Sites grouped by Domain Rating.",
+                traffic:
+                  "Sites grouped by Chrome rank. Not ranked means a site isn't on Chrome's list.",
+              }}
+              traffic={levels.traffic}
+            />
+          </Block>
+        ) : null}
+
+        {moves.rows.length || stackTotal ? (
+          <div className="grid gap-x-12 gap-y-14 lg:grid-cols-2">
+            {moves.rows.length ? (
+              <Block
+                id="moves"
+                intro={
+                  <>
+                    <p>
+                      Managed sites that joined or left each network in the last {MOVE_DAYS} days.
+                      Joined includes sites we found on a network for the first time. Left includes
+                      some sites that went offline or stopped running ads.
+                    </p>
+                    <p>The number is the net change.</p>
+                  </>
+                }
+                layout="compact"
+                number={jumps.findIndex((jump) => jump.id === "moves") + 1}
+                title="Which networks are gaining sites, and which are losing them?"
+              >
+                <SplitBars
+                  label={`Managed sites that left and joined each network in the last ${MOVE_DAYS} days`}
+                  rows={moves.rows.map((row) => {
+                    const net = row.joined - row.left;
+                    return {
+                      label: shortNetworkName(row.name),
+                      href: `/ad-networks/${row.slug}`,
+                      left: row.left,
+                      right: row.joined,
+                      display: net > 0 ? `+${net}` : String(net),
+                    };
+                  })}
+                  series={["Left", "Joined"]}
+                />
+                {moves.switches.length ? (
+                  <p className="mt-5 text-sm text-muted">
+                    Clear switches from one manager straight to another are rare. In the last 90
+                    days I saw{" "}
+                    {moves.switches.slice(0, 4).map((move, index) => (
+                      <span key={`${move.from.slug}-${move.to.slug}`}>
+                        {index ? ", " : ""}
+                        <span className="text-fg">
+                          {shortNetworkName(move.from.name)} → {shortNetworkName(move.to.name)}
+                        </span>
+                      </span>
+                    ))}
+                    {moves.switches.length > 4 ? ` and ${moves.switches.length - 4} more` : ""}.
+                  </p>
+                ) : null}
+              </Block>
+            ) : null}
+
+            {stackTotal ? (
+              <Block
+                id="together"
+                intro={
+                  <p>
+                    How many of the networks we track each site runs, and the pairs that show up
+                    together most. AdSense is in most pairs, so you can also see them without it.
+                  </p>
+                }
+                layout="compact"
+                number={jumps.findIndex((jump) => jump.id === "together") + 1}
+                title="How many networks does a site run, and which go together?"
+              >
+                <StackBars
+                  label="Sites by how many tracked networks they run"
+                  rows={[
+                    {
+                      label: "",
+                      values: [1, 2, 3, 4].map((networks) => sitesRunning(networks)),
+                    },
+                  ]}
+                  series={stackSeries.map((series, index) => ({
+                    ...series,
+                    label: `${series.label} ${formatPercent((sitesRunning(index + 1) / stackTotal) * 100)}`,
+                  }))}
+                />
+                <SwitchViews
+                  className="mt-8"
+                  label="Show pairs"
+                  views={[
+                    {
+                      value: "all",
+                      label: "All pairs",
+                      content: <BarList rows={pairRows(stacking.pairs)} />,
+                    },
+                    {
+                      value: "no-adsense",
+                      label: "Without AdSense",
+                      content: <BarList rows={pairRows(stacking.pairsWithoutAdsense)} />,
+                    },
+                  ]}
+                />
+              </Block>
+            ) : null}
+          </div>
+        ) : null}
+
+        {platforms.length ? (
+          <Block
+            id="platforms"
+            intro={
+              <p>
+                Managed sites by the platform they're built on, and the managers they use most.
+                Platforms with fewer than {PLATFORM_MIN_SITES} managed sites are left out.
+              </p>
+            }
+            layout="wide"
+            number={jumps.findIndex((jump) => jump.id === "platforms") + 1}
+            title="Which managers run on each platform?"
+          >
+            <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-3">
+              {platforms.map((platform) => (
+                <div className="min-w-0" key={platform.platform}>
+                  <h3 className="text-sm font-semibold">{platform.platform}</h3>
+                  <p className="tabular mb-3 font-mono text-xs text-muted">
+                    {count(platform.sites)} managed sites
+                  </p>
+                  <BarList
+                    max={100}
+                    rows={platform.rows.map((row) => {
+                      const share = (row.sites / platform.sites) * 100;
+                      return {
+                        label: shortNetworkName(row.name),
+                        href: `/ad-networks/${row.slug}`,
+                        value: share,
+                        display: formatPercent(share),
+                      };
+                    })}
+                  />
+                </div>
+              ))}
+            </div>
+          </Block>
         ) : null}
       </div>
     </Page>

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { NicheIcon } from "@/components/ad-networks/niche-icon";
 import { SitesTable } from "@/components/ad-networks/sites-table";
+import { SizeLists } from "@/components/ad-networks/size-lists";
 import { Page, PageHeader } from "@/components/layout/page";
 import { MarkedTitle, RegistryJsonLd } from "@/components/layout/registry";
 import { BarList } from "@/components/ui/bars";
@@ -25,7 +26,6 @@ import {
 } from "@/lib/pages/registry";
 import { nicheIntros } from "./content";
 import { type NicheNetworkRow, NicheNetworks } from "./niche-networks";
-import { SizeLists } from "./size-lists";
 
 type Props = { params: Promise<{ niche: string }> };
 
