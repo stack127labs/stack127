@@ -11,6 +11,8 @@ import {
   type AnalyticsConsent,
   buildAnalyticsPageLocation,
   buildAnalyticsPageReferrer,
+  buildGoogleAnalyticsConsentState,
+  isGoogleAnalyticsAllowedHost,
   isGoogleAnalyticsCookieName,
   parseAnalyticsConsent,
   serializeAnalyticsConsent,
@@ -37,15 +39,6 @@ function getGtag() {
       window.dataLayer?.push(arguments);
     };
   return window.gtag;
-}
-
-function consentPayload(analyticsStorage: AnalyticsConsent) {
-  return {
-    ad_personalization: "denied",
-    ad_storage: "denied",
-    ad_user_data: "denied",
-    analytics_storage: analyticsStorage,
-  } as const;
 }
 
 function setAnalyticsDisabled(measurementId: string, disabled: boolean) {
@@ -122,11 +115,19 @@ export function GoogleAnalyticsConsent({ measurementId }: { measurementId: strin
   const openerRef = useRef<HTMLElement | null>(null);
 
   const closeSettings = useCallback(() => {
+    const focusWasInsideCard =
+      cardRef.current !== null &&
+      document.activeElement instanceof Node &&
+      cardRef.current.contains(document.activeElement);
     setSettingsOpen(false);
     const opener = openerRef.current;
     openerRef.current = null;
     if (opener?.isConnected) {
       window.requestAnimationFrame(() => opener.focus());
+    } else if (focusWasInsideCard) {
+      window.requestAnimationFrame(() => {
+        document.getElementById("content")?.focus({ preventScroll: true });
+      });
     }
   }, []);
 
@@ -139,8 +140,9 @@ export function GoogleAnalyticsConsent({ measurementId }: { measurementId: strin
     } catch {
       savedChoice = null;
     }
+    const allowedHost = isGoogleAnalyticsAllowedHost(window.location.hostname);
     setChoice(savedChoice);
-    setAnalyticsDisabled(measurementId, savedChoice !== "granted");
+    setAnalyticsDisabled(measurementId, !allowedHost || savedChoice !== "granted");
     setHydrated(true);
 
     function onStorage(event: StorageEvent) {
@@ -148,14 +150,14 @@ export function GoogleAnalyticsConsent({ measurementId }: { measurementId: strin
       const next = parseAnalyticsConsent(event.newValue);
       if (next === "denied") {
         if (initialized.current) {
-          getGtag()("consent", "update", consentPayload("denied"));
+          getGtag()("consent", "update", buildGoogleAnalyticsConsentState("denied"));
         }
         setAnalyticsDisabled(measurementId, true);
         clearGoogleAnalyticsCookies();
         lastTrackedPath.current = null;
         lastTrackedLocation.current = null;
       } else if (next === "granted") {
-        setAnalyticsDisabled(measurementId, false);
+        setAnalyticsDisabled(measurementId, !allowedHost);
       }
       setChoice(next);
       if (next !== null) setSettingsOpen(false);
@@ -194,6 +196,10 @@ export function GoogleAnalyticsConsent({ measurementId }: { measurementId: strin
 
   useEffect(() => {
     if (choice !== "granted") return;
+    if (!isGoogleAnalyticsAllowedHost(window.location.hostname)) {
+      setAnalyticsDisabled(measurementId, true);
+      return;
+    }
 
     const pageLocation = buildAnalyticsPageLocation(window.location.origin, pathname);
     if (!pageLocation) return;
@@ -204,13 +210,13 @@ export function GoogleAnalyticsConsent({ measurementId }: { measurementId: strin
     setAnalyticsDisabled(measurementId, false);
 
     if (!initialized.current) {
-      gtag("consent", "default", consentPayload("granted"));
+      gtag("consent", "default", buildGoogleAnalyticsConsentState("granted"));
       gtag("set", "ads_data_redaction", true);
       gtag("js", new Date());
       initialized.current = true;
       setShouldLoadTag(true);
     } else {
-      gtag("consent", "update", consentPayload("granted"));
+      gtag("consent", "update", buildGoogleAnalyticsConsentState("granted"));
     }
 
     gtag("set", {
@@ -245,7 +251,7 @@ export function GoogleAnalyticsConsent({ measurementId }: { measurementId: strin
 
   function declineAnalytics() {
     if (initialized.current) {
-      getGtag()("consent", "update", consentPayload("denied"));
+      getGtag()("consent", "update", buildGoogleAnalyticsConsentState("denied"));
     }
     storeConsent("denied");
     setAnalyticsDisabled(measurementId, true);

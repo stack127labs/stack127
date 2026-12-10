@@ -39,7 +39,7 @@ export function AppShell({
       <div className={styles.page}>
         {/* Before <main>, so "Skip to content" skips it like the sidebar. */}
         <SectionBar />
-        <main className={styles.main} id="content">
+        <main className={`${styles.main} focus:outline-none`} id="content" tabIndex={-1}>
           {children}
         </main>
         <SiteFooter showAnalyticsConsent={googleAnalyticsId !== null} />

@@ -4,6 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 import {
+  getPragnaticsConfig,
   getUmamiConfig,
   getUmamiUpstreamUrls,
   prepareUmamiEventBody,
@@ -13,7 +14,9 @@ import * as privateResponse from "../../lib/data-api/private-response.mjs";
 import {
   buildAnalyticsPageLocation,
   buildAnalyticsPageReferrer,
+  buildGoogleAnalyticsConsentState,
   getGoogleAnalyticsConfig,
+  isGoogleAnalyticsAllowedHost,
   isGoogleAnalyticsCookieName,
   parseAnalyticsConsent,
   serializeAnalyticsConsent,
@@ -80,7 +83,74 @@ test("prepareUmamiEventBody forwards a valid Cloudflare client IP into payload",
   assert.equal(prepareUmamiEventBody(body, new Headers({ "cf-connecting-ip": "not-an-ip" })), body);
 });
 
-test("Google Analytics helpers strip query strings, validate IDs, and round-trip consent", () => {
+function parseTsx(relativePath) {
+  const source = readFileSync(new URL(relativePath, import.meta.url), "utf8");
+  return ts.createSourceFile(relativePath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+}
+
+function walkAst(node, visit) {
+  visit(node);
+  ts.forEachChild(node, (child) => walkAst(child, visit));
+}
+
+function jsxElements(sourceFile, tagName) {
+  const found = [];
+  walkAst(sourceFile, (node) => {
+    if (
+      (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) &&
+      node.tagName.getText(sourceFile) === tagName
+    ) {
+      const attrs = new Map();
+      for (const prop of node.attributes.properties) {
+        if (!ts.isJsxAttribute(prop)) continue;
+        const name = prop.name.getText(sourceFile);
+        if (!prop.initializer) {
+          attrs.set(name, true);
+        } else if (ts.isStringLiteral(prop.initializer)) {
+          attrs.set(name, prop.initializer.text);
+        } else if (ts.isJsxExpression(prop.initializer) && prop.initializer.expression) {
+          attrs.set(name, prop.initializer.expression.getText(sourceFile));
+        }
+      }
+      found.push({ node, attrs });
+    }
+  });
+  return found;
+}
+
+test("Pragnatics config validates HTTPS URL and site ID", () => {
+  assert.deepEqual(
+    getPragnaticsConfig({
+      PRAGNATICS_URL: "https://trace.ravitejaknts.com/",
+      PRAGNATICS_SITE_ID: "b_5rtBEnnn9kykB5",
+    }),
+    { scriptUrl: "https://trace.ravitejaknts.com/p.js", siteId: "b_5rtBEnnn9kykB5" },
+  );
+  assert.deepEqual(
+    getPragnaticsConfig({
+      PRAGNATICS_URL: "https://trace.ravitejaknts.com/custom.js",
+      PRAGNATICS_SITE_ID: "b_5rtBEnnn9kykB5",
+    }),
+    { scriptUrl: "https://trace.ravitejaknts.com/custom.js", siteId: "b_5rtBEnnn9kykB5" },
+  );
+  assert.equal(
+    getPragnaticsConfig({
+      PRAGNATICS_URL: "http://trace.ravitejaknts.com",
+      PRAGNATICS_SITE_ID: "b_5rtBEnnn9kykB5",
+    }),
+    null,
+  );
+  assert.equal(
+    getPragnaticsConfig({
+      PRAGNATICS_URL: "https://trace.ravitejaknts.com",
+      PRAGNATICS_SITE_ID: "short",
+    }),
+    null,
+  );
+  assert.equal(getPragnaticsConfig({}), null);
+});
+
+test("Google Analytics helpers strip query strings, gate hosts, and keep ad signals denied", () => {
   assert.deepEqual(getGoogleAnalyticsConfig({ GOOGLE_ANALYTICS_ID: "G-ZJNG8SCGE1" }), {
     measurementId: "G-ZJNG8SCGE1",
   });
@@ -106,35 +176,162 @@ test("Google Analytics helpers strip query strings, validate IDs, and round-trip
   assert.equal(isGoogleAnalyticsCookieName("_gat"), true);
   assert.equal(isGoogleAnalyticsCookieName("_gat_gtag_1"), true);
   assert.equal(isGoogleAnalyticsCookieName("session_id"), false);
+
+  // Host allowlist prevents GA hits on localhost or preview domains.
+  assert.equal(isGoogleAnalyticsAllowedHost("stack127.com"), true);
+  assert.equal(isGoogleAnalyticsAllowedHost("www.stack127.com"), true);
+  assert.equal(isGoogleAnalyticsAllowedHost("STACK127.COM"), true);
+  assert.equal(isGoogleAnalyticsAllowedHost("localhost"), false);
+  assert.equal(isGoogleAnalyticsAllowedHost("127.0.0.1"), false);
+  assert.equal(isGoogleAnalyticsAllowedHost("preview.stack127.workers.dev"), false);
+  assert.equal(isGoogleAnalyticsAllowedHost("evilstack127.com"), false);
+
+  // Consent Mode v2 keeps every ad signal denied regardless of analytics choice.
+  assert.deepEqual(buildGoogleAnalyticsConsentState("granted"), {
+    ad_personalization: "denied",
+    ad_storage: "denied",
+    ad_user_data: "denied",
+    analytics_storage: "granted",
+  });
+  assert.deepEqual(buildGoogleAnalyticsConsentState("denied"), {
+    ad_personalization: "denied",
+    ad_storage: "denied",
+    ad_user_data: "denied",
+    analytics_storage: "denied",
+  });
 });
 
-test("Google Analytics consent card is strict opt-in and wired into layout and footer", () => {
-  const layout = readFileSync(new URL("../../app/layout.tsx", import.meta.url), "utf8");
-  const shell = readFileSync(new URL("../../components/shell/app-shell.tsx", import.meta.url), "utf8");
-  const consent = readFileSync(
-    new URL("../../components/shell/analytics-consent.tsx", import.meta.url),
-    "utf8",
-  );
+test("layout, shell, and consent component wire analytics tags safely (AST check)", () => {
+  const layoutAst = parseTsx("../../app/layout.tsx");
+  const scripts = jsxElements(layoutAst, "script");
 
-  assert.match(layout, /getGoogleAnalyticsConfig\(\)/);
-  assert.match(layout, /googleAnalyticsId=\{googleAnalytics\?\.measurementId \?\? null\}/);
-  assert.match(
-    layout,
-    /<script[\s\S]*?data-domains="stack127\.com,www\.stack127\.com"[\s\S]*?data-exclude-hash="true"[\s\S]*?data-exclude-search="true"[\s\S]*?data-site="b_5rtBEnnn9kykB5"[\s\S]*?defer[\s\S]*?src="https:\/\/trace\.ravitejaknts\.com\/p\.js"/,
-  );
-  assert.match(shell, /<AnalyticsConsentButton \/>/);
-  assert.match(shell, /<GoogleAnalyticsConsent measurementId=\{googleAnalyticsId\} \/>/);
+  const umamiScript = scripts.find((s) => s.attrs.get("src") === "umami.scriptUrl");
+  assert.ok(umamiScript, "Umami script should be rendered from umami.scriptUrl");
+  assert.equal(umamiScript.attrs.get("defer"), true);
+  assert.equal(umamiScript.attrs.get("data-domains"), "stack127.com,www.stack127.com");
+  assert.equal(umamiScript.attrs.get("data-exclude-search"), "true");
+  assert.equal(umamiScript.attrs.get("data-website-id"), "umami.websiteId");
 
-  // Strict opt-in: gtag script loads only behind shouldLoadTag, ad signals stay denied.
-  assert.match(consent, /\{shouldLoadTag \? \(\s*<Script/s);
-  assert.match(consent, /ad_personalization:\s*"denied"/);
-  assert.match(consent, /ad_storage:\s*"denied"/);
-  assert.match(consent, /ad_user_data:\s*"denied"/);
-  assert.match(consent, /allow_google_signals:\s*false/);
-  assert.match(consent, /allow_ad_personalization_signals:\s*false/);
-  assert.match(consent, /ads_data_redaction",\s*true/);
-  assert.doesNotMatch(consent, /ad_(?:storage|user_data|personalization):\s*"granted"/);
-  assert.doesNotMatch(consent, /useSearchParams/);
+  const pragnaticsScript = scripts.find((s) => s.attrs.get("src") === "pragnatics.scriptUrl");
+  assert.ok(pragnaticsScript, "Pragnatics script should be rendered from pragnatics.scriptUrl");
+  assert.equal(pragnaticsScript.attrs.get("defer"), true);
+  assert.equal(pragnaticsScript.attrs.get("data-domains"), "stack127.com,www.stack127.com");
+  assert.equal(pragnaticsScript.attrs.get("data-site"), "pragnatics.siteId");
+  assert.equal(pragnaticsScript.attrs.has("data-exclude-search"), false);
+  assert.equal(pragnaticsScript.attrs.has("data-exclude-hash"), false);
+
+  const appShellCall = jsxElements(layoutAst, "AppShell")[0];
+  assert.ok(appShellCall?.attrs.has("googleAnalyticsId"), "AppShell must receive googleAnalyticsId");
+
+  const shellAst = parseTsx("../../components/shell/app-shell.tsx");
+  assert.equal(jsxElements(shellAst, "AnalyticsConsentButton").length, 1);
+  assert.equal(jsxElements(shellAst, "GoogleAnalyticsConsent").length, 1);
+  const mainEl = jsxElements(shellAst, "main")[0];
+  assert.equal(mainEl?.attrs.get("id"), "content");
+  assert.equal(mainEl?.attrs.get("tabIndex"), "-1");
+
+  const consentAst = parseTsx("../../components/shell/analytics-consent.tsx");
+  const importedNames = new Set();
+  const gtagCalls = [];
+  let hasHostEarlyReturn = false;
+  walkAst(consentAst, (node) => {
+    if (ts.isImportSpecifier(node)) importedNames.add(node.name.text);
+    if (
+      ts.isCallExpression(node) &&
+      (node.expression.getText(consentAst) === "gtag" ||
+        node.expression.getText(consentAst) === "getGtag()")
+    ) {
+      gtagCalls.push(node.arguments);
+    }
+    if (
+      ts.isIfStatement(node) &&
+      ts.isPrefixUnaryExpression(node.expression) &&
+      node.expression.operator === ts.SyntaxKind.ExclamationToken &&
+      ts.isCallExpression(node.expression.operand) &&
+      node.expression.operand.expression.getText(consentAst) === "isGoogleAnalyticsAllowedHost"
+    ) {
+      let returnsEarly = false;
+      walkAst(node.thenStatement, (inner) => {
+        if (ts.isReturnStatement(inner)) returnsEarly = true;
+      });
+      if (returnsEarly) hasHostEarlyReturn = true;
+    }
+  });
+  assert.equal(importedNames.has("useSearchParams"), false);
+  assert.equal(hasHostEarlyReturn, true, "GA tracking effect must return early on disallowed hosts");
+
+  const adsRedactionCall = gtagCalls.find(
+    (args) =>
+      args.length >= 3 &&
+      ts.isStringLiteral(args[0]) &&
+      args[0].text === "set" &&
+      ts.isStringLiteral(args[1]) &&
+      args[1].text === "ads_data_redaction" &&
+      args[2].kind === ts.SyntaxKind.TrueKeyword,
+  );
+  assert.ok(adsRedactionCall, 'gtag("set", "ads_data_redaction", true) must be called');
+
+  const configCall = gtagCalls.find(
+    (args) =>
+      args.length >= 3 &&
+      ts.isStringLiteral(args[0]) &&
+      args[0].text === "config" &&
+      ts.isObjectLiteralExpression(args[2]),
+  );
+  assert.ok(configCall, 'gtag("config", ...) must pass an options object');
+  const configProps = new Map();
+  for (const prop of configCall[2].properties) {
+    if (ts.isPropertyAssignment(prop)) {
+      configProps.set(prop.name.getText(consentAst), prop.initializer.getText(consentAst));
+    }
+  }
+  assert.equal(configProps.get("allow_google_signals"), "false");
+  assert.equal(configProps.get("allow_ad_personalization_signals"), "false");
+  assert.equal(configProps.get("send_page_view"), "false");
+
+  const consentCalls = gtagCalls.filter(
+    (args) => args.length >= 3 && ts.isStringLiteral(args[0]) && args[0].text === "consent",
+  );
+  assert.ok(consentCalls.length >= 2, "consent default and update calls must exist");
+  for (const args of consentCalls) {
+    assert.ok(
+      ts.isCallExpression(args[2]) &&
+        args[2].expression.getText(consentAst) === "buildGoogleAnalyticsConsentState",
+      "every gtag consent call must use buildGoogleAnalyticsConsentState",
+    );
+  }
+
+  // <Script> must sit inside the TRUE branch of `shouldLoadTag ? ... : ...`.
+  const gaScripts = jsxElements(consentAst, "Script");
+  assert.equal(gaScripts.length, 1);
+  let gatedByShouldLoadTag = false;
+  let child = gaScripts[0].node;
+  let cursor = child.parent;
+  while (cursor) {
+    if (
+      ts.isConditionalExpression(cursor) &&
+      cursor.condition.getText(consentAst) === "shouldLoadTag" &&
+      cursor.whenTrue === child
+    ) {
+      gatedByShouldLoadTag = true;
+      break;
+    }
+    child = cursor;
+    cursor = cursor.parent;
+  }
+  assert.equal(gatedByShouldLoadTag, true, "GA <Script> must be in the true branch of shouldLoadTag");
+
+  // Every build/release workflow that configures Umami must also configure Pragnatics.
+  for (const workflow of [
+    "../../.github/workflows/stack127-ci.yml",
+    "../../.github/workflows/stack127-frontend-refresh.yml",
+    "../../.github/workflows/stack127-publish-pages.yml",
+    "../../.github/workflows/stack127-release-e2e.yml",
+  ]) {
+    const text = readFileSync(new URL(workflow, import.meta.url), "utf8");
+    assert.match(text, /PRAGNATICS_URL/, `${workflow} missing PRAGNATICS_URL`);
+    assert.match(text, /PRAGNATICS_SITE_ID/, `${workflow} missing PRAGNATICS_SITE_ID`);
+  }
 });
 
 test("Umami collection reaches its handler without public page cache-class headers", async () => {

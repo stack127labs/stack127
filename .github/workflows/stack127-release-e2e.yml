@@ -44,6 +44,8 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID || secrets.CLOUDFLARE_ZONE_ID }}
       GOOGLE_ANALYTICS_ID: ${{ vars.GOOGLE_ANALYTICS_ID || 'G-ZJNG8SCGE1' }}
+      PRAGNATICS_URL: ${{ vars.PRAGNATICS_URL || 'https://trace.ravitejaknts.com' }}
+      PRAGNATICS_SITE_ID: ${{ vars.PRAGNATICS_SITE_ID || 'b_5rtBEnnn9kykB5' }}
       UMAMI_URL: ${{ vars.UMAMI_URL || 'https://umami.ravitejaknts.com' }}
       UMAMI_WEBSITE_ID: ${{ vars.UMAMI_WEBSITE_ID || 'ff47ea40-04e6-4a74-b4cc-e420d28433d3' }}
 
@@ -179,6 +181,8 @@ jobs:
           build-args: |
             STACK127_BUILD_SHA=${{ env.RELEASE_SHA }}
             GOOGLE_ANALYTICS_ID=${{ vars.GOOGLE_ANALYTICS_ID || 'G-ZJNG8SCGE1' }}
+            PRAGNATICS_URL=${{ vars.PRAGNATICS_URL || 'https://trace.ravitejaknts.com' }}
+            PRAGNATICS_SITE_ID=${{ vars.PRAGNATICS_SITE_ID || 'b_5rtBEnnn9kykB5' }}
             UMAMI_URL=${{ vars.UMAMI_URL || 'https://umami.ravitejaknts.com' }}
             UMAMI_WEBSITE_ID=${{ vars.UMAMI_WEBSITE_ID || 'ff47ea40-04e6-4a74-b4cc-e420d28433d3' }}
           cache-from: type=gha,scope=stack127-production-web

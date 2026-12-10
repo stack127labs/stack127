@@ -22,7 +22,7 @@ export default async function PrivacyPage() {
           Privacy policy of <mark>stack127</mark>
         </>
       }
-      updated="October 2, 2026"
+      updated="December 11, 2026"
     >
       <section>
         <h2>What we collect</h2>
@@ -45,10 +45,12 @@ export default async function PrivacyPage() {
           cached lookup.
         </p>
         <p>
-          We use self-hosted Umami analytics to see how pages perform. Umami data is anonymized and
-          counted in aggregate. It can include page views, referrers, device type, browser,
-          operating system, country, and basic visit patterns. We use it to learn which pages are
-          useful, not to identify you, build an ad profile, or track you across websites.
+          We use self-hosted Umami and Pragnatics to see how pages perform. Pragnatics is our own
+          open-source, privacy-friendly analytics app that we host ourselves. Both work without
+          cookies and count visits in aggregate. They can include page views, referrers, device
+          type, browser, operating system, country, and basic visit patterns, without storing IP
+          addresses or tracking you across websites. We use them to learn which pages are useful,
+          not to identify you or build an ad profile.
         </p>
         <p>
           Google Analytics is optional. If you allow it, Google sets first-party cookies, including{" "}
@@ -81,10 +83,10 @@ export default async function PrivacyPage() {
           data.
         </p>
         <p>
-          We use Umami to see which pages are worth improving, which search paths work, and where
-          the site falls short. For example, traffic patterns can show whether people use the KDP
-          tools, SaaS calculators, directories, or reference pages more, and what we should build
-          next.
+          We use Umami and Pragnatics to see which pages are worth improving, which search paths
+          work, and where the site falls short. For example, traffic patterns can show whether
+          people use the KDP tools, SaaS calculators, directories, or reference pages more, and what
+          we should build next.
         </p>
         <p>
           If you allow Google Analytics, we use its reports for the same purpose and to understand
@@ -110,8 +112,8 @@ export default async function PrivacyPage() {
         </p>
         <p>
           Google receives the optional analytics data above only after you allow Google Analytics.
-          Google handles that data under its own terms and privacy practices. Umami stays on servers
-          we manage.
+          Google handles that data under its own terms and privacy practices. Umami and Pragnatics
+          stay on servers we manage.
         </p>
         <p>
           We may share limited information when the law requires it, or to respond to abuse, protect
@@ -142,10 +144,10 @@ export default async function PrivacyPage() {
         {/* biome-ignore format: the compiler drops the space after </strong> here unless it is written as {" "} */}
         <p>
           You can decline Google Analytics when the consent bar appears. To change your choice
-          later, open <strong>consent</strong>{" "}in the site footer. Turning Google Analytics off
+          later, open <strong>Consent</strong>{" "}in the site footer. Turning Google Analytics off
           saves your choice, tells the tag that analytics storage is denied, and deletes the Google
-          Analytics first-party cookies that stack127 can access. Umami doesn&apos;t use cookies and
-          stays on.
+          Analytics first-party cookies that stack127 can access. Umami and Pragnatics don&apos;t
+          use cookies and stay on.
         </p>
         <p>
           You can also contact us with a privacy question, or to ask us to delete an email

@@ -111,3 +111,19 @@ export function isGoogleAnalyticsCookieName(name: string) {
     name.startsWith("_gat_")
   );
 }
+
+/** True only on the live production hostnames so dev and preview deploys never send GA hits. */
+export function isGoogleAnalyticsAllowedHost(hostname: string) {
+  const normalized = hostname.trim().toLowerCase();
+  return normalized === "stack127.com" || normalized === "www.stack127.com";
+}
+
+/** Consent Mode v2 payload: ad signals always stay denied; only analytics_storage toggles. */
+export function buildGoogleAnalyticsConsentState(analyticsStorage: AnalyticsConsent) {
+  return {
+    ad_personalization: "denied",
+    ad_storage: "denied",
+    ad_user_data: "denied",
+    analytics_storage: analyticsStorage,
+  } as const;
+}

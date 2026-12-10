@@ -3,7 +3,7 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { adNetworkSearchEntries } from "@/lib/ad-networks/search";
-import { getUmamiConfig } from "@/lib/analytics";
+import { getPragnaticsConfig, getUmamiConfig } from "@/lib/analytics";
 import { getGoogleAnalyticsConfig } from "@/lib/google-analytics";
 import { preferencesScript } from "@/lib/preferences";
 import { siteDescription, siteIndexing, siteName, siteUrl } from "@/lib/site";
@@ -78,6 +78,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // Read when the site is built (once per process, see lib/memo.ts), so search stays static.
   const searchEntries = await adNetworkSearchEntries();
   const umami = getUmamiConfig();
+  const pragnatics = getPragnaticsConfig();
   const googleAnalytics = getGoogleAnalyticsConfig();
   return (
     <html
@@ -99,14 +100,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             src={umami.scriptUrl}
           />
         ) : null}
-        <script
-          data-domains="stack127.com,www.stack127.com"
-          data-exclude-hash="true"
-          data-exclude-search="true"
-          data-site="b_5rtBEnnn9kykB5"
-          defer
-          src="https://trace.ravitejaknts.com/p.js"
-        />
+        {pragnatics ? (
+          <script
+            data-domains="stack127.com,www.stack127.com"
+            data-site={pragnatics.siteId}
+            defer
+            src={pragnatics.scriptUrl}
+          />
+        ) : null}
       </head>
       <body>
         <AppShell

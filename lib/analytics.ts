@@ -5,7 +5,13 @@ type AnalyticsEnvironment = {
   UMAMI_WEBSITE_ID?: string;
 };
 
+type PragnaticsEnvironment = {
+  PRAGNATICS_URL?: string;
+  PRAGNATICS_SITE_ID?: string;
+};
+
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const pragnaticsSiteIdPattern = /^[A-Za-z0-9_-]{12,64}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -88,5 +94,24 @@ export function getUmamiConfig(
   return {
     scriptUrl: "/vitals/core.js",
     websiteId,
+  };
+}
+
+export function getPragnaticsConfig(
+  environment: PragnaticsEnvironment = {
+    PRAGNATICS_URL: process.env.PRAGNATICS_URL,
+    PRAGNATICS_SITE_ID: process.env.PRAGNATICS_SITE_ID,
+  },
+) {
+  const baseUrl = getUmamiBaseUrl(environment.PRAGNATICS_URL);
+  const siteId = environment.PRAGNATICS_SITE_ID?.trim();
+
+  if (!baseUrl || !siteId || !pragnaticsSiteIdPattern.test(siteId)) {
+    return null;
+  }
+
+  return {
+    scriptUrl: baseUrl.endsWith(".js") ? baseUrl : `${baseUrl}/p.js`,
+    siteId,
   };
 }
