@@ -9,6 +9,14 @@ const memoMs = 10 * 60_000;
 // The default number of entries per loader; the least recently used is dropped past this.
 const memoLimit = 500;
 
+const shared = globalThis as typeof globalThis & { stack127MemoEpoch?: number };
+const currentEpoch = () => shared.stack127MemoEpoch ?? 0;
+
+/** Invalidate every per-process memo store (called on cache revalidation) without retaining maps. */
+export function clearAllMemos() {
+  shared.stack127MemoEpoch = currentEpoch() + 1;
+}
+
 /** Keep a loader's result per argument list for ten minutes. Only for loaders whose arguments
  * come from a fixed set (network slugs, niches); request input must never be a key. Expired
  * entries are dropped on the next call, and at most `limit` are kept, so memory stays bounded.
@@ -18,7 +26,13 @@ export function memo<Args extends unknown[], Result>(
   { limit = memoLimit }: { limit?: number } = {},
 ) {
   const entries = new Map<string, { at: number; value: Promise<Result> }>();
+  let seenEpoch = currentEpoch();
   return (...args: Args): Promise<Result> => {
+    const epoch = currentEpoch();
+    if (epoch !== seenEpoch) {
+      entries.clear();
+      seenEpoch = epoch;
+    }
     const now = Date.now();
     for (const [key, entry] of entries) {
       if (now - entry.at >= memoMs) entries.delete(key);

@@ -1,0 +1,242 @@
+[
+  {
+    "file": "quarantine-generated-estimates.mjs",
+    "purpose": "Remove only identified deployment-shape-v1 estimates after exact snapshot checks. Defaults to rollback and requires a recoverable before-value backup before commit."
+  },
+  {
+    "file": "apply-category-review.mjs",
+    "purpose": "Replaces only category links from a reviewed category file. Each app must still have the categories the reviewer saw. Rolls back unless --apply; production needs --confirm stack127-production."
+  },
+  {
+    "file": "backfill-open-source-pricing.mjs",
+    "purpose": "Sets free-to-self-host pricing only for published apps with an already reviewed open-source model and license, and records the source URL on the app row."
+  },
+  {
+    "file": "backfill-source-available-pricing.mjs",
+    "purpose": "Applies the complete reviewed pricing classification for published source-available apps, requires an exact catalog match, and records official source URLs on the app row."
+  },
+  {
+    "file": "research-unknown-licenses.mjs",
+    "purpose": "Collects official repository license files for published unknown-license apps and produces reviewed-application candidates without mutating the database."
+  },
+  {
+    "name": "self-host-apps:discover-awesome-selfhosted",
+    "command": "npm run self-host-apps:discover-awesome-selfhosted -- --limit 5000 --write",
+    "purpose": "Discover Awesome Selfhosted entries into self_host_app_candidates without publishing apps."
+  },
+  {
+    "name": "self-host-apps:discover-selfhst",
+    "command": "npm run self-host-apps:discover-selfhst -- --limit 5000 --write",
+    "purpose": "Discover selfh.st directory entries into self_host_app_candidates without publishing apps."
+  },
+  {
+    "name": "self-host-apps:discover-github-topic",
+    "command": "npm run self-host-apps:discover-github-topic -- --topic self-hosted --limit 100 --write",
+    "purpose": "Discover public GitHub repositories by topic into self_host_app_candidates."
+  },
+  {
+    "name": "self-host-apps:discover-html-directory",
+    "command": "npm run self-host-apps:discover-html-directory -- --source <name> --url <url> --limit 500 --write",
+    "purpose": "Discover an HTML directory into self_host_app_candidates without publishing apps."
+  },
+  {
+    "name": "self-host-apps:discover-selfhostedworld",
+    "command": "npm run self-host-apps:discover-selfhostedworld -- --limit 5000 --details --out report.json",
+    "purpose": "Enumerate Selfhostedworld structured data for candidate review; add --write only after inspecting the report."
+  },
+  {
+    "name": "self-host-apps:discover-openalternative",
+    "command": "npm run self-host-apps:discover-openalternative -- --limit 5000 --details --out report.json",
+    "purpose": "Enumerate every OpenAlternative self-hosted collection page for candidate review; add --write after inspection."
+  },
+  {
+    "name": "self-host-apps:discover-app-catalogs",
+    "command": "npm run self-host-apps:discover-app-catalogs -- --catalog all --limit 5000 --write",
+    "purpose": "Stage self-host app leads from TrueNAS, Umbrel, Docker Hub, Unraid Community Applications, CasaOS, and YunoHost without publishing them."
+  },
+  {
+    "name": "self-host-apps:refresh-app-catalog-facts",
+    "command": "npm run self-host-apps:refresh-app-catalog-facts -- --truenas-dir <checkout> --umbrel-dir <checkout> --dry-run",
+    "purpose": "Collect pending appliance-package evidence without publishing inferred facts or advancing review dates."
+  },
+  {
+    "name": "self-host-apps:refresh-primary-technical-facts",
+    "command": "npm run self-host-apps:refresh-primary-technical-facts -- --refresh-all --out report.json",
+    "purpose": "Collect possible technical facts and source URLs across the published catalogue without writing app facts or verification dates. Every record remains pending source review."
+  },
+  {
+    "name": "self-host-apps:research-summaries",
+    "command": "node scripts/self-host-apps/research-summaries.mjs --out report.json --file <candidates.json> --limit 500 --offset 0",
+    "purpose": "Collect official README, website, documentation, and catalog evidence for reviewed self-host app descriptions without mutating the database."
+  },
+  {
+    "name": "self-host-apps:prepare-summary-overrides",
+    "command": "node scripts/self-host-apps/prepare-summary-overrides.mjs --file reviewed.json --out prepared.json",
+    "purpose": "Validate source-reviewed summary corrections against the current production snapshot before the guarded QA applier runs."
+  },
+  {
+    "name": "self-host-apps:draft-summary-overrides",
+    "command": "node scripts/self-host-apps/draft-summary-overrides.mjs --file research.json --out draft.json",
+    "purpose": "Create non-publishable description drafts from a source packet for human review; this command never writes the database."
+  },
+  {
+    "name": "self-host-apps:refine-summary-overrides",
+    "command": "node scripts/self-host-apps/refine-summary-overrides.mjs --research research.json --draft draft.json --manual summary-manual-overrides.json --polish summary-polish-overrides.json --final summary-final-overrides.json --cleanup summary-cleanup-overrides.json --linguistic summary-linguistic-overrides.json --out reviewed.json",
+    "purpose": "Merge source-reviewed, manually refined, and final editorial summary corrections into an apply-ready review file without mutating the database."
+  },
+  {
+    "name": "self-host-apps:build-summary-broad-proposals",
+    "command": "node scripts/self-host-apps/build-summary-broad-proposals.mjs --research research.json --draft draft.json --out proposals.json",
+    "purpose": "Create source-linked proposals for remaining malformed or artifact-heavy summaries without mutating the database."
+  },
+  {
+    "name": "self-host-apps:merge-summary-broad-proposals",
+    "command": "node scripts/self-host-apps/merge-summary-broad-proposals.mjs --research research.json --generated proposals.json --draft draft.json --out reviewed.json",
+    "purpose": "Combine generated broad-cleanup proposals with reviewed editorial overrides before live guarded preparation."
+  },
+  {
+    "name": "self-host-apps:refresh-install-options",
+    "command": "npm run self-host-apps:refresh-install-options -- --limit 5000",
+    "purpose": "Normalize reviewed install destinations; --slug selects one app, --apply writes, and explicit --environment uses the shared production confirmation gate."
+  },
+  {
+    "name": "self-host-apps:propose-resource-estimates",
+    "command": "npm run self-host-apps:propose-resource-estimates -- --limit 5000 --out <resource-estimates.json>",
+    "purpose": "Create RAM and storage research tasks with source leads, without generating numeric estimates or mutating data."
+  },
+  {
+    "name": "self-host-apps:apply-resource-estimates",
+    "command": "npm run self-host-apps:apply-resource-estimates -- --environment development --file <reviewed-estimates.json> --dry-run",
+    "purpose": "Preview reviewed RAM/storage ranges; --apply-reviewed writes. Production requires --environment production --confirm stack127-production, including previews."
+  },
+  {
+    "name": "self-host-apps:dedupe-candidates",
+    "command": "npm run self-host-apps:dedupe-candidates -- --limit 5000 --dry-run",
+    "purpose": "Mark exact URL matches duplicate, send name-only matches to review, and queue unmatched candidates."
+  },
+  {
+    "name": "self-host-apps:select-candidate-batch",
+    "command": "npm run self-host-apps:select-candidate-batch -- --environment development --limit 100 --out scripts/self-host-apps/batches/YYYY-MM-DD-candidate-enrichment.json",
+    "purpose": "Atomically claim ranked queued/name-review candidates, or exact IDs with --ids / --ids-from reviewed.json (also new and enriching). --match performs read-only lookup. Use --environment production --confirm stack127-production for production, including previews."
+  },
+  {
+    "name": "self-host-apps:release-candidate-batch",
+    "command": "npm run self-host-apps:release-candidate-batch -- --environment development --file <batch.json> --to needs_review",
+    "purpose": "Release an abandoned enriching batch without losing evidence; completed rows stay unchanged. Defaults to development. Production requires --environment production --confirm stack127-production."
+  },
+  {
+    "name": "self-host-apps:collect-github-evidence",
+    "command": "npm run self-host-apps:collect-github-evidence -- --file <batch.json>",
+    "purpose": "Collect official GitHub API evidence without assigning editorial or deployment facts."
+  },
+  {
+    "name": "self-host-apps:apply-candidate-review",
+    "command": "npm run self-host-apps:apply-candidate-review -- --environment development --file <reviewed.json> --dry-run",
+    "purpose": "Validate and transactionally apply reviewed decisions; --dry-run uses a read-only transaction. Production requires --environment production --confirm stack127-production, including previews."
+  },
+  {
+    "name": "self-host-apps:reset-categories",
+    "command": "npm run self-host-apps:reset-categories -- --dry-run",
+    "purpose": "Retired safety entry point. Exits without database access and directs callers to source-reviewed category corrections."
+  },
+  {
+    "name": "self-host-apps:select-enrichment-batch",
+    "command": "npm run self-host-apps:select-enrichment-batch -- --limit 100 --out scripts/self-host-apps/batches/YYYY-MM-DD-enrichment-001.json",
+    "purpose": "Select 100 draft self-hostable apps that need enrichment."
+  },
+  {
+    "name": "self-host-apps:refresh-github",
+    "command": "npm run self-host-apps:refresh-github -- --published-only --limit 500 --dry-run",
+    "purpose": "Refresh changing GitHub repository, language, topic, release, license, and maintenance facts."
+  },
+  {
+    "name": "self-host-apps:refresh-gitlab",
+    "command": "npm run self-host-apps:refresh-gitlab -- --published-only --limit 500 --dry-run",
+    "purpose": "Refresh GitLab repository facts; --slug selects one app. Explicit --environment uses the shared production confirmation gate."
+  },
+  {
+    "name": "self-host-apps:refresh-codeberg",
+    "command": "npm run self-host-apps:refresh-codeberg -- --published-only --limit 500 --dry-run",
+    "purpose": "Refresh Codeberg repository facts; --slug selects one app. Explicit --environment uses the shared production confirmation gate."
+  },
+  {
+    "name": "self-host-apps:validate",
+    "command": "npm run self-host-apps:validate -- --file app.json",
+    "purpose": "Validate one normalized self-host app record before upsert."
+  },
+  {
+    "name": "self-host-apps:upsert",
+    "command": "npm run self-host-apps:upsert -- --environment development --file app.json --dry-run",
+    "purpose": "Upsert one reviewed app when no candidate exists. Use --environment development, or production with --confirm stack127-production, and preview with --dry-run."
+  },
+  {
+    "name": "self-host-apps:upsert-batch",
+    "command": "npm run self-host-apps:upsert-batch -- --file scripts/self-host-apps/batches/curated-apps.json --publish --dry-run --limit 100 --offset 0 --chunk-size 100",
+    "purpose": "Upsert a reviewed app batch while preserving categories and compact source metadata."
+  },
+  {
+    "name": "self-host-apps:cache-icons",
+    "command": "npm run self-host-apps:cache-icons -- --file scripts/self-host-apps/batches/YYYY-MM-DD-enrichment-001.json",
+    "purpose": "Normalize and upload reviewed app icons to stack127-media, then update the batch records with managed URLs."
+  },
+  {
+    "name": "self-host-apps:audit-summaries",
+    "command": "npm run self-host-apps:audit-summaries",
+    "purpose": "Audit published self-host app summaries against Stack127 writing rules."
+  },
+  {
+    "name": "self-host-apps:audit-summary-quality",
+    "command": "npm run self-host-apps:audit-summary-quality",
+    "purpose": "Audit published self-host app summaries for imported markup, hidden characters, URLs, setup residue, malformed endings, and likely clause splices."
+  },
+  {
+    "name": "self-host-apps:audit-links",
+    "command": "npm run self-host-apps:audit-links -- --limit 100",
+    "purpose": "Audit official app links with conservative HTTP checks."
+  },
+  {
+    "name": "self-host-apps:audit-links-fast",
+    "command": "npm run self-host-apps:audit-links-fast -- --limit 5000 --concurrency 24 --out scripts/self-host-apps/batches/YYYY-MM-DD-link-audit.json",
+    "purpose": "Audit published app links concurrently and write a review report."
+  },
+  {
+    "name": "self-host-apps:qa-report",
+    "command": "node scripts/self-host-apps/qa-report.mjs --limit 100 --out scripts/self-host-apps/batches/YYYY-MM-DD-qa-report.json",
+    "purpose": "Rank published self-hostable apps by missing or risky facts."
+  },
+  {
+    "name": "self-host-apps:qa-gate",
+    "command": "node scripts/self-host-apps/qa-gate.mjs --limit 100 --out scripts/self-host-apps/batches/YYYY-MM-DD-qa-gate.json",
+    "purpose": "Separate hard publication blockers from soft review warnings."
+  },
+  {
+    "name": "self-host-apps:icon-integrity",
+    "command": "node scripts/self-host-apps/icon-integrity.mjs --limit 5000 --workers 24 --show 100",
+    "purpose": "Verify published managed icons concurrently and report unreachable or unmanaged records."
+  },
+  {
+    "name": "self-host-apps:apply-qa-overrides",
+    "command": "npm run self-host-apps:apply-qa-overrides -- --environment development --file scripts/self-host-apps/batches/YYYY-MM-DD-qa-reviewed.json --dry-run",
+    "purpose": "Apply reviewed app corrections and append their source URLs. --dry-run rolls back; production requires --environment production --confirm stack127-production, including previews."
+  },
+  {
+    "name": "self-host-apps:apply-artifact-cleanup",
+    "command": "npm run self-host-apps:apply-artifact-cleanup -- --environment development",
+    "purpose": "Preview the reviewed helper-container, image-variant, and duplicate cleanup manifest; requires --apply to write."
+  },
+  {
+    "name": "self-host-apps:sync-prod-to-local",
+    "command": "npm run self-host-apps:sync-prod-to-local -- --confirm-local-reset",
+    "purpose": "Rebuild the disposable local database from the canonical production database and verify counts."
+  },
+  {
+    "name": "self-host-apps:sync-local-to-prod",
+    "command": "npm run self-host-apps:sync-local-to-prod -- --confirm-reviewed-push --dry-run",
+    "purpose": "Exceptional guarded upsert from reviewed local data; never drafts missing production rows by default."
+  },
+  {
+    "name": "self-host-apps:refresh-popularity",
+    "command": "npm run self-host-apps:refresh-popularity -- --environment development --all",
+    "purpose": "Preview published app popularity and missing releases from stored facts; --slug selects one app, --apply writes. Production requires --confirm stack127-production."
+  }
+]

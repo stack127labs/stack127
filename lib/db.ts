@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseEnv } from "node:util";
 import { Pool, type QueryResult, type QueryResultRow } from "pg";
+import { observePoolErrors } from "./database-errors.ts";
 
 dns.setDefaultResultOrder("ipv4first");
 
@@ -16,7 +17,7 @@ const urlKeys = ["DATABASE_POOLER_URL", "DATABASE_URL"] as const;
  * Deploys set the variables on the host and have no file. Only the two URL keys are taken,
  * and a variable that is already set always wins.
  */
-function loadDatabaseEnv() {
+export function loadDatabaseEnv() {
   if (urlKeys.some((key) => process.env[key])) return;
   const file = path.join(process.cwd(), ".env.database");
   if (!existsSync(file)) return;
@@ -65,15 +66,7 @@ export function getPool() {
     });
     // pg drops a broken idle client itself; handling the event keeps it from crashing the
     // process. Errors on running queries still reject. Only the error code is logged.
-    pool.on("error", (error) => {
-      const code = (error as { code?: unknown }).code;
-      console.error(
-        JSON.stringify({
-          event: "database_idle_connection_error",
-          code: typeof code === "string" && /^[A-Z0-9_]{5,24}$/.test(code) ? code : "UNKNOWN",
-        }),
-      );
-    });
+    observePoolErrors(pool);
     globalForPg.stack127UiPool = pool;
   }
   return globalForPg.stack127UiPool;

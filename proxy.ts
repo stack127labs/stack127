@@ -1,0 +1,127 @@
+import { type NextRequest, NextResponse } from "next/server";
+import { queryNeedsNoindex } from "@/lib/seo/query-indexing.mjs";
+import { absoluteUrl } from "@/lib/site";
+
+import { isCanonicalPrivateApiPath, isPrivateApiPath } from "./lib/data-api/path-policy.mjs";
+import { notFoundResponse } from "./lib/data-api/private-response.mjs";
+
+function isPublicApiPath(pathname: string) {
+  return /^\/api\/(?:ad-networks(?:\/|$)|cache(?:\/|$)|cli-apps(?:\/|$)|app-directories(?:\/|$)|dns(?:\/|$)|domain(?:\/|$)|self-host-apps(?:\/|$)|resource-planner-app(?:\/|$)|resource-planner-index(?:\/|$)|ip-asn-lookup(?:\/|$)|health(?:\/|$))/.test(
+    pathname,
+  );
+}
+
+export async function proxy(request: NextRequest) {
+  const headers = new Headers(request.headers);
+  const pathname = request.nextUrl.pathname;
+
+  // Only private namespaces bypass the public API cache/SEO policy.
+  // Reject noncanonical spellings that reach the proxy.
+  if (isPrivateApiPath(request.url ?? pathname)) {
+    if (!isCanonicalPrivateApiPath(request.url ?? pathname)) return notFoundResponse();
+    headers.delete("x-stack127-pathname");
+    return request.headers.has("x-stack127-pathname")
+      ? NextResponse.next({ request: { headers } })
+      : NextResponse.next();
+  }
+  if ((pathname === "/api" || pathname.startsWith("/api/")) && !isPublicApiPath(pathname)) {
+    return notFoundResponse();
+  }
+
+  const userQuery = new URLSearchParams(request.nextUrl.search);
+  userQuery.delete("_rsc");
+  const withQueryIndexing = (response: NextResponse) => {
+    if (request.nextUrl.search) {
+      if (queryNeedsNoindex(request.nextUrl.search)) {
+        response.headers.set("X-Robots-Tag", "noindex, follow");
+      }
+      response.headers.append("Link", `<${absoluteUrl(pathname)}>; rel="canonical"`);
+    }
+    return response;
+  };
+
+  // Analytics collection is an API endpoint, not a published page.
+  if (pathname === "/vitals/api/send") {
+    return withQueryIndexing(NextResponse.next());
+  }
+
+  headers.set("x-stack127-pathname", pathname);
+
+  const response = NextResponse.next({
+    request: {
+      headers,
+    },
+  });
+  const slug =
+    pathname
+      .replace(/^\/+|\/+$/g, "")
+      .replace(/[^a-zA-Z0-9/_-]/g, "-")
+      .replaceAll("/", ":") || "home";
+  const tags = ["stack127-public", `page:${slug}`];
+  if (pathname === "/") tags.push("home");
+  if (pathname === "/sitemap.xml") tags.push("sitemap");
+  if (
+    pathname.startsWith("/self-host-apps/categories/") ||
+    pathname === "/self-host-apps" ||
+    pathname === "/self-hosted-app-resource-planner" ||
+    pathname === "/api/resource-planner-index" ||
+    pathname === "/api/self-host-apps/search"
+  ) {
+    tags.push("self-host-catalog");
+  }
+  if (
+    (pathname.startsWith("/api/self-host-apps/") && pathname !== "/api/self-host-apps/search") ||
+    pathname.startsWith("/api/resource-planner-app/")
+  ) {
+    tags.push("self-host-detail");
+  }
+  if (
+    pathname.startsWith("/cli-apps/categories/") ||
+    pathname === "/cli-apps" ||
+    pathname === "/api/cli-apps/index"
+  ) {
+    tags.push("cli-apps-catalog");
+  }
+  if (pathname === "/platform-fees" || pathname.startsWith("/platform-fees/")) {
+    tags.push("platform-fees-catalog");
+  }
+  if (
+    pathname === "/ad-networks" ||
+    pathname.startsWith("/ad-networks/") ||
+    pathname.startsWith("/api/ad-networks/") ||
+    pathname === "/ad-network-checker" ||
+    pathname === "/ad-network-requirements-checker" ||
+    pathname === "/ad-revenue-calculator"
+  ) {
+    tags.push("ad-networks-catalog");
+  }
+  // Same tag as appDirectoryEdgeTag() in lib/indie-hacker-apps/directories.ts.
+  const appDirectoryApi = /^\/api\/app-directories\/([a-z0-9-]+)\//.exec(pathname)?.[1];
+  if (appDirectoryApi) tags.push(`app-directory:${appDirectoryApi}`);
+  response.headers.set("Cache-Tag", tags.join(","));
+
+  const filterQuery = new URLSearchParams(userQuery);
+  filterQuery.delete("page");
+  const directory = new Set(["self-host-apps", "cli-apps", "launch-directories"]);
+  response.headers.set(
+    "X-Stack127-Cache-Class",
+    pathname === "/sitemap.xml"
+      ? "sitemap"
+      : filterQuery.size
+        ? "filters"
+        : pathname === "/" || directory.has(pathname.slice(1))
+          ? "directory"
+          : "content",
+  );
+  return withQueryIndexing(response);
+}
+
+export const config = {
+  matcher: [
+    "/api/mcp/:path*",
+    "/api/v1/:path*",
+    "/sitemap.xml",
+    "/robots.txt",
+    "/((?!_next/static|_next/image|favicon.ico|favicon-16x16.png|favicon-32x32.png|apple-touch-icon.png|android-chrome-192x192.png|android-chrome-512x512.png|logos|app-icons|.*\\..*).*)",
+  ],
+};
