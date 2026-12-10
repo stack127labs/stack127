@@ -85,7 +85,7 @@ How to use it:
 | ----------------------------------------- | -------------------------------------------- | ----- | ------- | ------- | ---- |
 | Ad network checker                        | `/ad-network-checker`                        | 1     | Indexed | [x]     | [x]  |
 | Ad network requirements                   | `/ad-network-requirements-checker`           | 1     | Indexed | [x]     | [x]  |
-| Ad revenue calculator                     | `/ad-revenue-calculator`                     | 1     | Indexed | [ ]     | [ ]  |
+| Ad revenue calculator                     | `/ad-revenue-calculator`                     | 1     | Indexed | [x]     | [x]  |
 | Annual plan discount                      | `/annual-plan-discount-calculator`           | 1     | Indexed | [ ]     | [ ]  |
 | ARPU / ARPA calculator                    | `/arpu-arpa-calculator`                      | 1     | Indexed | [ ]     | [ ]  |
 | ARR calculator                            | `/arr-calculator`                            | 1     | Indexed | [ ]     | [ ]  |

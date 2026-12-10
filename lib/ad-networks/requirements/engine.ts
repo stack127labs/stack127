@@ -902,7 +902,7 @@ export function parseRecommendationQuery(params: URLSearchParams): {
   raw: Partial<Record<InputKey, string>>;
 } {
   return {
-    shared: params.has("niche") || params.has("pv"),
+    shared: params.has("niche") || params.has("pv") || params.has("visits") || params.has("rev"),
     raw: Object.fromEntries(
       SHARE_QUERY_FIELDS.flatMap(([param, key]) => {
         const value = params.get(param)?.trim();

@@ -59,9 +59,9 @@ export default async function AdNetworkCheckerPage() {
         <RelatedPages
           slugs={[
             "ad-network-requirements-checker",
+            "ad-revenue-calculator",
             "ad-networks",
             "ad-networks/niches",
-            "ad-networks/stats",
           ]}
         />
       }

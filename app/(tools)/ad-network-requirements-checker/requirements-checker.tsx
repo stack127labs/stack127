@@ -278,12 +278,31 @@ export function RequirementsChecker({ data }: { data: RequirementsPageData }) {
       setStale(false);
       setAnnouncement(leadSentence(outcome.shown.result, lookup));
     } else {
-      setErrors(outcome.errors);
-      if (FIELD_ORDER.some((key) => outcome.errors[key] && REFINED_KEYS.has(key))) {
-        setRefineOpen(true);
-      }
-      if (FIELD_ORDER.some((key) => outcome.errors[key] && SPLIT_KEYS.has(key))) {
-        setSplitOpen(true);
+      const onlyMissingRequired = Object.values(outcome.errors).every(
+        (code) => code === "required",
+      );
+      if (onlyMissingRequired) {
+        // Partial handoff (e.g. from /ad-revenue-calculator with pv & rev): pre-fill quietly
+        // without flashing red errors on load, and focus the missing required field.
+        setErrors({});
+        const missing = FIELD_ORDER.find((key) => outcome.errors[key] === "required");
+        if (missing) {
+          requestAnimationFrame(() => {
+            formRef.current
+              ?.querySelector<HTMLElement>(
+                `[data-field="${missing}"] input, [data-field="${missing}"] button, [data-field="${missing}"] select`,
+              )
+              ?.focus();
+          });
+        }
+      } else {
+        setErrors(outcome.errors);
+        if (FIELD_ORDER.some((key) => outcome.errors[key] && REFINED_KEYS.has(key))) {
+          setRefineOpen(true);
+        }
+        if (FIELD_ORDER.some((key) => outcome.errors[key] && SPLIT_KEYS.has(key))) {
+          setSplitOpen(true);
+        }
       }
     }
   }, [data]);

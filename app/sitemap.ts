@@ -17,6 +17,7 @@ async function movedSlugs() {
     "ad-networks/stats",
     "ad-network-checker",
     "ad-network-requirements-checker",
+    "ad-revenue-calculator",
   ];
 }
 

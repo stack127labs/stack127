@@ -53,6 +53,7 @@ export const sectionBars: Record<string, SectionBar> = {
       { label: "Stats", href: "/ad-networks/stats" },
       { label: "Checker", href: "/ad-network-checker" },
       { label: "Requirements", href: "/ad-network-requirements-checker" },
+      { label: "Revenue", href: "/ad-revenue-calculator" },
     ],
   },
 };

@@ -19,6 +19,7 @@ export async function adNetworkSearchEntries(): Promise<SearchEntry[]> {
     "ad-networks/stats",
     "ad-network-checker",
     "ad-network-requirements-checker",
+    "ad-revenue-calculator",
     ...nicheSlugs,
   ]);
   const networkEntries = networks.flatMap((network) => {
@@ -49,6 +50,7 @@ export async function adNetworkSearchEntries(): Promise<SearchEntry[]> {
   const stats = published.has("ad-networks/stats") ? "Ad network stats" : null;
   const checker = published.has("ad-network-checker");
   const requirements = published.has("ad-network-requirements-checker");
+  const revenue = published.has("ad-revenue-calculator");
   return [
     ...networkEntries,
     ...(index
@@ -90,6 +92,16 @@ export async function adNetworkSearchEntries(): Promise<SearchEntry[]> {
             kind: "Tool",
             keywords:
               "requirements eligibility qualify minimum traffic pageviews tier 1 ad network finder",
+          },
+        ]
+      : []),
+    ...(revenue
+      ? [
+          {
+            title: "Ad revenue calculator",
+            href: "/ad-revenue-calculator",
+            kind: "Tool",
+            keywords: "ad revenue calculator rpm cpm pageviews sessions earnings display ads",
           },
         ]
       : []),
