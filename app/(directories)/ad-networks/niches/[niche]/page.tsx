@@ -16,14 +16,12 @@ import { networkLogo } from "@/lib/ad-networks/logos";
 import { publishedNichePages } from "@/lib/ad-networks/niche-pages";
 import type { AdNetworkNicheSlug } from "@/lib/ad-networks/niches";
 import { getAdNetworkNichePageData } from "@/lib/ad-networks/niches-page";
+import { loadReportMetadata } from "@/lib/ad-networks/shared";
 import { toSitesTablePage } from "@/lib/ad-networks/site-format";
 import { trafficSizeLists } from "@/lib/ad-networks/size-bars";
-import {
-  getPublicationState,
-  getRegistryMetadata,
-  getRegistryStructuredData,
-  requireDirectoryPage,
-} from "@/lib/pages/registry";
+import { pageMetadata, pageStructuredData, updatedDate } from "@/lib/pages/copy";
+import { getPublicationState, requirePageState } from "@/lib/pages/registry";
+import { adNetworksCrumb, nicheCopy } from "../../copy";
 import { nicheIntros } from "./content";
 import { type NicheNetworkRow, NicheNetworks } from "./niche-networks";
 
@@ -41,22 +39,37 @@ export async function generateStaticParams() {
 export const dynamicParams = false;
 
 export async function generateMetadata({ params }: Props) {
-  const { niche } = await params;
-  return getRegistryMetadata(`/ad-networks/niches/${niche}`);
+  const { niche: slug } = await params;
+  const [state, data] = await Promise.all([
+    getPublicationState(`/ad-networks/niches/${slug}`),
+    getAdNetworkNichePageData(slug),
+  ]);
+  return data
+    ? pageMetadata(state, nicheCopy(slug, data.niche.name, data.niche.listed))
+    : { title: "Not found", robots: { index: false } };
 }
 
 export default async function AdNetworkNichePage({ params }: Props) {
   const { niche: slug } = await params;
   const path = `/ad-networks/niches/${slug}`;
-  const [page, state, data] = await Promise.all([
-    requireDirectoryPage(`ad-networks/niches/${slug}`),
-    getPublicationState(path),
+  const [state, data, report] = await Promise.all([
+    requirePageState(path),
     getAdNetworkNichePageData(slug),
+    loadReportMetadata(null),
   ]);
   // data-gate: the niche run sorts sites into this niche; below coverage the loader returns null.
   if (!data) notFound();
-  const structuredData = await getRegistryStructuredData(state);
   const { niche, sites, switches } = data;
+  const copy = nicheCopy(slug, niche.name, niche.listed);
+  const updated = updatedDate(state, report.updated_at);
+  const structuredData = pageStructuredData(state, copy, {
+    updated,
+    crumbs: [
+      adNetworksCrumb,
+      { label: "Niches", href: "/ad-networks/niches" },
+      { label: niche.name, href: path },
+    ],
+  });
   // Every niche has an intro today; the header still reads right if one is missing.
   const Intro = nicheIntros[slug] as (typeof nicheIntros)[string] | undefined;
   const noun = `${niche.name.toLowerCase()} sites`;
@@ -106,7 +119,7 @@ export default async function AdNetworkNichePage({ params }: Props) {
             />
           ) : null
         }
-        below={<PageMeta updated={page.updated_at} />}
+        below={<PageMeta updated={updated} />}
         description={
           <>
             {Intro ? <Intro components={inline} /> : null}
@@ -123,7 +136,7 @@ export default async function AdNetworkNichePage({ params }: Props) {
           </>
         }
         icon={<NicheIcon slug={niche.slug as AdNetworkNicheSlug} />}
-        title={<MarkedTitle title={page.title} />}
+        title={<MarkedTitle title={copy.h1} />}
       />
       <div className="flex flex-col gap-14 md:gap-16">
         <SitesTable

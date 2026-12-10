@@ -11,6 +11,7 @@ import { SwitchViews } from "@/components/ui/switch-views";
 import { DOMAIN_YEAR_FLOOR, getManagedByYear } from "@/lib/ad-networks/domain-years";
 import { formatPercent, shortNetworkName } from "@/lib/ad-networks/format";
 import { getReachLadder, REACH_MIN_SITES } from "@/lib/ad-networks/reach";
+import { loadReportMetadata } from "@/lib/ad-networks/shared";
 import {
   getLevelLists,
   getNetworkMoves,
@@ -20,12 +21,9 @@ import {
   type PairRow,
   PLATFORM_MIN_SITES,
 } from "@/lib/ad-networks/stats-charts";
-import {
-  getPublicationState,
-  getRegistryMetadata,
-  getRegistryStructuredData,
-  requireDirectoryPage,
-} from "@/lib/pages/registry";
+import { pageMetadata, pageStructuredData, updatedDate } from "@/lib/pages/copy";
+import { getPublicationState, requirePageState } from "@/lib/pages/registry";
+import { adNetworksCrumb, statsCopy } from "../copy";
 import { Block } from "./block";
 import Article from "./content/article.mdx";
 
@@ -75,15 +73,18 @@ function pairRows(pairs: PairRow[]) {
   }));
 }
 
-export function generateMetadata() {
-  return getRegistryMetadata(path);
+/** Every site live on a network we track, the number in the title. */
+const liveSites = (counts: { sites: number }[]) => counts.reduce((sum, row) => sum + row.sites, 0);
+
+export async function generateMetadata() {
+  const [state, stacking] = await Promise.all([getPublicationState(path), getStacking()]);
+  return pageMetadata(state, statsCopy(liveSites(stacking.counts)));
 }
 
 // Rebuilt one chart at a time (dev-space/stats-tracker.md).
 export default async function AdNetworkStatsPage() {
-  const [page, state, ladder, years, levels, moves, stacking, platforms] = await Promise.all([
-    requireDirectoryPage("ad-networks/stats"),
-    getPublicationState(path),
+  const [state, ladder, years, levels, moves, stacking, platforms] = await Promise.all([
+    requirePageState(path),
     getReachLadder(),
     getManagedByYear(),
     getLevelLists(),
@@ -91,7 +92,13 @@ export default async function AdNetworkStatsPage() {
     getStacking(),
     getPlatformLists(),
   ]);
-  const structuredData = await getRegistryStructuredData(state);
+  const report = await loadReportMetadata(null);
+  const copy = statsCopy(liveSites(stacking.counts));
+  const updated = updatedDate(state, report.updated_at);
+  const structuredData = pageStructuredData(state, copy, {
+    updated,
+    crumbs: [adNetworksCrumb, { label: "Stats", href: path }],
+  });
   const aged = ladder
     .flatMap((row) =>
       row.medianAge === null || row.medianDr === null
@@ -118,10 +125,10 @@ export default async function AdNetworkStatsPage() {
     <Page width="full">
       <RegistryJsonLd data={structuredData} />
       <PageHeader
-        below={<PageMeta updated={page.updated_at} />}
+        below={<PageMeta updated={updated} />}
         description="I read the ads.txt file and ad code of every site here, so these charts show who each network really works with, not who it says it wants. Use them to see where a site like yours fits before you apply."
         icon={<ChartColumn strokeWidth={2.2} />}
-        title={<MarkedTitle title={page.title} />}
+        title={<MarkedTitle title={copy.h1} />}
       />
       {jumps.length > 1 ? (
         <nav aria-label="Charts on this page" className="-mt-2 mb-10 md:mb-12">

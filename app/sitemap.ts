@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { listAdNetworks } from "@/lib/ad-networks/networks";
 import { publishedNichePages } from "@/lib/ad-networks/niche-pages";
+import { loadReportMetadata } from "@/lib/ad-networks/shared";
 import { allNav, sitePages } from "@/lib/navigation";
 import { getSitemapPages } from "@/lib/pages/registry";
 import { absoluteUrl } from "@/lib/site";
@@ -17,7 +18,18 @@ async function movedSlugs() {
   ];
 }
 
-// The pages in the navigation, plus moved stack127 pages with their registry update date.
+/** A data page's last change: its registry date, or its data's last check when newer. Network
+ * pages use their own network's check; the rest use the whole market's. */
+async function lastChange(slug: string, stored: string) {
+  const network = /^ad-networks\/(?!niches$|stats$)([^/]+)$/.exec(slug)?.[1] ?? null;
+  const report = await loadReportMetadata(network);
+  return [stored, report.updated_at]
+    .filter((date): date is string => !!date)
+    .sort()
+    .at(-1);
+}
+
+// The pages in the navigation, plus moved stack127 pages with their latest update date.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const registrySlugs = await movedSlugs();
   const registry = await getSitemapPages(registrySlugs);
@@ -28,9 +40,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]) {
     if (!registrySlugs.includes(href.slice(1))) entries.set(href, { url: absoluteUrl(href) });
   }
-  for (const page of registry) {
+  const dates = await Promise.all(registry.map((page) => lastChange(page.slug, page.updated_at)));
+  registry.forEach((page, index) => {
     const href = `/${page.slug}`;
-    entries.set(href, { url: absoluteUrl(href), lastModified: page.updated_at });
-  }
+    entries.set(href, { url: absoluteUrl(href), lastModified: dates[index] });
+  });
   return [...entries.values()];
 }

@@ -1,7 +1,7 @@
 // Site search entries for the ad network pages: one per network page and niche page that is
 // built, plus the niche index and the stats page. Read on the server (at build time for the static
 // pages) and passed to the search dialog as props.
-import { getPublishedDirectoryCardNames, getPublishedDirectoryLabels } from "../pages/registry.ts";
+import { getPublishedSlugs } from "../pages/registry.ts";
 import type { SearchEntry } from "../search.ts";
 import { listAdNetworks } from "./networks.ts";
 import { publishedNichePages } from "./niche-pages.ts";
@@ -13,16 +13,17 @@ export async function adNetworkSearchEntries(): Promise<SearchEntry[]> {
   const nicheSlugs = adNetworkNiches
     .filter((niche) => niches.has(niche.slug))
     .map((niche) => `ad-networks/niches/${niche.slug}`);
-  const [labels, cards] = await Promise.all([
-    getPublishedDirectoryLabels(networks.map((network) => `ad-networks/${network.slug}`)),
-    getPublishedDirectoryCardNames(["ad-networks/niches", "ad-networks/stats", ...nicheSlugs]),
+  const published = await getPublishedSlugs([
+    ...networks.map((network) => `ad-networks/${network.slug}`),
+    "ad-networks/niches",
+    "ad-networks/stats",
+    ...nicheSlugs,
   ]);
   const networkEntries = networks.flatMap((network) => {
-    const label = labels.get(`ad-networks/${network.slug}`);
-    return label
+    return published.has(`ad-networks/${network.slug}`)
       ? [
           {
-            title: label,
+            title: network.name,
             href: `/ad-networks/${network.slug}`,
             kind: "Ad network",
             keywords: `${network.name} ${network.slug.replaceAll("-", " ")} ad network ads.txt sites`,
@@ -31,11 +32,10 @@ export async function adNetworkSearchEntries(): Promise<SearchEntry[]> {
       : [];
   });
   const nicheEntries = adNetworkNiches.flatMap((niche) => {
-    const title = cards.get(`ad-networks/niches/${niche.slug}`);
-    return title && niches.has(niche.slug)
+    return published.has(`ad-networks/niches/${niche.slug}`) && niches.has(niche.slug)
       ? [
           {
-            title,
+            title: `${niche.name} ad networks`,
             href: `/ad-networks/niches/${niche.slug}`,
             kind: "Niche",
             keywords: `${niche.name} ${niche.line} niche ad networks sites`,
@@ -43,8 +43,8 @@ export async function adNetworkSearchEntries(): Promise<SearchEntry[]> {
         ]
       : [];
   });
-  const index = cards.get("ad-networks/niches");
-  const stats = cards.get("ad-networks/stats");
+  const index = published.has("ad-networks/niches") ? "Ad networks by niche" : null;
+  const stats = published.has("ad-networks/stats") ? "Ad network stats" : null;
   return [
     ...networkEntries,
     ...(index

@@ -13,16 +13,12 @@ import {
   getAdNetworkDirectoryCardFacts,
   getAdNetworkDirectoryData,
 } from "@/lib/ad-networks/networks";
+import { loadReportMetadata } from "@/lib/ad-networks/shared";
 import { getAdNetworkStatsPageData } from "@/lib/ad-networks/stats-page";
-import {
-  getPublicationState,
-  getPublishedSlugs,
-  getRegistryMetadata,
-  getRegistryStructuredData,
-  requireDirectoryPage,
-} from "@/lib/pages/registry";
-import { currentText } from "@/lib/pages/text";
+import { pageMetadata, pageStructuredData, updatedDate } from "@/lib/pages/copy";
+import { getPublicationState, getPublishedSlugs, requirePageState } from "@/lib/pages/registry";
 import Article from "./content/article.mdx";
+import { adNetworksCrumb, directoryCopy } from "./copy";
 import { DirectoryBrowser, type DirectoryNiche } from "./directory-browser";
 
 const path = "/ad-networks";
@@ -38,18 +34,21 @@ const methodLabel = (key: string) => methodLabels[key] ?? key.replace(/_/g, " ")
 
 // A real confirmed site, shown as an example the search box can check.
 
-export function generateMetadata() {
-  return getRegistryMetadata(path);
+export async function generateMetadata() {
+  const [state, data] = await Promise.all([getPublicationState(path), getAdNetworkDirectoryData()]);
+  return pageMetadata(state, directoryCopy(data.networks_tracked));
 }
 
 export default async function AdNetworksPage() {
-  const [page, state, data, cardFacts, stats] = await Promise.all([
-    requireDirectoryPage("ad-networks"),
-    getPublicationState(path),
+  const [state, data, cardFacts, stats, report] = await Promise.all([
+    requirePageState(path),
     getAdNetworkDirectoryData(),
     getAdNetworkDirectoryCardFacts(),
     getAdNetworkStatsPageData(),
+    loadReportMetadata(null),
   ]);
+  const copy = directoryCopy(data.networks_tracked);
+  const updated = updatedDate(state, report.updated_at);
 
   // data-gate: by_niche fills once niche coverage passes; until then the By niche sort, niche
   // search and the niche example stay hidden.
@@ -61,10 +60,8 @@ export default async function AdNetworksPage() {
       .map((network) => network.slug),
   }));
   const nicheSlugs = niches.map((niche) => `ad-networks/niches/${niche.slug}`);
-  const [published, structuredData] = await Promise.all([
-    getPublishedSlugs(nicheSlugs),
-    getRegistryStructuredData(state),
-  ]);
+  const published = await getPublishedSlugs(nicheSlugs);
+  const structuredData = pageStructuredData(state, copy, { updated, crumbs: [adNetworksCrumb] });
   const publishedNiches = niches
     .filter((niche) => published.has(`ad-networks/niches/${niche.slug}`))
     .map(({ slug, name }) => ({ slug, name }));
@@ -128,7 +125,7 @@ export default async function AdNetworksPage() {
   const methods = stats.verification_methods.filter((row) => row.count > 0);
   const methodTotal = methods.reduce((sum, row) => sum + row.count, 0);
 
-  const year = currentText("[year]");
+  const year = new Date().getUTCFullYear();
   const intro = data.listed ? (
     <>
       We found ads on <strong>{formatCount(data.listed)}</strong> websites so far. These are the top{" "}
@@ -145,10 +142,10 @@ export default async function AdNetworksPage() {
     <Page width="full">
       <RegistryJsonLd data={structuredData} />
       <PageHeader
-        below={<PageMeta updated={page.updated_at} />}
+        below={<PageMeta updated={updated} />}
         description={intro}
-        icon={<CategoryIcon iconKey={page.card_icon_key} strokeWidth={2.2} />}
-        title={<MarkedTitle title={page.title} />}
+        icon={<CategoryIcon iconKey="ad-networks" strokeWidth={2.2} />}
+        title={<MarkedTitle title={copy.h1} />}
       />
       <DirectoryBrowser
         cards={cards}

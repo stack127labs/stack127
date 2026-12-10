@@ -9,12 +9,10 @@ import { networkFacts, shortTrafficRule } from "@/lib/ad-networks/join-rules";
 import { networkLogo } from "@/lib/ad-networks/logos";
 import { publishedNichePages } from "@/lib/ad-networks/niche-pages";
 import { getAdNetworkNichesPageData } from "@/lib/ad-networks/niches-page";
-import {
-  getPublicationState,
-  getRegistryMetadata,
-  getRegistryStructuredData,
-  requireDirectoryPage,
-} from "@/lib/pages/registry";
+import { loadReportMetadata } from "@/lib/ad-networks/shared";
+import { pageMetadata, pageStructuredData, updatedDate } from "@/lib/pages/copy";
+import { getPublicationState, requirePageState } from "@/lib/pages/registry";
+import { adNetworksCrumb, nichesCopy } from "../copy";
 import Article from "./content/article.mdx";
 import Intro from "./content/intro.mdx";
 import { type NicheNetwork, type NicheRow, NichesTable } from "./niches-table";
@@ -24,18 +22,26 @@ const path = "/ad-networks/niches";
 /** The MDX intro runs on in the header's sentence, so its paragraph becomes plain text. */
 const inline = { p: ({ children }: { children?: ReactNode }) => <>{children}</> };
 
-export function generateMetadata() {
-  return getRegistryMetadata(path);
+const crumbs = [adNetworksCrumb, { label: "Niches", href: path }];
+
+export async function generateMetadata() {
+  const [state, data] = await Promise.all([
+    getPublicationState(path),
+    getAdNetworkNichesPageData(),
+  ]);
+  return pageMetadata(state, nichesCopy(data.classified, data.niches.length));
 }
 
 export default async function AdNetworkNichesPage() {
-  const [page, state, data, nichePages] = await Promise.all([
-    requireDirectoryPage("ad-networks/niches"),
-    getPublicationState(path),
+  const [state, data, nichePages, report] = await Promise.all([
+    requirePageState(path),
     getAdNetworkNichesPageData(),
     publishedNichePages(),
+    loadReportMetadata(null),
   ]);
-  const structuredData = await getRegistryStructuredData(state);
+  const copy = nichesCopy(data.classified, data.niches.length);
+  const updated = updatedDate(state, report.updated_at);
+  const structuredData = pageStructuredData(state, copy, { updated, crumbs });
   const { niches } = data;
   // Link a niche only once its own page is published.
   const nicheHref = (slug: string) =>
@@ -78,7 +84,7 @@ export default async function AdNetworkNichesPage() {
     <Page width="full">
       <RegistryJsonLd data={structuredData} />
       <PageHeader
-        below={<PageMeta updated={page.updated_at} />}
+        below={<PageMeta updated={updated} />}
         description={
           <>
             <Intro components={inline} />
@@ -100,7 +106,7 @@ export default async function AdNetworkNichesPage() {
           </>
         }
         icon={<Shapes strokeWidth={2.2} />}
-        title={<MarkedTitle title={page.title} />}
+        title={<MarkedTitle title={copy.h1} />}
       />
       {niches.length ? <NichesTable networks={networks} rows={rows} /> : null}
       <Prose className="mt-14 md:mt-16">

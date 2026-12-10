@@ -12,13 +12,11 @@ import { networkLogo } from "@/lib/ad-networks/logos";
 import { getAdNetworkPageData } from "@/lib/ad-networks/network-page";
 import { listAdNetworks } from "@/lib/ad-networks/networks";
 import { publishedNichePages } from "@/lib/ad-networks/niche-pages";
+import { loadReportMetadata } from "@/lib/ad-networks/shared";
 import { toSitesTablePage } from "@/lib/ad-networks/site-format";
-import {
-  getPublicationState,
-  getRegistryMetadata,
-  getRegistryStructuredData,
-  requireDirectoryPage,
-} from "@/lib/pages/registry";
+import { pageMetadata, pageStructuredData, updatedDate } from "@/lib/pages/copy";
+import { getPublicationState, requirePageState } from "@/lib/pages/registry";
+import { adNetworksCrumb, networkCopy } from "../copy";
 import { networkIntros } from "./content";
 import { NetworkStats } from "./network-stats";
 import { NetworkTerms } from "./network-terms";
@@ -37,23 +35,32 @@ export const dynamicParams = false;
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  return getRegistryMetadata(`/ad-networks/${slug}`);
+  const [state, data] = await Promise.all([
+    getPublicationState(`/ad-networks/${slug}`),
+    getAdNetworkPageData(slug),
+  ]);
+  return data
+    ? pageMetadata(state, networkCopy(slug, data.network.name, data.network.listed_count))
+    : { title: "Not found", robots: { index: false } };
 }
 
 export default async function AdNetworkPage({ params }: Props) {
   const { slug } = await params;
   const path = `/ad-networks/${slug}`;
-  const [page, state, data] = await Promise.all([
-    requireDirectoryPage(`ad-networks/${slug}`),
-    getPublicationState(path),
+  const [state, data, report] = await Promise.all([
+    requirePageState(path),
     getAdNetworkPageData(slug),
+    loadReportMetadata(slug),
   ]);
   if (!data) notFound();
-  const [structuredData, nichePages] = await Promise.all([
-    getRegistryStructuredData(state),
-    publishedNichePages(),
-  ]);
+  const nichePages = await publishedNichePages();
   const { network, sites, stats } = data;
+  const copy = networkCopy(slug, network.name, network.listed_count);
+  const updated = updatedDate(state, report.updated_at);
+  const structuredData = pageStructuredData(state, copy, {
+    updated,
+    crumbs: [adNetworksCrumb, { label: network.name, href: path }],
+  });
   const Intro = networkIntros[slug];
   const site = network.official_url ? new URL(network.official_url) : null;
   const old = legacy.has(slug);
@@ -134,11 +141,11 @@ export default async function AdNetworkPage({ params }: Props) {
                     ]
                   : []
               }
-              updated={page.updated_at}
+              updated={updated}
             />
           </>
         }
-        title={<MarkedTitle title={page.title} />}
+        title={<MarkedTitle title={copy.h1} />}
       />
       <div className="flex flex-col gap-14 md:gap-16">
         {network.listed_count ? (
