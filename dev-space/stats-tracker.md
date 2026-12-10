@@ -8,7 +8,7 @@ Tick **Working** when a chart starts and **Done** when Teja approves it.
 | #   | Chart                       | The question it answers                                    | Notes                                                                                   | Working | Done |
 | --- | --------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------- | ---- |
 | 1   | Reach ladder (main chart)   | Is this network for big sites or small ones?               | Each network's managed sites split by Chrome rank. "Not ranked" means missing from Chrome's list, not low traffic. | [x]     | [ ]  |
-| 2   | Domain age vs DR            | Which networks are for starter sites, which for premium?   | One bubble per network; a sorted list on phones. Ahrefs credit.                         | [ ]     | [ ]  |
+| 2   | Domain age vs DR            | Which networks are for starter sites, which for premium?   | One bubble per network; a sorted list on phones. Ahrefs credit.                         | [x]     | [ ]  |
 | 3   | Managed sites by domain year | Do new sites get into managed networks?                   | Column chart by registration year.                                                      | [ ]     | [ ]  |
 | 4   | What sites at my level run  | Which networks do sites like mine use?                     | Same DR / Chrome rank switch as the niche pages, across all sites.                      | [ ]     | [ ]  |
 | 5   | Growing, shrinking, switching | Which networks are sites joining, leaving, moving to?    | Net change plus top switches. History starts around Oct 19; say so in one line.         | [ ]     | [ ]  |

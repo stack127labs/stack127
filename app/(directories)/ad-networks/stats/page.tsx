@@ -1,8 +1,10 @@
+import { AhrefsCredit } from "@/components/ad-networks/ahrefs-credit";
 import { ChartColumn } from "@/components/icons";
 import { Page, PageHeader } from "@/components/layout/page";
 import { MarkedTitle, RegistryJsonLd } from "@/components/layout/registry";
 import { StackBars } from "@/components/ui/bars";
 import { PageMeta } from "@/components/ui/page-parts";
+import { Scatter } from "@/components/ui/scatter";
 import { formatPercent, shortNetworkName } from "@/lib/ad-networks/format";
 import { getReachLadder, REACH_MIN_SITES } from "@/lib/ad-networks/reach";
 import {
@@ -22,6 +24,24 @@ const rankSeries = [
   { label: "Not ranked", muted: true },
 ];
 
+// Names written beside their bubble in the age vs DR chart: the biggest networks and the ones at
+// the edges. The rest show on hover.
+const namedOnScatter = new Set([
+  "journey-by-mediavine",
+  "ezoic",
+  "mediavine",
+  "raptive",
+  "newor-media",
+  "freestar",
+  "aditude",
+  "opti-digital",
+  "nitropay",
+  "playwire",
+  "publift",
+  "the-moneytizer",
+  "snack-media",
+]);
+
 export function generateMetadata() {
   return getRegistryMetadata(path);
 }
@@ -34,6 +54,14 @@ export default async function AdNetworkStatsPage() {
     getReachLadder(),
   ]);
   const structuredData = await getRegistryStructuredData(state);
+  const aged = ladder
+    .flatMap((row) =>
+      row.medianAge === null || row.medianDr === null
+        ? []
+        : [{ ...row, age: row.medianAge, dr: row.medianDr }],
+    )
+    .sort((a, b) => b.dr - a.dr || b.age - a.age);
+  const oldest = Math.max(1, ...aged.map((row) => row.age));
 
   return (
     <Page width="full">
@@ -69,6 +97,83 @@ export default async function AdNetworkStatsPage() {
               }))}
               series={rankSeries}
             />
+          </section>
+        ) : null}
+
+        {aged.length ? (
+          <section aria-labelledby="age-dr">
+            <h2 className="mb-1 text-xl" id="age-dr">
+              Which networks are for starter sites, and which for established ones?
+            </h2>
+            <p className="mb-5 max-w-prose text-sm text-muted">
+              The typical managed site of each network: how many years ago its domain was
+              registered, and its Domain Rating. Both are medians, so half the sites sit above and
+              half below. A bigger bubble means more managed sites.
+            </p>
+            <Scatter
+              className="max-w-4xl max-md:hidden"
+              corners={{ low: "Starter", high: "Established" }}
+              label="Median domain age and median Domain Rating of each network's managed sites"
+              points={aged.map((row) => ({
+                key: row.slug,
+                name: shortNetworkName(row.name),
+                href: `/ad-networks/${row.slug}`,
+                x: row.age,
+                y: row.dr,
+                size: row.sites,
+                labelled: namedOnScatter.has(row.slug),
+                details: [
+                  `${row.age.toFixed(1)} years old`,
+                  `DR ${row.dr}`,
+                  `${row.sites.toLocaleString("en-US")} sites`,
+                ],
+              }))}
+              xMax={30}
+              xTicks={[0, 5, 10, 15, 20, 25, 30].map((value) => ({ value, label: `${value}y` }))}
+              xTitle="Median domain age"
+              yMax={80}
+              yTicks={[0, 20, 40, 60, 80].map((value) => ({ value, label: String(value) }))}
+              yTitle="Median DR"
+            />
+            <p className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted md:hidden">
+              <span className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-(--data-2)" /> Median domain age
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-accent-text" /> Median DR
+              </span>
+            </p>
+            {/* Phones: the same numbers as two thin bars per network, most DR first. */}
+            <ul className="flex flex-col gap-3 md:hidden">
+              {aged.map((row) => (
+                <li className="text-sm" key={row.slug}>
+                  <a className="font-medium text-fg" href={`/ad-networks/${row.slug}`}>
+                    {shortNetworkName(row.name)}
+                  </a>
+                  <span className="mt-1 grid grid-cols-[minmax(0,1fr)_3.25rem] items-center gap-x-2 gap-y-1">
+                    <span className="h-1.5 rounded-full bg-line">
+                      <span
+                        className="block h-full rounded-full bg-(--data-2)"
+                        style={{ width: `${(row.age / oldest) * 100}%` }}
+                      />
+                    </span>
+                    <span className="tabular text-right font-mono text-xs text-muted">
+                      {row.age.toFixed(1)}y
+                    </span>
+                    <span className="h-1.5 rounded-full bg-line">
+                      <span
+                        className="block h-full rounded-full bg-accent-text"
+                        style={{ width: `${row.dr}%` }}
+                      />
+                    </span>
+                    <span className="tabular text-right font-mono text-xs text-muted">
+                      DR {row.dr}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <AhrefsCredit className="mt-4" />
           </section>
         ) : null}
       </div>
