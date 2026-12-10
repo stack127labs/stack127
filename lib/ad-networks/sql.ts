@@ -14,6 +14,11 @@ const hiddenNetworks = `from public.ad_networks hidden where not exists(select 1
 const notHidden = `<>all(array(select hidden.id ${hiddenNetworks}))`;
 export const PUBLIC_AD_NETWORKS = `(select * from public.ad_networks where id${notHidden})`;
 export const PUBLIC_RELATIONSHIPS = `(select * from public.ad_network_publisher_relationships where ad_network_id${notHidden})`;
+/** True when a site's domain date looks real. Some lookups return the same placeholder date for
+ * thousands of domains (6,642 .com sites on 2000-07-31), so a date shared by more than 500 sites
+ * counts as unknown. Pass the publishers table's alias. */
+export const realDomainDate = (alias: string) =>
+  `(${alias}.domain_created_on is not null and ${alias}.domain_created_on <>all(array(select domain_created_on from public.ad_network_publishers where domain_created_on is not null group by 1 having count(*)>500)))`;
 export const PUBLIC_EVENTS = `(select * from public.ad_network_relationship_events where ad_network_id${notHidden})`;
 
 export { memo };

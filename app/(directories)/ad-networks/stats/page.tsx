@@ -2,9 +2,10 @@ import { AhrefsCredit } from "@/components/ad-networks/ahrefs-credit";
 import { ChartColumn } from "@/components/icons";
 import { Page, PageHeader } from "@/components/layout/page";
 import { MarkedTitle, RegistryJsonLd } from "@/components/layout/registry";
-import { StackBars } from "@/components/ui/bars";
+import { ColumnBars, StackBars } from "@/components/ui/bars";
 import { PageMeta } from "@/components/ui/page-parts";
 import { Scatter } from "@/components/ui/scatter";
+import { DOMAIN_YEAR_FLOOR, getManagedByYear } from "@/lib/ad-networks/domain-years";
 import { formatPercent, shortNetworkName } from "@/lib/ad-networks/format";
 import { getReachLadder, REACH_MIN_SITES } from "@/lib/ad-networks/reach";
 import {
@@ -48,10 +49,11 @@ export function generateMetadata() {
 
 // Rebuilt one chart at a time (dev-space/stats-tracker.md).
 export default async function AdNetworkStatsPage() {
-  const [page, state, ladder] = await Promise.all([
+  const [page, state, ladder, years] = await Promise.all([
     requireDirectoryPage("ad-networks/stats"),
     getPublicationState(path),
     getReachLadder(),
+    getManagedByYear(),
   ]);
   const structuredData = await getRegistryStructuredData(state);
   const aged = ladder
@@ -174,6 +176,53 @@ export default async function AdNetworkStatsPage() {
               ))}
             </ul>
             <AhrefsCredit className="mt-4" />
+          </section>
+        ) : null}
+
+        {years.rows.length ? (
+          <section aria-labelledby="domain-year">
+            <h2 className="mb-1 text-xl" id="domain-year">
+              Do newer sites get into managed ad networks?
+            </h2>
+            <p className="mb-6 max-w-prose text-sm text-muted">
+              A managed site hands its ads to one company, like Mediavine, Raptive or Ezoic. That
+              company sets up the ads, finds the buyers and pays the site each month, and the site's
+              ads.txt names it as the manager. The rest run their own ads, through AdSense or a few
+              networks side by side. Each column is the share of sites with a manager, by the year
+              their domain was registered. Sites with no known domain date are left out.
+            </p>
+            <ColumnBars
+              className="max-w-4xl"
+              height={180}
+              items={years.rows.map((row) => {
+                const share = (row.managed / row.sites) * 100;
+                const year =
+                  row.year === DOMAIN_YEAR_FLOOR ? `${row.year} or before` : String(row.year);
+                return {
+                  label: `Registered ${year}`,
+                  tick:
+                    row.year === DOMAIN_YEAR_FLOOR
+                      ? `≤${row.year}`
+                      : row.year % 5 === 0
+                        ? String(row.year)
+                        : undefined,
+                  value: share,
+                  display: `${formatPercent(share)} managed`,
+                  highlight: share < years.share,
+                  details: [
+                    `${row.managed.toLocaleString("en-US")} of ${row.sites.toLocaleString("en-US")} sites`,
+                  ],
+                };
+              })}
+              label="Share of sites with a manager, by the year their domain was registered"
+              look="dense"
+              max={
+                Math.ceil(
+                  Math.max(...years.rows.map((row) => (row.managed / row.sites) * 100)) / 10,
+                ) * 10
+              }
+              reference={{ value: years.share, label: `All sites ${formatPercent(years.share)}` }}
+            />
           </section>
         ) : null}
       </div>

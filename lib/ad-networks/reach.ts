@@ -2,7 +2,7 @@
 // their median domain age and Domain Rating.
 import { query } from "../db.ts";
 import { memo } from "../memo.ts";
-import { PUBLIC_AD_NETWORKS, PUBLIC_RELATIONSHIPS } from "./sql.ts";
+import { PUBLIC_AD_NETWORKS, PUBLIC_RELATIONSHIPS, realDomainDate } from "./sql.ts";
 
 /** Networks with fewer managed sites are left out, so a handful of sites can't swing a row. */
 export const REACH_MIN_SITES = 50;
@@ -32,7 +32,7 @@ export const getReachLadder = memo(async (): Promise<ReachRow[]> => {
       count(*) filter (where p.traffic_group='top-100k')::int as "top100k",
       count(*) filter (where p.traffic_group='top-1m')::int as "top1m",
       count(*) filter (where p.traffic_group is null or p.traffic_group not in ('top-10k','top-100k','top-1m'))::int as "notRanked",
-      round((percentile_cont(0.5) within group (order by extract(epoch from age(now(),p.domain_created_on::timestamp))/31557600))::numeric,1)::float as "medianAge",
+      round((percentile_cont(0.5) within group (order by extract(epoch from age(now(),p.domain_created_on::timestamp))/31557600) filter (where ${realDomainDate("p")}))::numeric,1)::float as "medianAge",
       (percentile_disc(0.5) within group (order by p.domain_rating))::int as "medianDr"
     from ${PUBLIC_RELATIONSHIPS} r join ${PUBLIC_AD_NETWORKS} n on n.id=r.ad_network_id
     join public.ad_network_publishers p on p.id=r.publisher_id

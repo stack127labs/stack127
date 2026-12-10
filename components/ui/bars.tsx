@@ -117,26 +117,121 @@ export type ColumnBarsItem = {
   display: string;
   /** Draws this column in the accent color, such as the one holding the median. */
   highlight?: boolean;
+  /** Dense look: lines under the label in the hover card, such as "8,876 sites". */
+  details?: string[];
 };
 
 /**
  * A few columns side by side: a distribution in buckets, like domain age or Domain Rating bands.
- * Columns are drawn against the tallest one. `label` names the chart for screen readers, which
- * read each column as "label: display".
+ * Columns are drawn against the tallest one, or `max`. `label` names the chart for screen
+ * readers, which read each column as "label: display".
+ *
+ * The dense look fits many columns, such as one per year: no numbers above the columns, a tick
+ * only where `tick` is set, and a small card with the label and `details` on hover. `reference`
+ * draws a dashed line across, such as the average.
  */
 export function ColumnBars({
   label,
   items,
   height = 112,
+  max,
+  look = "default",
+  reference,
   className,
 }: {
   label: string;
   items: ColumnBarsItem[];
   /** The tallest column's height in px. */
   height?: number;
+  /** The value at full height. Defaults to the tallest column. */
+  max?: number;
+  look?: "default" | "dense";
+  reference?: { value: number; label: string };
   className?: string;
 }) {
-  const top = Math.max(0, ...items.map((item) => item.value));
+  const top = max ?? Math.max(0, ...items.map((item) => item.value));
+  const columnHeight = (value: number) =>
+    top > 0 && value > 0 ? Math.max(2, (Math.min(value, top) / top) * height) : 0;
+
+  // Text over a column near either end lines up with that end, so it never leaves the chart.
+  const edge = (index: number, margin: number) => {
+    const at = (index + 0.5) / items.length;
+    if (at < margin) return "left-0";
+    if (at > 1 - margin) return "right-0";
+    return "left-1/2 -translate-x-1/2";
+  };
+
+  if (look === "dense") {
+    return (
+      <figure className={cx("m-0", className)}>
+        <figcaption className="sr-only">{label}</figcaption>
+        <div className="relative">
+          {reference ? (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-muted"
+              style={{ bottom: columnHeight(reference.value) }}
+            >
+              <span className="absolute right-0 bottom-0.5 bg-bg pl-1 text-[0.6875rem] text-muted">
+                {reference.label}
+              </span>
+            </span>
+          ) : null}
+          <ol className="flex items-end gap-[3px] border-b border-line" style={{ height }}>
+            {items.map((item, index) => (
+              <li className="group relative flex h-full min-w-0 flex-1 items-end" key={item.label}>
+                <span className="sr-only">
+                  {item.label}: {item.display}
+                  {item.details?.length ? `, ${item.details.join(", ")}` : ""}
+                </span>
+                <span
+                  aria-hidden
+                  className={cx(
+                    "block w-full rounded-t-[2px] transition-colors group-hover:bg-accent-text",
+                    item.highlight ? "bg-accent-text" : "bg-accent-text/45",
+                  )}
+                  style={{ height: columnHeight(item.value) }}
+                />
+                <span
+                  aria-hidden
+                  className={cx(
+                    "pointer-events-none absolute z-20 mb-1 hidden flex-col gap-0.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 py-2 text-xs shadow-float group-hover:flex",
+                    edge(index, 0.3),
+                  )}
+                  style={{ bottom: columnHeight(item.value) }}
+                >
+                  <span className="font-medium text-fg">{item.label}</span>
+                  <span className="tabular font-mono text-fg">{item.display}</span>
+                  {item.details?.map((detail) => (
+                    <span className="tabular font-mono text-muted" key={detail}>
+                      {detail}
+                    </span>
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <ol aria-hidden className="mt-1 flex h-4 gap-[3px]">
+            {items.map((item, index) => (
+              <li className="relative min-w-0 flex-1" key={item.label}>
+                {item.tick ? (
+                  <span
+                    className={cx(
+                      "tabular absolute top-0 font-mono text-[0.6875rem] whitespace-nowrap text-faint",
+                      edge(index, 0.1),
+                    )}
+                  >
+                    {item.tick}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </figure>
+    );
+  }
+
   return (
     <figure className={cx("m-0", className)}>
       <figcaption className="sr-only">{label}</figcaption>
@@ -162,9 +257,7 @@ export function ColumnBars({
                   item.highlight ? "bg-accent-text" : "bg-accent-text/30",
                 )}
                 // A value above zero always shows at least a sliver.
-                style={{
-                  height: top > 0 && item.value > 0 ? Math.max(2, (item.value / top) * height) : 0,
-                }}
+                style={{ height: columnHeight(item.value) }}
               />
             </span>
             <span
