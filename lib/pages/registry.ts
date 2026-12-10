@@ -145,3 +145,20 @@ export async function requirePageState(pathname: string) {
   if (state.kind !== "exact") notFound();
   return state;
 }
+
+/** The short names (the registry's `label`) of these pages, in the order given, published only.
+ * Used for related-page links. Pages with no label are left out. */
+export const getPageLabels = memo(
+  async (slugs: string[]): Promise<{ slug: string; label: string }[]> => {
+    const result = await query<{ slug: string; label: string }>(
+      `select slug, label from public.stack127_pages
+      where slug = any($1::text[]) and is_published and coalesce(trim(label), '') <> ''`,
+      [slugs],
+    );
+    const labels = new Map(result.rows.map((row) => [row.slug, row.label.trim()]));
+    return slugs.flatMap((slug) => {
+      const label = labels.get(slug);
+      return label ? [{ slug, label }] : [];
+    });
+  },
+);

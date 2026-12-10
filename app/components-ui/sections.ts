@@ -146,6 +146,7 @@ export const gallerySections: GallerySection[] = [
       "PageMeta",
       "SectionHeader",
       "ToolLayout",
+      "RelatedList",
       "AdSlot",
       "SearchDialog",
       "JsonLd",

@@ -116,23 +116,42 @@ export function Stats({
 
 export type Detail = { label: ReactNode; value: ReactNode };
 
-/** Label and value rows: record facts, DNS answers, settings. `mono` for technical values. */
+/**
+ * Label and value rows: record facts, DNS answers, settings. `mono` for technical values.
+ * `inline` keeps the label left and the value right at any width, for short values in a narrow column.
+ */
 export function DetailList({
   items,
   mono,
+  inline,
   className,
 }: {
   items: Detail[];
   mono?: boolean;
+  inline?: boolean;
   className?: string;
 }) {
   return (
     // Sized by its own width (container query), so it also fits in a half-width column.
     <dl className={cx("@container divide-y divide-line border-y border-line", className)}>
       {items.map((item, index) => (
-        <div className="grid gap-1 py-2.5 @sm:grid-cols-[9rem_minmax(0,1fr)] @sm:gap-4" key={index}>
-          <dt className="text-sm text-muted">{item.label}</dt>
-          <dd className={cx("min-w-0 text-[0.9375rem] break-words", mono && "font-mono text-sm")}>
+        <div
+          className={cx(
+            "py-2.5",
+            inline
+              ? "flex items-baseline justify-between gap-4"
+              : "grid gap-1 @sm:grid-cols-[9rem_minmax(0,1fr)] @sm:gap-4",
+          )}
+          key={index}
+        >
+          <dt className="shrink-0 text-sm text-muted">{item.label}</dt>
+          <dd
+            className={cx(
+              "min-w-0 text-[0.9375rem] break-words",
+              inline && "text-right",
+              mono && "font-mono text-sm",
+            )}
+          >
             {item.value}
           </dd>
         </div>

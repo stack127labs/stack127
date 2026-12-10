@@ -1,0 +1,34 @@
+## How we find which ad network a website uses
+
+Almost every site that runs display ads publishes an `ads.txt` file at the root of its domain. It's a plain text list of every company allowed to sell ads on that site.
+
+When a site hands its ads to a full-service network like Mediavine, Raptive, or Ezoic, that file usually includes a `managerdomain=` line naming the company in charge. That's the strongest signal we have, so it shows up as the site's **Ad manager**. Some networks don't use `ads.txt`, so we also check the ad code on the site's homepage.
+
+We recheck tracked sites regularly. That's how we catch when a site adds a new network, stops showing one, or switches managers.
+
+## Why does ads.txt list dozens of companies for one network?
+
+Open the **ads.txt** tab on almost any site and you'll see 30 to 100+ companies, even if it only uses one ad network. That's normal.
+
+Managed ad networks don't sell ad space alone. They plug a site into dozens of ad exchanges like Rubicon, PubMatic, and OpenX. Every exchange needs its own line:
+
+- **Direct** means the account belongs directly to the publisher or its primary ad manager.
+- **Reseller** means another company is selling that ad space on someone else's behalf.
+
+The top companies in the **ads.txt** tab are usually those exchanges, not separate ad networks.
+
+## What Live, Not seen lately, and Ended mean
+
+- **Live:** Our latest check confirmed the network in the site's `ads.txt` or homepage ad code.
+- **Not seen lately:** We found the network before, but recent checks didn't see it. The site may have dropped it, or its file was temporarily down.
+- **Ended:** Repeated checks over several days confirmed the network is gone.
+
+One failed check never marks a network as ended, because sites block crawlers or time out all the time.
+
+## How to check a site that isn't listed yet
+
+Our index is built from public publisher lists and Chrome's traffic data, so newer or smaller sites may not show up yet. The same goes for sites using networks outside our [ad networks directory](/ad-networks).
+
+You can still check any site yourself in ten seconds: open `domain.com/ads.txt` in your browser and search the page for `managerdomain=`. If a managed network runs its ads, you'll usually see it right there.
+
+Once you know what sites like yours run, check their requirements in the [ad network directory](/ad-networks) or compare them by traffic and Domain Rating on the [ad network stats](/ad-networks/stats) page.

@@ -83,8 +83,8 @@ How to use it:
 
 | Page                                      | Address                                      | Pages | State   | Working | Done |
 | ----------------------------------------- | -------------------------------------------- | ----- | ------- | ------- | ---- |
-| Ad network checker                        | `/ad-network-checker`                        | 1     | Indexed | [ ]     | [ ]  |
-| Ad network requirements                   | `/ad-network-requirements-checker`           | 1     | Indexed | [ ]     | [ ]  |
+| Ad network checker                        | `/ad-network-checker`                        | 1     | Indexed | [x]     | [x]  |
+| Ad network requirements                   | `/ad-network-requirements-checker`           | 1     | Indexed | [x]     | [ ]  |
 | Ad revenue calculator                     | `/ad-revenue-calculator`                     | 1     | Indexed | [ ]     | [ ]  |
 | Annual plan discount                      | `/annual-plan-discount-calculator`           | 1     | Indexed | [ ]     | [ ]  |
 | ARPU / ARPA calculator                    | `/arpu-arpa-calculator`                      | 1     | Indexed | [ ]     | [ ]  |

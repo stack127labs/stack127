@@ -5,6 +5,7 @@ import { SectionBarView } from "@/components/shell/section-bar";
 import { AdSlot } from "@/components/ui/ad-slot";
 import { Button } from "@/components/ui/button";
 import { Breadcrumbs, PageMeta, SectionHeader, ToolLayout } from "@/components/ui/page-parts";
+import { RelatedList } from "@/components/ui/related-list";
 import { PrimaryResult } from "@/components/ui/results";
 import { openSearch } from "@/components/ui/search-dialog";
 import { SectionNav } from "@/components/ui/section-nav";
@@ -173,6 +174,24 @@ adNetworks: {
             <PrimaryResult label="A record" lead="One address found." value="93.184.216.34" />
           }
         />
+      </Example>
+
+      <Example
+        components={["RelatedList"]}
+        note="Links to related pages, beside a tool's article (under it on phones). RelatedPages (components/layout/related-pages.tsx) fills it on the server from registry slugs, using each page's short label and only published pages."
+        source="components/ui/related-list.tsx"
+        title="Related pages"
+        usage={`<RelatedPages slugs={["ad-networks", "ad-networks/stats"]} />`}
+      >
+        <div className="max-w-64">
+          <RelatedList
+            links={[
+              { label: "Ad networks", href: "/ad-networks" },
+              { label: "Niches", href: "/ad-networks/niches" },
+              { label: "Stats", href: "/ad-networks/stats" },
+            ]}
+          />
+        </div>
       </Example>
 
       <Example

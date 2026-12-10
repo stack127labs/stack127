@@ -13,7 +13,7 @@ export function directoryCopy(networks: number, sites: number): PageCopy {
   return {
     title: `Best Ad Networks for Websites (${year()}): ${networks} Ranked by Real Sites`,
     h1: `The ${networks} <mark>ad networks</mark> ${count} websites actually run`,
-    description: `I checked the ads.txt files of ${count} websites to see which ad networks they really run. Compare ${networks} by sites, traffic rules and pay, then find yours.`,
+    description: `We checked the ads.txt files of ${count} websites to see which ad networks they really run. Compare ${networks} by sites, traffic rules and pay, then find yours.`,
     type: "CollectionPage",
   };
 }

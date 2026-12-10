@@ -15,11 +15,15 @@ When giving a message to me, keep the message small, simple and only include wha
 
 Show me the screenshots when you worked on anything related to UI or any on page copy or something. 
 
+# Planning the page, tool, data, UI, or whatever
+
+When planning the UI, generate the UI components in the chat. Maybe generate a good variety of option like 2-3 unique options. So that we can decide here and implement. Understand whats the better way to show the data and then we will go with it. UI needs to be minimal, less text and more like a real dashboard rather than generic data site. So remember that. Use the components we have if possible. 
+
+Also do not forget to talk with me about what goes in the tool, what should be the output and also how to show the data we have and things like that. Things should work like first plan, then on the live page.
+
+Follow patterns from the pages that are already available. Kind of making a tool page similar to other tool pages a bit and all that.  
+
 # To write content on pages: 
-
-When writing content on any page, write like I am communicating with the user. Use words like I, you and keep things simple and natural. Check our about page to understand the style and vibe of the writing we normally go for. Keep headings detailed and dont include any useless fluff. Keep the rythm varied, easy to read sentences and simple good flow. Dont shyaway to be bold, direct and open to user. 
-
-Think what will be helpful for the user who is looking at that particular page. think and do your best. You can also give a copy in the chat if you are want some confirmation before inclduing that on the page. 
 
 Do not copy things directly from stack127 live site, I do not like the live copy that much. You can always take some ideas and inspiration from there though. 
 

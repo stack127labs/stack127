@@ -15,17 +15,23 @@ const tabRow = "flex gap-5 overflow-x-auto border-b border-line [scrollbar-width
 
 export type TabItem = { id: string; label: ReactNode; content: ReactNode };
 
-/** Tabs inside a page: switch between views without leaving it. Arrow keys move between tabs. */
+/**
+ * Tabs inside a page: switch between views without leaving it. Arrow keys move between tabs.
+ * `keepMounted` keeps every panel in the HTML and only hides the others: crawlers read them all on
+ * server-rendered pages, and each panel keeps its state when the visitor switches tabs.
+ */
 export function Tabs({
   items,
   label,
   defaultTab,
+  keepMounted,
   className,
 }: {
   items: TabItem[];
   /** What the tabs switch between, for screen readers. */
   label: string;
   defaultTab?: string;
+  keepMounted?: boolean;
   className?: string;
 }) {
   return (
@@ -42,7 +48,12 @@ export function Tabs({
         ))}
       </TabList>
       {items.map((item) => (
-        <TabPanel className="pt-5 outline-none" id={item.id} key={item.id}>
+        <TabPanel
+          className="pt-5 outline-none data-inert:hidden"
+          id={item.id}
+          key={item.id}
+          shouldForceMount={keepMounted}
+        >
           {item.content}
         </TabPanel>
       ))}

@@ -125,7 +125,7 @@ export default async function AdNetworkStatsPage() {
       <RegistryJsonLd data={structuredData} />
       <PageHeader
         below={<PageMeta updated={updated} />}
-        description="I read the ads.txt file and ad code of every site here, so these charts show who each network really works with, not who it says it wants. Use them to see where a site like yours fits before you apply."
+        description="We read the ads.txt file and ad code of every site here, so these charts show who each network really works with, not who it says it wants. Use them to see where a site like yours fits before you apply."
         icon={<ChartColumn strokeWidth={2.2} />}
         title={<MarkedTitle title={copy.h1} />}
       />
@@ -158,7 +158,7 @@ export default async function AdNetworkStatsPage() {
                   in the top 1M.
                 </p>
                 <p>
-                  Not ranked means a site isn't on that list, not that it has no traffic. Sites I
+                  Not ranked means a site isn't on that list, not that it has no traffic. Sites we
                   haven't checked yet, and networks with fewer than {REACH_MIN_SITES} managed sites,
                   are left out.
                 </p>
@@ -382,7 +382,7 @@ export default async function AdNetworkStatsPage() {
                 {moves.switches.length ? (
                   <p className="mt-5 text-sm text-muted">
                     Clear switches from one manager straight to another are rare. In the last 90
-                    days I saw{" "}
+                    days we saw{" "}
                     {moves.switches.slice(0, 4).map((move, index) => (
                       <span key={`${move.from.slug}-${move.to.slug}`}>
                         {index ? ", " : ""}

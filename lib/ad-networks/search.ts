@@ -17,6 +17,7 @@ export async function adNetworkSearchEntries(): Promise<SearchEntry[]> {
     ...networks.map((network) => `ad-networks/${network.slug}`),
     "ad-networks/niches",
     "ad-networks/stats",
+    "ad-network-checker",
     ...nicheSlugs,
   ]);
   const networkEntries = networks.flatMap((network) => {
@@ -45,6 +46,7 @@ export async function adNetworkSearchEntries(): Promise<SearchEntry[]> {
   });
   const index = published.has("ad-networks/niches") ? "Ad networks by niche" : null;
   const stats = published.has("ad-networks/stats") ? "Ad network stats" : null;
+  const checker = published.has("ad-network-checker");
   return [
     ...networkEntries,
     ...(index
@@ -65,6 +67,16 @@ export async function adNetworkSearchEntries(): Promise<SearchEntry[]> {
             href: "/ad-networks/stats",
             kind: "Report",
             keywords: "stats statistics market share ad networks growth ads.txt",
+          },
+        ]
+      : []),
+    ...(checker
+      ? [
+          {
+            title: "Ad network checker",
+            href: "/ad-network-checker",
+            kind: "Tool",
+            keywords: "check site domain lookup which ad network ads.txt manager",
           },
         ]
       : []),

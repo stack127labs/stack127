@@ -12,6 +12,7 @@ export function CodeBlock({
   language,
   wrap,
   maxHeight,
+  highlight,
   className,
 }: {
   code: string;
@@ -21,6 +22,8 @@ export function CodeBlock({
   wrap?: boolean;
   /** Scroll inside the block past this height, e.g. "24rem". */
   maxHeight?: string;
+  /** Lines to mark in the accent color, such as the line a result is based on. */
+  highlight?: (line: string) => boolean;
   className?: string;
 }) {
   return (
@@ -43,7 +46,15 @@ export function CodeBlock({
         )}
         style={maxHeight ? { maxHeight } : undefined}
       >
-        <code>{code}</code>
+        <code>
+          {highlight
+            ? code.split("\n").map((line, index) => (
+                <span className={cx("block", highlight(line) && "text-accent-text")} key={index}>
+                  {line || " "}
+                </span>
+              ))
+            : code}
+        </code>
       </pre>
     </figure>
   );
