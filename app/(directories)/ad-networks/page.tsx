@@ -185,6 +185,12 @@ export default async function AdNetworksPage() {
           ) : null}
         </section>
       ) : null}
+      <Prose className="mt-8">
+        <p>
+          Follow us on <a href="https://x.com/RaviTejaKNTS">X</a> and{" "}
+          <a href="https://stack127.substack.com/">Substack</a> for more from this data.
+        </p>
+      </Prose>
     </Page>
   );
 }
