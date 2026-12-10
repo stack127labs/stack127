@@ -152,7 +152,7 @@ export default async function AdNetworkNichePage({ params }: Props) {
         {/* data-gate: the traffic run and resolved main managers fill the size groups. */}
         {sizes.groups.length ? (
           <section aria-labelledby="sizes">
-            <h2 className="mb-1 text-xl" id="sizes">
+            <h2 className="mb-4 text-xl" id="sizes">
               What do {noun} of each size run?
             </h2>
             <SizeLists dr={drSizes.groups.length ? drSizes : null} traffic={sizes} />

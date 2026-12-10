@@ -59,7 +59,8 @@ export function trafficSizeLists(
   traffic: readonly AdNetworkTrafficShare[],
   { shown = 7, by = "traffic" }: { shown?: number; by?: "traffic" | "dr" } = {},
 ) {
-  const order = by === "dr" ? drOrder : trafficOrder;
+  // Low to high: not ranked first and the top 10k last, like the DR brackets.
+  const order = by === "dr" ? drOrder : (key: string) => -trafficOrder(key);
   const text = by === "dr" ? drText : trafficText;
   const groups = [...traffic]
     .filter((group) => group.sites > 0)

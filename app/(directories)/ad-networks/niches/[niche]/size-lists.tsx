@@ -21,39 +21,44 @@ const notes: Record<By, string> = {
   dr: "Sites grouped by their Domain Rating. Each site counts once, under its main ad network.",
 };
 
-function Lists({ view }: { view: View }) {
+function Lists({ view, note }: { view: View; note: string }) {
   return (
-    <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
-      {view.groups.map((group) => (
-        <div className="min-w-0" key={group.key}>
-          <h3 className="text-sm font-semibold">{group.label}</h3>
-          <p className="tabular mb-3 font-mono text-xs text-muted">{group.note}</p>
-          <BarList
-            max={view.max}
-            rows={group.rows.map((row) => ({
-              label: row.label,
-              value: row.value,
-              display: row.display,
-              href: `/ad-networks/${row.slug}`,
-            }))}
-          />
-        </div>
-      ))}
-    </div>
+    <>
+      <p className="mb-5 max-w-prose text-sm text-muted">{note}</p>
+      <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
+        {view.groups.map((group) => (
+          <div className="min-w-0" key={group.key}>
+            <h3 className="text-sm font-semibold">{group.label}</h3>
+            <p className="tabular mb-3 font-mono text-xs text-muted">{group.note}</p>
+            <BarList
+              max={view.max}
+              rows={group.rows.map((row) => ({
+                label: row.label,
+                value: row.value,
+                display: row.display,
+                href: `/ad-networks/${row.slug}`,
+              }))}
+            />
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
 /**
  * The top networks for each size of site, grouped by Chrome rank or by Domain Rating. Both views
- * are in the page's HTML; the switch only shows one. `?by=dr` opens the Domain Rating view.
+ * are in the page's HTML, so crawlers read every list; the switch only hides the other one. Domain Rating is the default; `?by=traffic` opens Chrome rank.
  */
 export function SizeLists({ traffic, dr }: { traffic: View; dr: View | null }) {
-  const [by, setBy] = useState<By>("traffic");
+  const [by, setBy] = useState<By>(dr ? "dr" : "traffic");
 
   useEffect(() => {
     const read = () =>
       setBy(
-        new URLSearchParams(window.location.search).get("by") === "dr" && dr ? "dr" : "traffic",
+        new URLSearchParams(window.location.search).get("by") === "traffic" || !dr
+          ? "traffic"
+          : "dr",
       );
     read();
     window.addEventListener("popstate", read);
@@ -62,7 +67,7 @@ export function SizeLists({ traffic, dr }: { traffic: View; dr: View | null }) {
 
   const change = (next: By) => {
     const params = new URLSearchParams(window.location.search);
-    if (next === "dr") params.set("by", "dr");
+    if (next === "traffic") params.set("by", "traffic");
     else params.delete("by");
     const query = params.toString();
     window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
@@ -71,14 +76,13 @@ export function SizeLists({ traffic, dr }: { traffic: View; dr: View | null }) {
 
   return (
     <>
-      <p className="mb-4 max-w-prose text-sm text-muted">{notes[by]}</p>
       {dr ? (
         <ChoiceGroup
           choices={[
-            { value: "traffic", label: "Chrome rank" },
             { value: "dr", label: "Domain Rating" },
+            { value: "traffic", label: "Chrome rank" },
           ]}
-          className="mb-6"
+          className="mb-3"
           hideLabel
           label="Group sites by"
           look="segmented"
@@ -86,15 +90,15 @@ export function SizeLists({ traffic, dr }: { traffic: View; dr: View | null }) {
           value={by}
         />
       ) : null}
-      <div hidden={by !== "traffic"}>
-        <Lists view={traffic} />
-      </div>
       {dr ? (
         <div hidden={by !== "dr"}>
-          <Lists view={dr} />
+          <Lists note={notes.dr} view={dr} />
           <AhrefsCredit className="mt-6" />
         </div>
       ) : null}
+      <div hidden={by !== "traffic"}>
+        <Lists note={notes.traffic} view={traffic} />
+      </div>
     </>
   );
 }
