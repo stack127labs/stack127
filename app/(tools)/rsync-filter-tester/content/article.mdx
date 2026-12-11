@@ -1,0 +1,15 @@
+## How does rsync evaluate include and exclude filter rules?
+
+Unlike `.dockerignore` or `.gitignore`, rsync stops at the **first rule that matches** each path. Every line starting with `+` includes a match, and every line starting with `-` excludes it. If no rule matches a path, rsync falls back to including it by default.
+
+Because the first match wins, specific `+` exceptions must come **before** broader `-` rules. Putting `- *` at the top blocks every rule written below it.
+
+## Why do files inside an excluded directory show as Unvisited?
+
+Rsync traverses directories from the top down. If a directory itself matches an exclude rule (for example `- .git/` or `- *` without first including parent directories via `+ */`), rsync never descends into that directory at all. Even if you write `+ .git/config` earlier or later, the child file is never visited.
+
+To sync only one file extension inside nested folders (such as `**/*.conf`), include directories first (`+ */`), include the target files (`+ *.conf`), and exclude everything else last (`- *`).
+
+## Why should you always test with --dry-run (-n) first?
+
+Before running `rsync` against a remote server — especially when combined with `--delete` — run the generated command with `--dry-run` (`-n`) and `--itemize-changes` (`-i`). That prints every file rsync plans to transfer or delete without modifying the destination.

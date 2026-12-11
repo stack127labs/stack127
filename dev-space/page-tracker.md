@@ -93,7 +93,7 @@ How to use it:
 | CAA Policy Checker                        | `/caa-checker`                               | 1     | Indexed | [x]     | [x]  |
 | CAC payback calculator                    | `/cac-payback-calculator`                    | 1     | Indexed | [ ]     | [ ]  |
 | Ceph capacity planner                     | `/ceph-capacity-calculator`                  | 1     | Indexed | [ ]     | [ ]  |
-| Chmod calculator                          | `/chmod-calculator`                          | 1     | Indexed | [ ]     | [ ]  |
+| Chmod calculator                          | `/chmod-calculator`                          | 1     | Indexed | [x]     | [ ]  |
 | Churn rate converter                      | `/churn-rate-converter`                      | 1     | Indexed | [ ]     | [ ]  |
 | Customer acquisition cost calculator      | `/customer-acquisition-cost-calculator`      | 1     | Indexed | [ ]     | [ ]  |
 | Customer churn calculator (upgrade)       | `/customer-churn-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
@@ -102,18 +102,18 @@ How to use it:
 | DNS lookup                                | `/dns-lookup`                                | 1     | Indexed | [x]     | [x]  |
 | DNSSEC Chain Checker                      | `/dnssec-checker`                            | 1     | Indexed | [x]     | [x]  |
 | DNS Trace Explorer                        | `/dns-trace`                                 | 1     | Indexed | [x]     | [x]  |
-| Docker Compose checker                    | `/docker-compose-checker`                    | 1     | Indexed | [ ]     | [ ]  |
-| .dockerignore tester                      | `/dockerignore-tester`                       | 1     | Indexed | [ ]     | [ ]  |
-| Domain Age Checker                        | `/domain-age`                                | 1     | Indexed | [x]     | [ ]  |
-| Domain Availability Checker               | `/domain-availability`                       | 1     | Indexed | [x]     | [ ]  |
-| Domain Expiry Checker                     | `/domain-expiry`                             | 1     | Indexed | [x]     | [ ]  |
-| Domain Registration Lookup                | `/domain-lookup`                             | 1     | Indexed | [x]     | [ ]  |
-| Domain Registrant Lookup                  | `/domain-owner`                              | 1     | Indexed | [x]     | [ ]  |
-| Registrar Lookup                          | `/domain-registrar`                          | 1     | Indexed | [x]     | [ ]  |
-| Domain Registration Report                | `/domain-report`                             | 1     | Indexed | [x]     | [ ]  |
+| Docker Compose checker                    | `/docker-compose-checker`                    | 1     | Indexed | [x]     | [ ]  |
+| .dockerignore tester                      | `/dockerignore-tester`                       | 1     | Indexed | [x]     | [ ]  |
+| Domain Age Checker                        | `/domain-age`                                | 1     | Indexed | [x]     | [x]  |
+| Domain Availability Checker               | `/domain-availability`                       | 1     | Indexed | [x]     | [x]  |
+| Domain Expiry Checker                     | `/domain-expiry`                             | 1     | Indexed | [x]     | [x]  |
+| Domain Registration Lookup                | `/domain-lookup`                             | 1     | Indexed | [x]     | [x]  |
+| Domain Registrant Lookup                  | `/domain-owner`                              | 1     | Indexed | [x]     | [x]  |
+| Registrar Lookup                          | `/domain-registrar`                          | 1     | Indexed | [x]     | [x]  |
+| Domain Registration Report                | `/domain-report`                             | 1     | Indexed | [x]     | [x]  |
 | Drive reliability explorer                | `/drive-reliability`                         | 1     | Indexed | [ ]     | [ ]  |
 | Free trial conversion                     | `/free-trial-conversion-calculator`          | 1     | Indexed | [ ]     | [ ]  |
-| IP and ASN lookup                         | `/ip-asn-lookup`                             | 1     | Indexed | [ ]     | [ ]  |
+| IP and ASN lookup                         | `/ip-asn-lookup`                             | 1     | Indexed | [x]     | [ ]  |
 | ISBN barcode generator                    | `/isbn-barcode-generator`                    | 1     | Indexed | [ ]     | [ ]  |
 | KDP backend keywords builder              | `/kdp-backend-keywords-builder`              | 1     | Indexed | [ ]     | [ ]  |
 | KDP book description formatter            | `/kdp-book-description-formatter`            | 1     | Indexed | [ ]     | [ ]  |
@@ -127,34 +127,34 @@ How to use it:
 | KDP royalty calculator (absorbs price)    | `/kdp-royalty-calculator`                    | 1     | Indexed | [ ]     | [ ]  |
 | Kindle Unlimited KENP Earnings Calculator | `/kindle-unlimited-kenp-earnings-calculator` | 1     | Indexed | [ ]     | [ ]  |
 | LTV:CAC calculator                        | `/ltv-cac-calculator`                        | 1     | Indexed | [ ]     | [ ]  |
-| LXC ID mapping checker                    | `/lxc-idmap-checker`                         | 1     | Indexed | [ ]     | [ ]  |
+| LXC ID mapping checker                    | `/lxc-idmap-checker`                         | 1     | Indexed | [x]     | [ ]  |
 | MRR calculator                            | `/mrr-calculator`                            | 1     | Indexed | [ ]     | [ ]  |
 | MRR goal                                  | `/mrr-goal-calculator`                       | 1     | Indexed | [ ]     | [ ]  |
 | MRR waterfall calculator                  | `/mrr-waterfall-calculator`                  | 1     | Indexed | [ ]     | [ ]  |
-| Multi-TLD Availability                    | `/multi-tld-availability`                    | 1     | Indexed | [x]     | [ ]  |
+| Multi-TLD Availability                    | `/multi-tld-availability`                    | 1     | Indexed | [x]     | [x]  |
 | Nameserver Delegation Checker             | `/nameserver-checker`                        | 1     | Indexed | [x]     | [x]  |
 | Net Revenue Retention Calculator          | `/net-revenue-retention-calculator`          | 1     | Indexed | [ ]     | [ ]  |
-| NFS firewall planner                      | `/nfs-firewall-rules`                        | 1     | Indexed | [ ]     | [ ]  |
-| NGINX proxy_pass calculator               | `/nginx-proxy-pass-calculator`               | 1     | Indexed | [ ]     | [ ]  |
+| NFS firewall planner                      | `/nfs-firewall-rules`                        | 1     | Indexed | [x]     | [ ]  |
+| NGINX proxy_pass calculator               | `/nginx-proxy-pass-calculator`               | 1     | Indexed | [x]     | [ ]  |
 | Pixels to print size                      | `/pixels-to-print-size-calculator`           | 1     | Indexed | [ ]     | [ ]  |
-| Punycode and IDN Converter                | `/punycode-converter`                        | 1     | Indexed | [x]     | [ ]  |
+| Punycode and IDN Converter                | `/punycode-converter`                        | 1     | Indexed | [x]     | [x]  |
 | RAID calculator                           | `/raid-calculator`                           | 1     | Indexed | [ ]     | [ ]  |
 | RAIDZ expansion                           | `/raidz-expansion-planner`                   | 1     | Indexed | [ ]     | [ ]  |
 | Rebuild calculator                        | `/rebuild-calculator`                        | 1     | Indexed | [ ]     | [ ]  |
-| Restic retention simulator                | `/restic-retention-simulator`                | 1     | Indexed | [ ]     | [ ]  |
-| Rsync filter tester                       | `/rsync-filter-tester`                       | 1     | Indexed | [ ]     | [ ]  |
+| Restic retention simulator                | `/restic-retention-simulator`                | 1     | Indexed | [x]     | [ ]  |
+| Rsync filter tester                       | `/rsync-filter-tester`                       | 1     | Indexed | [x]     | [ ]  |
 | SaaS gross margin calculator              | `/saas-gross-margin-calculator`              | 1     | Indexed | [ ]     | [ ]  |
 | SaaS metrics calculator (absorbs ARPU)    | `/saas-metrics-calculator`                   | 1     | Indexed | [ ]     | [ ]  |
-| Self-hosted app resource planner          | `/self-hosted-app-resource-planner`          | 1     | Indexed | [ ]     | [ ]  |
+| Self-hosted app resource planner          | `/self-hosted-app-resource-planner`          | 1     | Indexed | [x]     | [ ]  |
 | KDP series read-through calculator        | `/series-read-through-calculator`            | 1     | Indexed | [ ]     | [ ]  |
-| Keyboard shortcuts cheat sheet generator  | `/shortcuts-cheatsheet-generator`            | 1     | Indexed | [ ]     | [ ]  |
+| Keyboard shortcuts cheat sheet generator  | `/shortcuts-cheatsheet-generator`            | 1     | Indexed | [x]     | [ ]  |
 | SHR capacity calculator                   | `/shr-calculator`                            | 1     | Indexed | [ ]     | [ ]  |
 | Snapraid and mergerfs planner             | `/snapraid-mergerfs-planner`                 | 1     | Indexed | [ ]     | [ ]  |
 | SOA Consistency Checker                   | `/soa-checker`                               | 1     | Indexed | [x]     | [x]  |
 | Startup runway calculator (absorbs burn)  | `/startup-runway-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
 | Storage growth planner                    | `/storage-growth-planner`                    | 1     | Indexed | [ ]     | [ ]  |
 | Storage layout advisor                    | `/storage-layout-advisor`                    | 1     | Indexed | [ ]     | [ ]  |
-| Domain Transfer Readiness                 | `/transfer-readiness`                        | 1     | Indexed | [x]     | [ ]  |
+| Domain Transfer Readiness                 | `/transfer-readiness`                        | 1     | Indexed | [x]     | [x]  |
 | Unraid calculator                         | `/unraid-calculator`                         | 1     | Indexed | [ ]     | [ ]  |
 | ZFS capacity calculator                   | `/zfs-capacity-calculator`                   | 1     | Indexed | [ ]     | [ ]  |
 | ZFS padding calculator                    | `/zfs-padding-calculator`                    | 1     | Indexed | [ ]     | [ ]  |

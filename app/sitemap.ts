@@ -41,6 +41,17 @@ async function movedSlugs() {
     "domain-report",
     "transfer-readiness",
     "punycode-converter",
+    "chmod-calculator",
+    "docker-compose-checker",
+    "dockerignore-tester",
+    "nginx-proxy-pass-calculator",
+    "ip-asn-lookup",
+    "lxc-idmap-checker",
+    "nfs-firewall-rules",
+    "restic-retention-simulator",
+    "rsync-filter-tester",
+    "self-hosted-app-resource-planner",
+    "shortcuts-cheatsheet-generator",
   ];
 }
 

@@ -1,0 +1,16 @@
+## Where does this IP and ASN data come from?
+
+Every lookup queries two live public sources in real time:
+
+1. **Authoritative RIR RDAP registries** (ARIN, RIPE NCC, APNIC, LACNIC, and AFRINIC) resolved through the IANA bootstrap files. RDAP returns the registered IP block or autonomous system range, network holder, status flags, registration dates, and abuse contacts.
+2. **Team Cymru IP-to-ASN DNS routing data** (for IP queries), which shows the currently announced BGP prefix and origin ASN seen in global routing tables.
+
+Because the lookup runs live against the regional registries instead of a stale local dump, newly reassigned IP blocks and updated abuse contacts appear right away.
+
+## Why do RDAP allocation ranges and BGP prefixes sometimes differ?
+
+A Regional Internet Registry may allocate a large address block such as a `/16` to a cloud provider or ISP, while the provider announces smaller `/20` or `/24` sub-prefixes over BGP across different regions or customer networks. Comparing the **Allocation range** from RDAP with the **BGP prefix** from routing lets you tell who owns the parent block versus which ASN currently announces the route.
+
+## How should you report abuse for an IP address?
+
+Use the **Abuse Contact** tab to find the network operator's published `abuse` role email or phone number. IP abuse contacts handle server-level issues like DDoS traffic, port scans, spam relays, or compromised hosts. If you need to report domain phishing or a registrar dispute instead, look up the domain's sponsoring registrar with our [Domain Registrar Lookup](/domain-registrar).

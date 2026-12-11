@@ -1,0 +1,21 @@
+## How does a trailing slash on proxy_pass change the upstream URI?
+
+NGINX follows one strict rule for static prefix locations:
+
+- **No URI part in `proxy_pass`** (for example, `proxy_pass http://127.0.0.1:8080;`): NGINX forwards the **entire original request URI** unchanged. A request to `/api/users` arrives upstream as `/api/users`.
+- **Any URI part in `proxy_pass`**, even a single trailing `/` (for example, `proxy_pass http://127.0.0.1:8080/;` or `http://127.0.0.1:8080/v2/`): NGINX **replaces** the portion of the request path matched by `location` with the URI from `proxy_pass`. A request to `/api/users` in `location /api/` arrives upstream as `/users` (or `/v2/users`).
+
+Query strings from the incoming request are preserved and appended after the computed path.
+
+## Why do mismatched trailing slashes create double slashes or broken paths?
+
+If your location omits a trailing slash (`location /api`) while `proxy_pass` includes one (`proxy_pass http://127.0.0.1:8080/;`), NGINX replaces `/api` with `/` and appends the remaining suffix `/users` — sending `//users` to your upstream server. Matching trailing slashes on both (`location /api/` and `proxy_pass http://127.0.0.1:8080/;`) avoids accidental double slashes and path concatenation bugs like `/v2users`.
+
+## When does NGINX skip static URI replacement?
+
+This simulator flags cases where NGINX does not apply simple prefix substitution:
+
+- **Regex locations** (`location ~` / `~*`) or **named locations** (`location @app`), where `proxy_pass` cannot contain a URI or passes the URI unchanged.
+- **Variables in `proxy_pass`** (such as `$request_uri` or `$upstream`), where NGINX evaluates the full target expression at request time.
+- **`rewrite ... break`** inside the location, which replaces the request URI directly before proxying.
+- **Normalization-sensitive paths** containing percent-encoding (`%`), `..`, or `//`, which NGINX decodes and merges before matching.

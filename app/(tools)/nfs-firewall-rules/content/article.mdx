@@ -1,0 +1,19 @@
+## Which ports does NFSv4.1+ need compared to NFSv3?
+
+**NFSv4.1 and NFSv4.2** simplify host firewalls dramatically: a server only needs **TCP port `2049`** opened to your allowed client CIDR. NFSv4.1+ does not require `rpcbind` (`111`), `mountd`, `statd`, or `lockd`, and client callbacks travel back over the client-initiated session connection — so NFSv4.1+ clients need zero new inbound rules.
+
+**NFSv3** relies on multiple RPC daemons (`rpcbind`, `mountd`, `statd`, `lockd`, and optionally `rquotad`). Several of those services bind random ephemeral ports on reboot unless you pin them explicitly in `/etc/nfs.conf` and kernel module options.
+
+## Why should you always scope NFS rules to a CIDR subnet?
+
+NFS exports trust client IP addresses and UIDs unless you deploy Kerberos (`sec=krb5p`). Opening TCP `2049` to `0.0.0.0/0` exposes your filesystem exports to the entire network or internet. Always restrict rules to the tightest VLAN, WireGuard, Tailscale, or host CIDR (for example `10.0.10.0/24` or a single `/32` client address).
+
+## How do you pin static NFSv3 ports on Linux?
+
+Before applying firewall rules for NFSv3, pin `mountd`, `statd`, and `lockd` ports in `/etc/nfs.conf` (on Debian, Ubuntu, RHEL, and Rocky Linux) and restart `nfs-server`:
+
+- `[mountd] port = 20048`
+- `[statd] port = 32765`
+- `[lockd] port = 32768` and `udp-port = 32768`
+
+Once pinned, confirm the active listening sockets with `rpcinfo -p` and `ss -lntup` before locking down your firewall.

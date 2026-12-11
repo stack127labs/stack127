@@ -1,0 +1,15 @@
+## How does this homelab resource planner calculate host fit?
+
+Each curated app in our catalog stores a documented minimum and maximum RAM estimate (in MiB/GiB) and base storage range (in GB), derived from official deployment docs and container footprints. We sum every selected app multiplied by its instance count, then compare the combined upper bound against your host's **available capacity after OS headroom**.
+
+- **Within budget**: Both minimum and peak combined demand stay within your usable host budget.
+- **Tight fit**: The minimum baseline fits, but the upper peak estimate exceeds your usable limit once OS headroom is reserved.
+- **Over budget**: Even the minimum combined baseline exceeds available host RAM or disk after OS headroom.
+
+## Why reserve 20% headroom for the host OS?
+
+Running containers up to 100% of physical RAM triggers the Linux OOM killer, slows ZFS/ext4 page caching, and stalls Docker pulls or container updates. Keeping 15–25% headroom leaves space for the Linux kernel, Docker daemon, systemd, log rotation, and temporary transcode or thumbnail buffers.
+
+## Do storage estimates include large media libraries?
+
+Curated storage ranges cover the application binaries, database, metadata cache, thumbnails, and starter uploads. If you run media servers such as **Jellyfin**, **Plex**, or **Immich**, add your raw video or photo library size separately — or add a custom row representing your media archive so the storage bar reflects real disk usage.

@@ -87,6 +87,31 @@ export const sectionBars: Record<string, SectionBar> = {
       { label: "Punycode", href: "/punycode-converter" },
     ],
   },
+  // Developer, Docker, NGINX, backup, and keyboard shortcut tools.
+  devTools: {
+    label: "Dev tools",
+    href: "/chmod-calculator",
+    links: [
+      { label: "Chmod", href: "/chmod-calculator" },
+      { label: "Compose", href: "/docker-compose-checker" },
+      { label: ".dockerignore", href: "/dockerignore-tester" },
+      { label: "NGINX", href: "/nginx-proxy-pass-calculator" },
+      { label: "Restic", href: "/restic-retention-simulator" },
+      { label: "Rsync", href: "/rsync-filter-tester" },
+      { label: "Shortcuts", href: "/shortcuts-cheatsheet-generator" },
+    ],
+  },
+  // Hosting, self-hosting, and network infrastructure tools.
+  hosting: {
+    label: "Hosting",
+    href: "/ip-asn-lookup",
+    links: [
+      { label: "IP & ASN", href: "/ip-asn-lookup" },
+      { label: "LXC IDMap", href: "/lxc-idmap-checker" },
+      { label: "NFS firewall", href: "/nfs-firewall-rules" },
+      { label: "App planner", href: "/self-hosted-app-resource-planner" },
+    ],
+  },
 };
 
 /* ---- matching ---- */

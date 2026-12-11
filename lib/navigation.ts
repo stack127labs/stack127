@@ -6,11 +6,13 @@
 
 import {
   Bookmark,
+  Code2,
   FlaskConical,
   Globe,
   House,
   Info,
   Network,
+  Server,
   type SketchIcon,
 } from "@/components/icons";
 
@@ -67,6 +69,25 @@ export const mainNav: NavItem[] = [
       "/transfer-readiness",
       "/punycode-converter",
     ],
+  },
+  {
+    href: "/chmod-calculator",
+    label: "Dev tools",
+    icon: Code2,
+    also: [
+      "/docker-compose-checker",
+      "/dockerignore-tester",
+      "/nginx-proxy-pass-calculator",
+      "/restic-retention-simulator",
+      "/rsync-filter-tester",
+      "/shortcuts-cheatsheet-generator",
+    ],
+  },
+  {
+    href: "/ip-asn-lookup",
+    label: "Hosting",
+    icon: Server,
+    also: ["/lxc-idmap-checker", "/nfs-firewall-rules", "/self-hosted-app-resource-planner"],
   },
   { href: "/labs", label: "Labs", icon: FlaskConical },
 ];

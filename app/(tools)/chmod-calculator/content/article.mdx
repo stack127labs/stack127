@@ -1,0 +1,22 @@
+## How do Linux octal and symbolic chmod modes map?
+
+Each Unix permission class — owner, group, and others — uses three bits: read (`4`), write (`2`), and execute (`1`). Adding the active bits for each class gives a three-digit octal number such as `755` (`4+2+1`, `4+1`, `4+1`) or `644` (`4+2`, `4`, `4`). Symbolic notation writes the exact same nine bits as `rwxr-xr-x` or `rw-r--r--`.
+
+We calculate both representations directly from the 12-bit Unix mode integer in your browser, so toggling any checkbox updates the octal value, symbolic string, and shell command at once.
+
+## When should you use 755, 644, or 600?
+
+- **`755` (`rwxr-xr-x`)**: Standard mode for directories and executable scripts. Directories need the execute (`x`) bit so users can traverse into them.
+- **`644` (`rw-r--r--`)**: Standard mode for static web files, configs, and source files that anyone can read but only the owner can edit.
+- **`600` (`rw-------`)**: Required by OpenSSH for private keys (`~/.ssh/id_ed25519`) and recommended for `.env` files holding secrets.
+- **`2775` (`rwxrwsr-x`)**: Shared project directories where new files inherit the parent directory's group via the `setgid` bit.
+
+Avoid `777` on production servers. Giving write permission to `others` allows any local process or account on the host to modify or replace the file.
+
+## What do setuid, setgid, and the sticky bit do?
+
+A leading fourth octal digit controls three special permission bits:
+
+- **Setuid (`4000`)**: Runs an executable with the file owner's privileges. Shows as `s` in the owner execute slot when owner execute is set, or uppercase `S` when execute is off.
+- **Setgid (`2000`)**: On a directory, new files inherit the directory's group instead of the creator's primary group. Shows as `s` or `S` in the group execute slot.
+- **Sticky (`1000`)**: On shared directories like `/tmp`, prevents users from deleting or renaming files they do not own. Shows as `t` or `T` in the others execute slot.

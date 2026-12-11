@@ -1,0 +1,17 @@
+## How does Docker evaluate .dockerignore patterns?
+
+Docker sends the entire build context directory to the builder before running `COPY` or `ADD`, skipping any path matched by `.dockerignore`. Rules are checked top to bottom using Moby's `patternmatcher` rules, and the **last matching rule wins**.
+
+Because later rules override earlier ones, a negation line starting with `!` (such as `!README.md` or `!.env.example`) can re-include a file that an earlier wildcard ignored. If a rule excludes a directory and no later rule brings back its contents, every file inside that directory stays excluded.
+
+## Why do sensitive files still leak into Docker images?
+
+Common `.dockerignore` mistakes leave credentials or bloated caches in the build context:
+
+- **Missing `.env*` patterns**: Ignoring `.env` alone still sends `.env.local`, `.env.production`, or `.env.staging`. Use `.env*` followed by `!.env.example` if you need the template.
+- **Forgotten `.git`**: Leaving `.git` in the build context sends commit history and slows down every build.
+- **Unanchored wildcards vs `**`**: A pattern like `*.log` only matches `.log` files in the root directory. Use `**/*.log` to exclude log files at any nested depth.
+
+## How are Dockerfile and .dockerignore themselves handled?
+
+Even if your `.dockerignore` lists `Dockerfile` or `.dockerignore` (or uses `*` to ignore everything by default), Docker still reads both control files to run the build. They are simply excluded from `COPY . .` instructions inside the container image.

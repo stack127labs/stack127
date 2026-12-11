@@ -1,0 +1,20 @@
+## What does this Docker Compose checker validate?
+
+We parse your `compose.yaml` file in four layers directly inside your browser:
+
+1. **YAML syntax**: Catches indentation mistakes, duplicate keys, unclosed quotes, and invalid anchors with exact line and column positions.
+2. **Variable interpolation**: Resolves `${VAR}`, `${VAR:-default}`, and `${VAR:?required}` tokens against the optional `.env` variables you paste, flagging missing required variables or unresolved names.
+3. **Compose model**: Verifies top-level resources and cross-references — published host port collisions, undeclared named volumes, missing networks, invalid `depends_on` references, and circular service dependencies.
+4. **Static advisories**: Highlights operational risks such as `privileged: true`, host network mode, mutable `:latest` image tags, or mounting the host Docker socket (`/var/run/docker.sock`).
+
+Nothing is uploaded to a server. Your Compose YAML and `.env` values stay in local browser memory.
+
+## Why does static checking mark some files as incomplete?
+
+Compose files that rely on `include`, `extends`, `env_file`, or external secret/config files reference paths on your local disk that a browser cannot read. When those directives appear, we still validate everything present in the pasted file and list the exact reasons full resolution could not finish.
+
+## How should you fix port collisions and unresolved variables?
+
+If two services bind the same host port on the same IP and protocol (such as `8080:80` and `8080:3000`), remap one host port or place both services behind a single reverse proxy on a shared Compose network without publishing both ports to the host.
+
+For required environment variables (`${DB_PASS:?missing}`), paste test `KEY=value` lines into the optional `.env` section to confirm the rendered configuration before deploying with `docker compose config`.

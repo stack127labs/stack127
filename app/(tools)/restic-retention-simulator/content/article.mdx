@@ -1,0 +1,18 @@
+## How does restic forget pick which snapshots to keep?
+
+Restic groups snapshots first (by `host` and `paths` by default, or by the `--group-by` field you specify) and evaluates every `--keep-*` rule independently inside each group, starting from the newest snapshot. A snapshot stays **kept** if **any** retention rule selects it:
+
+- **`--keep-last N`**: Always keeps the `N` most recent snapshots regardless of date boundaries.
+- **`--keep-daily N`**: Keeps the newest snapshot in each of the last `N` calendar days that have at least one snapshot.
+- **`--keep-weekly N`**: Keeps the newest snapshot in each of the last `N` ISO weeks (Monday through Sunday) with snapshots.
+- **`--keep-monthly N`** and **`--keep-yearly N`**: Keeps the newest snapshot in each of the last `N` calendar months or years that contain snapshots.
+
+Because Restic counts calendar buckets that actually have backups rather than empty days, pausing backups while a server is offline will not accidentally prune your older snapshots.
+
+## Why should you run restic forget with --dry-run first?
+
+Forgetting a snapshot removes its reference from the repository, and adding `--prune` deletes unreferenced pack data from disk permanently. Always verify your flags with `--dry-run` (or paste `restic snapshots --json` here first) to confirm every snapshot you expect to keep shows a matching retention reason.
+
+## How does timezone affect daily, weekly, and monthly buckets?
+
+Restic groups timestamps into calendar days, weeks, and months using the host machine's local timezone. A nightly backup running at `02:00 UTC` falls on the previous calendar day in `America/New_York`, which can shift which snapshot wins a daily or month-end slot. Pick the same timezone your backup server uses to match live Restic output.

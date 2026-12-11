@@ -1,0 +1,21 @@
+## How does Proxmox unprivileged LXC ID mapping work?
+
+By default, an unprivileged Proxmox LXC container shifts all 65,536 container UIDs and GIDs (`0–65535`) up by `100000` on the host (`100000–165535`). Container `root` (`0`) runs as host UID `100000`, which limits damage if a container process escapes.
+
+When you attach a host directory to the container with a bind mount (`mp0:`), files owned by host UID `1000` show up inside the container as `nobody` (`65534`) unless you map that specific UID/GID through `lxc.idmap`.
+
+## Why do you need matching entries in /etc/subuid and /etc/subgid?
+
+Every host ID range referenced in `/etc/pve/lxc/<ctid>.conf` must be explicitly delegated to `root` (or the container owner) in `/etc/subuid` for UIDs and `/etc/subgid` for GIDs. If a passthrough line maps container UID `1000` to host UID `1000` (`u 1000 1000 1`) without `root:1000:1` in `/etc/subuid`, `lxc-start` fails with `newuidmap: uid range not allowed`.
+
+We check every container range for overlaps or gaps and confirm that the queried UID/GID lands inside a covered subuid/subgid grant.
+
+## How should you split ranges around a passthrough UID or GID?
+
+To pass through UID `1000` (1 ID) while keeping the rest of `0–65535` shifted by `100000`, split the container space into three contiguous blocks:
+
+1. `u 0 100000 1000` (container `0–999` → host `100000–100999`)
+2. `u 1000 1000 1` (container `1000` → host `1000`)
+3. `u 1001 101001 64535` (container `1001–65535` → host `101001–165535`)
+
+Always verify that adjacent segments leave zero overlaps and cover UID `0` so container startup services keep working.
