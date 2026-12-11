@@ -1,0 +1,24 @@
+## How we check nameserver delegation
+
+Healthy DNS delegation requires two separate places to agree: the **parent zone** (the `.com` or `.org` registry, set through your domain registrar) and the **child zone** (the `NS` records published inside your DNS host).
+
+We query the parent TLD servers directly for your domain's referral and glue records, then connect straight to each authoritative nameserver over both **UDP** and **TCP** to verify its child `NS` list, authoritative (`AA`) flag, IPv4/IPv6 addresses, and network ASN diversity.
+
+## Why do parent and child nameservers sometimes drift?
+
+Parent-vs-child mismatches usually happen after a DNS provider migration or a custom vanity nameserver setup. For example, your registrar may point at `ns1.newhost.com` and `ns2.newhost.com`, while the imported zone file still lists an old nameserver from your previous provider.
+
+Resolvers handle drift inconsistently — some cache the child's NS list, others stick to the parent referral — which causes random intermittent lookups that disappear and come back every few hours.
+
+## What Parent + child, Glue, and Lame delegation mean
+
+- **Parent + child:** Both the TLD registry and your authoritative zone list this nameserver, and it answered authoritatively over UDP and TCP.
+- **Parent only / Child only:** One side lists a nameserver the other side doesn't. Update either your registrar delegation or your zone's NS records so both match.
+- **Lame or unreachable:** A delegated nameserver didn't answer or answered without the authoritative (`AA`) flag.
+- **IPv6 skipped:** If this checker's own server has no IPv6 outbound route, IPv6-only targets are noted honestly instead of marked broken.
+
+You can check delegation manually with `dig +norecurse @a.gtld-servers.net example.com NS` followed by `dig @your-ns.example.com example.com NS`.
+
+## What to check next
+
+Once every nameserver matches, check whether all of them serve the exact same zone serial in our [SOA Consistency Checker](/soa-checker) or inspect every live record in [DNS Lookup](/dns-lookup).

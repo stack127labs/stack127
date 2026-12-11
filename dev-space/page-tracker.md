@@ -90,7 +90,7 @@ How to use it:
 | ARR calculator (upgrade)                  | `/arr-calculator`                            | 1     | Indexed | [ ]     | [ ]  |
 | Backup 3-2-1 calculator                   | `/backup-321-calculator`                     | 1     | Indexed | [ ]     | [ ]  |
 | Break-even MRR calculator                 | `/break-even-mrr-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
-| CAA Policy Checker                        | `/caa-checker`                               | 1     | Indexed | [ ]     | [ ]  |
+| CAA Policy Checker                        | `/caa-checker`                               | 1     | Indexed | [x]     | [ ]  |
 | CAC payback calculator                    | `/cac-payback-calculator`                    | 1     | Indexed | [ ]     | [ ]  |
 | Ceph capacity planner                     | `/ceph-capacity-calculator`                  | 1     | Indexed | [ ]     | [ ]  |
 | Chmod calculator                          | `/chmod-calculator`                          | 1     | Indexed | [ ]     | [ ]  |
@@ -98,10 +98,10 @@ How to use it:
 | Customer acquisition cost calculator      | `/customer-acquisition-cost-calculator`      | 1     | Indexed | [ ]     | [ ]  |
 | Customer churn calculator (upgrade)       | `/customer-churn-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
 | Customer lifetime value calculator        | `/customer-lifetime-value-calculator`        | 1     | Indexed | [ ]     | [ ]  |
-| DNS Change Checker                        | `/dns-change-checker`                        | 1     | Indexed | [ ]     | [ ]  |
-| DNS lookup                                | `/dns-lookup`                                | 1     | Indexed | [ ]     | [ ]  |
-| DNSSEC Chain Checker                      | `/dnssec-checker`                            | 1     | Indexed | [ ]     | [ ]  |
-| DNS Trace Explorer                        | `/dns-trace`                                 | 1     | Indexed | [ ]     | [ ]  |
+| DNS Change Checker                        | `/dns-change-checker`                        | 1     | Indexed | [x]     | [ ]  |
+| DNS lookup                                | `/dns-lookup`                                | 1     | Indexed | [x]     | [ ]  |
+| DNSSEC Chain Checker                      | `/dnssec-checker`                            | 1     | Indexed | [x]     | [ ]  |
+| DNS Trace Explorer                        | `/dns-trace`                                 | 1     | Indexed | [x]     | [ ]  |
 | Docker Compose checker                    | `/docker-compose-checker`                    | 1     | Indexed | [ ]     | [ ]  |
 | .dockerignore tester                      | `/dockerignore-tester`                       | 1     | Indexed | [ ]     | [ ]  |
 | Domain Age Checker                        | `/domain-age`                                | 1     | Indexed | [ ]     | [ ]  |
@@ -132,7 +132,7 @@ How to use it:
 | MRR goal                                  | `/mrr-goal-calculator`                       | 1     | Indexed | [ ]     | [ ]  |
 | MRR waterfall calculator                  | `/mrr-waterfall-calculator`                  | 1     | Indexed | [ ]     | [ ]  |
 | Multi-TLD Availability                    | `/multi-tld-availability`                    | 1     | Indexed | [ ]     | [ ]  |
-| Nameserver Delegation Checker             | `/nameserver-checker`                        | 1     | Indexed | [ ]     | [ ]  |
+| Nameserver Delegation Checker             | `/nameserver-checker`                        | 1     | Indexed | [x]     | [ ]  |
 | Net Revenue Retention Calculator          | `/net-revenue-retention-calculator`          | 1     | Indexed | [ ]     | [ ]  |
 | NFS firewall planner                      | `/nfs-firewall-rules`                        | 1     | Indexed | [ ]     | [ ]  |
 | NGINX proxy_pass calculator               | `/nginx-proxy-pass-calculator`               | 1     | Indexed | [ ]     | [ ]  |
@@ -150,7 +150,7 @@ How to use it:
 | Keyboard shortcuts cheat sheet generator  | `/shortcuts-cheatsheet-generator`            | 1     | Indexed | [ ]     | [ ]  |
 | SHR capacity calculator                   | `/shr-calculator`                            | 1     | Indexed | [ ]     | [ ]  |
 | Snapraid and mergerfs planner             | `/snapraid-mergerfs-planner`                 | 1     | Indexed | [ ]     | [ ]  |
-| SOA Consistency Checker                   | `/soa-checker`                               | 1     | Indexed | [ ]     | [ ]  |
+| SOA Consistency Checker                   | `/soa-checker`                               | 1     | Indexed | [x]     | [ ]  |
 | Startup runway calculator (absorbs burn)  | `/startup-runway-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
 | Storage growth planner                    | `/storage-growth-planner`                    | 1     | Indexed | [ ]     | [ ]  |
 | Storage layout advisor                    | `/storage-layout-advisor`                    | 1     | Indexed | [ ]     | [ ]  |

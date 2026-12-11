@@ -1,0 +1,24 @@
+## How we check a domain's DNS records
+
+When you run a lookup on **All**, we send separate live queries for every forward record type (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`, `CAA`, `SOA`, `SRV`, `DS`, and `DNSKEY`) instead of relying on deprecated `ANY` queries that most resolvers block. By default, queries go over DNS-over-HTTPS (DoH) to Cloudflare's public resolver, or you can switch to Google, Quad9, OpenDNS, AdGuard, Control D, Yandex, or query the domain's **Authoritative nameserver** directly.
+
+For every IPv4 and IPv6 address returned, we also look up its network ASN and prefix so you can tell right away whether traffic points at Cloudflare, AWS, Hetzner, or your own server. If you enter an IP address, pick `PTR` to run a reverse DNS lookup.
+
+## Why does the TTL number keep changing?
+
+On any public recursive resolver (Cloudflare, Google, Quad9), the **TTL** column shows the **remaining cache time** on that resolver, not the original TTL set in your DNS zone. If you set a 300-second TTL and run two lookups ten seconds apart, you'll see `5m 00s`, then `4m 50s`.
+
+Switch the **Resolver** dropdown to **Authoritative nameserver** when you need the exact published TTL straight from the zone's own DNS server, bypassing public caches altogether.
+
+## What the status, DNSSEC, and missing-record results mean
+
+- **NOERROR with records:** The name exists and returned answers for the selected types.
+- **NOERROR with 0 records:** The domain exists, but it doesn't publish that specific record type (for example, no `AAAA` IPv6 record or no `CAA` policy).
+- **NXDOMAIN:** That hostname does not exist in DNS. Check for typos or an unpropagated subdomain.
+- **DNSSEC Signed (AD):** The recursive resolver cryptographically validated the DNSSEC signature chain. Authoritative-only queries don't set `AD`; use our [DNSSEC Chain Checker](/dnssec-checker) for full signature validation.
+
+Want to double-check from your own terminal? Run `dig example.com A +noall +answer` (or `dig @1.1.1.1 example.com MX`) on macOS or Linux.
+
+## What to check next
+
+If a recent DNS edit isn't showing up yet, compare all 7 public resolvers against your authoritative servers in our [DNS Change Checker](/dns-change-checker). When a lookup fails with `SERVFAIL` or `NXDOMAIN`, follow the full delegation path from the root servers in [DNS Trace Explorer](/dns-trace).

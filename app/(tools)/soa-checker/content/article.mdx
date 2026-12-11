@@ -1,0 +1,23 @@
+## How we check SOA serial consistency
+
+Every DNS zone publishes a single **Start of Authority (`SOA`)** record containing a version number called the **serial**. Whenever you update a record in your DNS zone, the primary nameserver increments that serial so secondary nameservers know to pull a fresh copy.
+
+We discover every authoritative nameserver delegated to your domain and query each server's IP addresses directly for the zone's `SOA` record. Then we compare every returned serial using RFC 1982 serial arithmetic and flag any server lagging behind or serving mismatched timers.
+
+## What is the Negative TTL number?
+
+When a resolver gets an `NXDOMAIN` ("this subdomain doesn't exist") or empty response, it doesn't ask your nameserver again on every visit — it caches that negative answer. Under RFC 2308, resolvers use the **lower** of two numbers: the SOA record's own TTL or the SOA `MINIMUM` field.
+
+We calculate that exact effective **Negative TTL** automatically. If you tried visiting a brand-new subdomain five minutes before creating its DNS record, this timer tells you how long resolvers may keep remembering that it didn't exist.
+
+## What Synced, Behind, and Mismatched timers mean
+
+- **Synced:** Every reachable authoritative nameserver returned the exact same newest SOA serial and authoritative (`AA`) flag.
+- **Behind:** One or more secondary nameservers are still serving an older zone serial. Visitors who land on that server will see stale DNS records until zone transfer completes.
+- **Timer mismatch:** All servers agree on the serial, but differ on `MNAME`, `RNAME`, `Refresh`, `Retry`, `Expire`, or `Minimum`.
+
+To inspect the SOA serial from your own terminal against a specific nameserver, run `dig @ns1.example.com example.com SOA +short`.
+
+## What to check next
+
+If one nameserver failed to respond or isn't listed on the parent TLD, check delegation health in our [Nameserver Delegation Checker](/nameserver-checker). Once all authoritative servers match on serial, track public resolver rollout in [DNS Change Checker](/dns-change-checker).

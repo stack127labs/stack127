@@ -1,6 +1,9 @@
+import { BlueprintFrame } from "@/components/ui/blueprint";
 import { CodeBlock } from "@/components/ui/code-block";
+import { MatrixGrid } from "@/components/ui/matrix-grid";
 import { ProgressBar, SplitBar } from "@/components/ui/meter";
-import { Badge, DetailList, PrimaryResult, Stats } from "@/components/ui/results";
+import { Badge, DetailList, PrimaryResult, Stats, StatusDot } from "@/components/ui/results";
+import { StepTimeline } from "@/components/ui/timeline";
 import { Example } from "../gallery";
 
 export function ResultsExamples() {
@@ -73,17 +76,90 @@ export function ResultsExamples() {
       </Example>
 
       <Example
-        components={["Badge"]}
-        note="One or two words only."
+        components={["Badge", "StatusDot"]}
+        note="Badge is a sparse uppercase label (one or two words). StatusDot is the quiet 6px dot used inside tables and status lines instead of boxed pills."
         source="components/ui/results.tsx"
-        title="Status words"
+        title="Status words and dots"
+        usage={`<Badge tone="success">Pass</Badge>
+<StatusDot tone="success">Match</StatusDot>`}
       >
-        <div className="flex flex-wrap gap-2">
-          <Badge>Neutral</Badge>
-          <Badge tone="accent">New</Badge>
-          <Badge tone="success">Pass</Badge>
-          <Badge tone="warning">Slow</Badge>
-          <Badge tone="danger">Fail</Badge>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap gap-2">
+            <Badge>Neutral</Badge>
+            <Badge tone="accent">New</Badge>
+            <Badge tone="success">Pass</Badge>
+            <Badge tone="warning">Slow</Badge>
+            <Badge tone="danger">Fail</Badge>
+          </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            <StatusDot>Neutral</StatusDot>
+            <StatusDot tone="accent">Authoritative</StatusDot>
+            <StatusDot tone="success">Match</StatusDot>
+            <StatusDot tone="warning">Cached</StatusDot>
+            <StatusDot tone="danger">Mismatch</StatusDot>
+          </div>
+        </div>
+      </Example>
+
+      <Example
+        components={["StepTimeline"]}
+        note="A hairline-connected vertical step chain for delegation hops, DNSSEC validation, domain lifecycle dates, or payout schedules."
+        source="components/ui/timeline.tsx"
+        title="Step timeline"
+        usage={`<StepTimeline steps={[{ title: "Root servers", detail: "Referred to .com", meta: "14 ms", tone: "success" }]} />`}
+      >
+        <StepTimeline
+          className="max-w-xl"
+          steps={[
+            {
+              title: "Root zone (.)",
+              detail: "a.root-servers.net -> referred to .com",
+              meta: "14 ms",
+              tone: "success",
+            },
+            {
+              title: ".com TLD registry",
+              detail: "a.gtld-servers.net -> delegated to cloudflare.com",
+              meta: "22 ms",
+              tone: "success",
+            },
+            {
+              title: "Authoritative nameserver",
+              detail: "anirban.ns.cloudflare.com -> 104.21.44.18 (A)",
+              meta: "11 ms",
+              tone: "accent",
+            },
+          ]}
+        />
+      </Example>
+
+      <Example
+        components={["MatrixGrid", "BlueprintFrame"]}
+        note="MatrixGrid draws compact 1px-divided grids (permissions, sensitivity checks). BlueprintFrame holds proportional vector diagrams or proofs on --surface."
+        source="components/ui/matrix-grid.tsx"
+        title="Matrix grid and blueprint frame"
+        usage={`<MatrixGrid columns={3} cells={[{ label: "Owner", value: "rwx (7)", tone: "accent" }]} />
+<BlueprintFrame title="6 x 9 cover wrap">{svg}</BlueprintFrame>`}
+      >
+        <div className="grid gap-6 md:grid-cols-2">
+          <MatrixGrid
+            cells={[
+              { label: "Owner", value: "rwx (7)", highlight: true, tone: "accent" },
+              { label: "Group", value: "r-x (5)", tone: "success" },
+              { label: "Other", value: "r-x (5)", tone: "success" },
+              { label: "Setuid", value: "off" },
+              { label: "Setgid", value: "off" },
+              { label: "Sticky", value: "off" },
+            ]}
+            columns={3}
+          />
+          <BlueprintFrame note="Proportional vector surface on --surface." title="Proof surface">
+            <div className="flex items-center justify-between rounded border border-dashed border-line-strong bg-bg px-4 py-5 font-mono text-xs text-muted">
+              <span>Back · 6.00&quot;</span>
+              <span className="text-accent-text">Spine · 0.70&quot;</span>
+              <span>Front · 6.00&quot;</span>
+            </div>
+          </BlueprintFrame>
         </div>
       </Example>
 

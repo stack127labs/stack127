@@ -1,6 +1,6 @@
 "use client";
 
-import { BarList, ColumnBars, SplitBars, StackBars } from "@/components/ui/bars";
+import { BarList, ColumnBars, SplitBars, StackBars, WaterfallBars } from "@/components/ui/bars";
 import { Chart } from "@/components/ui/chart";
 import { Scatter } from "@/components/ui/scatter";
 import { SwitchViews } from "@/components/ui/switch-views";
@@ -171,6 +171,51 @@ export function ChartsExamples() {
             { label: "Network D", left: 29, right: 27, display: "-2" },
           ]}
           series={["Left", "Joined"]}
+        />
+      </Example>
+      <Example
+        components={["WaterfallBars"]}
+        note="Floating bridge bars drawn in pure HTML: Start -> additions -> reductions -> End. Every bar stays readable in HTML."
+        source="components/ui/bars.tsx"
+        title="Waterfall bridge"
+        usage={`<WaterfallBars label="MRR bridge" items={[{ label: "Start", value: 50000, display: "$50K", kind: "total" }, …]} />`}
+      >
+        <WaterfallBars
+          className="max-w-2xl"
+          items={[
+            { label: "Starting MRR", tick: "Start", value: 50000, display: "$50K", kind: "total" },
+            { label: "New MRR", tick: "New", value: 8500, display: "+$8.5K", kind: "positive" },
+            {
+              label: "Expansion MRR",
+              tick: "Expand",
+              value: 3200,
+              display: "+$3.2K",
+              kind: "positive",
+            },
+            {
+              label: "Contraction MRR",
+              tick: "Contr.",
+              value: -900,
+              display: "-$0.9K",
+              kind: "negative",
+            },
+            {
+              label: "Churned MRR",
+              tick: "Churn",
+              value: -2400,
+              display: "-$2.4K",
+              kind: "negative",
+            },
+            {
+              label: "Ending MRR",
+              tick: "End",
+              value: 58400,
+              display: "$58.4K",
+              kind: "total",
+              highlight: true,
+            },
+          ]}
+          label="Monthly Recurring Revenue bridge from $50K to $58.4K"
         />
       </Example>
       <Example

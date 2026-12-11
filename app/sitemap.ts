@@ -24,6 +24,13 @@ async function movedSlugs() {
     "ad-network-checker",
     "ad-network-requirements-checker",
     "ad-revenue-calculator",
+    "dns-lookup",
+    "dns-trace",
+    "dns-change-checker",
+    "dnssec-checker",
+    "nameserver-checker",
+    "soa-checker",
+    "caa-checker",
   ];
 }
 

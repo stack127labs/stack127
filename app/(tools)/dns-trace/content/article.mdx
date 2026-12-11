@@ -1,0 +1,28 @@
+## How we trace DNS from the root servers
+
+A normal DNS lookup asks a cached public resolver like `1.1.1.1` for the final answer. **DNS Trace** skips caches and walks the entire hierarchy itself, the same way `dig +trace` does:
+
+1. **Root zone (`.`):** We ask one of the 13 root nameservers who handles the top-level domain (like `.com` or `.dev`).
+2. **TLD registry:** We follow that referral to the registry's nameservers and ask which authoritative servers own your domain.
+3. **Authoritative nameservers:** We query your domain's own DNS server directly to get the published answer, following any `CNAME` aliases along the way.
+
+Every hop reports its own latency, response code, and glue IP addresses so you can see exactly where resolution slows down or breaks.
+
+## Why can a trace work while normal lookups fail?
+
+Because this trace starts fresh at the root and never reads a public resolver's cache, it always shows what DNS publishes **right now**. If your site still fails in browsers or returns an old IP on `8.8.8.8`, you're looking at stale resolver cache or a broken DNSSEC signature (which recursive resolvers validate, while a raw delegation trace does not).
+
+The reverse happens too: if the trace stops at a TLD referral with `SERVFAIL` or timeouts on your authoritative server, the delegation itself is broken at the registrar or nameserver level.
+
+## What each hop status means
+
+- **Referral:** The server doesn't own the final answer; it handed us the nameservers for the next zone down.
+- **Alias (`CNAME`):** The hostname points to another name, so the trace starts a new walk for that target.
+- **Authoritative:** The final nameserver answered directly with the `AA` flag set.
+- **No answer / `NXDOMAIN`:** The authoritative server confirmed either that no record of that type exists or that the name itself doesn't exist.
+
+To run the same check locally from your terminal, use `dig +trace www.example.com A`.
+
+## What to check next
+
+If the trace stalls between the TLD and your nameservers, inspect glue records and UDP/TCP reachability in our [Nameserver Delegation Checker](/nameserver-checker). If the authoritative answer looks right but public resolvers disagree, run the [DNS Change Checker](/dns-change-checker).

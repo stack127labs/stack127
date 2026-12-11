@@ -16,13 +16,55 @@ export type SearchEntry = {
 /** The entries that need no data. */
 export const searchIndex: SearchEntry[] = [
   ...allNav
-    .filter((item) => item.href !== "/ad-networks")
+    .filter((item) => item.href !== "/ad-networks" && item.href !== "/dns-lookup")
     .map((item) => ({ title: item.label, href: item.href, kind: "Section" })),
   {
     title: "Ad networks",
     href: "/ad-networks",
     kind: "Directory",
     keywords: "adsense mediavine raptive ezoic ads.txt publishers",
+  },
+  {
+    title: "DNS lookup",
+    href: "/dns-lookup",
+    kind: "Tool",
+    keywords: "dns dig records a aaaa mx txt ns cname soa caa ptr spf cloudflare google quad9",
+  },
+  {
+    title: "DNS Trace Explorer",
+    href: "/dns-trace",
+    kind: "Tool",
+    keywords: "dns trace dig +trace root tld delegation hops glue",
+  },
+  {
+    title: "DNS Change Checker",
+    href: "/dns-change-checker",
+    kind: "Tool",
+    keywords: "dns propagation change ttl cache resolvers cloudflare google opendns",
+  },
+  {
+    title: "DNSSEC Chain Checker",
+    href: "/dnssec-checker",
+    kind: "Tool",
+    keywords: "dnssec ds dnskey rrsig signature validation trust chain bogus",
+  },
+  {
+    title: "Nameserver Delegation Checker",
+    href: "/nameserver-checker",
+    kind: "Tool",
+    keywords: "nameserver ns delegation parent child glue lame udp tcp ipv6",
+  },
+  {
+    title: "SOA Consistency Checker",
+    href: "/soa-checker",
+    kind: "Tool",
+    keywords: "soa serial start of authority refresh retry expire negative ttl sync",
+  },
+  {
+    title: "CAA Policy Checker",
+    href: "/caa-checker",
+    kind: "Tool",
+    keywords: "caa ssl tls certificate authority letsencrypt digicert issuewild iodef generator",
   },
 ];
 

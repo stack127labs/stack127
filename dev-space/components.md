@@ -111,7 +111,8 @@ stack127's own look stays. Unlike Pragnatics, the site uses stack127's hand-draw
 
 ## Site pieces (not on the components page, needed before launch)
 
-- [ ] Analytics: Umami, and Google Analytics with the consent banner (`google-analytics-consent`).
+- [x] **Analytics:** Umami, Pragnatics, and opt-in Google Analytics with the corner consent card (`components/shell/analytics-consent.tsx`).
+- [x] **Universal tool primitives (2026-12-11):** `StatusDot` (`results.tsx`), `StepTimeline` (`timeline.tsx`), `MatrixGrid` (`matrix-grid.tsx`), `BlueprintFrame` (`blueprint.tsx`), and `WaterfallBars` (`bars.tsx`), all shown on `/components-ui`.
 - [x] Info page layout for About, Privacy and Terms: `InfoPage` in `components/layout/info-page.tsx` (title with `<mark>`, intro, marker art, `<section>`s in Prose, optional "Last updated"). The pages live in `app/(site-pages)/` like stack127, linked by the "stack127" section bar and the footer.
 
 ## Done

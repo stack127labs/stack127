@@ -1,0 +1,26 @@
+## How we resolve a domain's effective CAA policy
+
+Before a Certificate Authority (CA) like Let's Encrypt, Google Trust Services, or DigiCert issues a TLS/SSL certificate, RFC 8659 requires it to check DNS for **Certification Authority Authorization (`CAA`)** records.
+
+When you enter a subdomain like `app.example.com`, we follow the same parent-walking algorithm CAs use: we query `app.example.com` first, follow any `CNAME` alias if present, and if no `CAA` records exist at that level, walk up to `example.com` until we find the first level that publishes a policy. That's why a subdomain can be restricted even when it has no `CAA` record of its own.
+
+## Why does Let's Encrypt fail with "CAA forbids issuance"?
+
+Two mistakes cause almost every unexpected SSL renewal failure:
+
+1. **Missing `issue` for your active CA:** You added a `CAA` record for DigiCert or Cloudflare, which automatically blocks Let's Encrypt and every other unlisted CA.
+2. **Wildcard rules (`issuewild`):** If you publish `issue` records without any `issuewild` record, those `issue` rules also govern wildcard certificates (`*.example.com`). Adding `0 issuewild ";"` blocks wildcard certificates completely.
+
+Switch to the **Generate CAA** tab above whenever you need clean, ready-to-paste records for one or more CAs.
+
+## What Restricted, Open, and iodef mean
+
+- **Restricted:** At least one `issue` or `issuewild` record applies, so only the listed CAs may issue certificates.
+- **Open (any CA):** No CAA records were found at the hostname or any parent zone, meaning any trusted public CA may issue a certificate upon domain validation.
+- **`iodef`:** An optional `mailto:` or `https://` endpoint where CAs can report unauthorized certificate requests.
+
+You can check CAA records locally in your terminal with `dig example.com CAA +short`.
+
+## What to check next
+
+To make sure an attacker can't spoof your CAA records in transit, verify DNSSEC in our [DNSSEC Chain Checker](/dnssec-checker) or inspect all other zone records in [DNS Lookup](/dns-lookup).

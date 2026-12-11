@@ -1,0 +1,24 @@
+## How we validate a DNSSEC chain
+
+Checking a resolver's `AD` (Authenticated Data) flag alone doesn't tell you **why** validation succeeded or broke. Here, we run a real cryptographic walk starting at the DNS root trust anchor, verifying each zone's `DS` delegation signer record against the child zone's `DNSKEY` and checking the live `RRSIG` signature windows on the record you requested.
+
+Because the validation runs link by link, you can immediately see whether a domain is **Valid (Secure)**, **Unsigned (Insecure)**, or **Broken (Bogus)** — along with key tags, algorithms, digest types, and how many days remain before the earliest signature expires.
+
+## Why does DNSSEC break during a DNS host migration?
+
+The most common cause of a sudden `SERVFAIL` across every browser is moving a domain to new nameservers while an old **DS record** is still published at your registrar. The new DNS host signs the zone with a different key (or doesn't sign it yet), so validating resolvers like Cloudflare and Google reject every answer as forged.
+
+Before changing nameservers on a DNSSEC-enabled domain, either disable DNSSEC at the registrar and wait for the parent DS TTL (often 24 hours) to expire, or follow your new host's multi-signer rollover steps.
+
+## What Valid, Unsigned, Broken, and Indeterminate mean
+
+- **Valid (Secure):** Every cryptographic link from the root key down to your record's `RRSIG` verified cleanly.
+- **Unsigned (Insecure):** No DS record exists at the parent zone, and the zone proved it isn't signed. Resolvers treat the domain normally without DNSSEC protection.
+- **Broken (Bogus):** A DS record exists, a signature expired, or a key tag doesn't match. Validating resolvers will refuse to resolve the domain (`SERVFAIL`).
+- **Indeterminate:** Upstream timeouts prevented the validator from finishing every link. Try running the check again.
+
+To verify locally from your terminal, run `delv example.com A +rtrace` or `dig +dnssec example.com DS`.
+
+## What to check next
+
+If validation failed after a registrar change, compare parent and child delegation in our [Nameserver Delegation Checker](/nameserver-checker). To follow the raw referral path without validation, open [DNS Trace Explorer](/dns-trace).

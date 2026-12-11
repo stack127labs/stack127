@@ -530,3 +530,108 @@ export function SplitBars({
     </figure>
   );
 }
+
+export type WaterfallBarItem = {
+  /** Optional stable React key when two steps share a label. */
+  id?: string;
+  /** Full name of the step, read by screen readers. */
+  label: string;
+  /** Short label under the bar. Defaults to `label`. */
+  tick?: string;
+  /** Positive delta, negative delta, or full value for a total bar. */
+  value: number;
+  /** Formatted label drawn above the bar, e.g. "$50.0K", "+$8.5K", "-$2.4K". */
+  display: string;
+  /** "total" starts from zero (Start / End); "positive" steps up; "negative" steps down. */
+  kind: "total" | "positive" | "negative";
+  /** Highlights the final total bar in accent color. */
+  highlight?: boolean;
+};
+
+/**
+ * Floating bridge bars drawn in pure HTML: Start -> additions -> reductions -> End.
+ * Every bar is also readable as plain text for screen readers and search engines.
+ */
+export function WaterfallBars({
+  label,
+  items,
+  height = 124,
+  className,
+}: {
+  label: string;
+  items: WaterfallBarItem[];
+  height?: number;
+  className?: string;
+}) {
+  let running = 0;
+  const computed = items.map((item) => {
+    if (item.kind === "total") {
+      running = item.value;
+      return { item, low: Math.min(0, item.value), high: Math.max(0, item.value) };
+    }
+    const start = running;
+    const end = running + item.value;
+    running = end;
+    return { item, low: Math.min(start, end), high: Math.max(start, end) };
+  });
+
+  const minVal = Math.min(0, ...computed.map((entry) => entry.low));
+  const maxVal = Math.max(1, ...computed.map((entry) => entry.high));
+  const span = Math.max(1, maxVal - minVal);
+  const toPx = (v: number) => ((v - minVal) / span) * height;
+
+  const barColor = (item: WaterfallBarItem) => {
+    if (item.kind === "total") return item.highlight ? "bg-accent-text" : "bg-(--data-3)";
+    if (item.kind === "positive") return "bg-success";
+    return "bg-danger";
+  };
+
+  const labelTone = (item: WaterfallBarItem) => {
+    if (item.kind === "total") return item.highlight ? "text-accent-text font-semibold" : "text-fg";
+    if (item.kind === "positive") return "text-success";
+    return "text-danger";
+  };
+
+  return (
+    <figure className={cx("m-0", className)}>
+      <figcaption className="sr-only">{label}</figcaption>
+      <ol className="flex items-end gap-2">
+        {computed.map(({ item, low, high }, index) => {
+          const bottom = toPx(low);
+          const barHeight = Math.max(3, toPx(high) - bottom);
+          return (
+            <li
+              className="flex min-w-0 flex-1 flex-col items-center gap-1"
+              key={item.id ?? `${item.label}-${index}`}
+            >
+              <span className="sr-only">
+                {item.label}: {item.display}
+              </span>
+              <span aria-hidden className="relative w-full" style={{ height: height + 20 }}>
+                <span
+                  className={cx(
+                    "tabular absolute inset-x-0 text-center font-mono text-[0.6875rem] whitespace-nowrap",
+                    labelTone(item),
+                  )}
+                  style={{ bottom: bottom + barHeight + 4 }}
+                >
+                  {item.display}
+                </span>
+                <span
+                  className={cx("absolute inset-x-1 rounded-[3px]", barColor(item))}
+                  style={{ bottom, height: barHeight }}
+                />
+              </span>
+              <span
+                aria-hidden
+                className="w-full truncate border-t border-line pt-1 text-center font-mono text-[0.6875rem] text-faint"
+              >
+                {item.tick ?? item.label}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </figure>
+  );
+}

@@ -1,0 +1,24 @@
+## How we check DNS propagation
+
+DNS changes don't push out globally like a file sync. First, your DNS host updates the **authoritative nameservers** for your domain. After that, each public resolver only picks up the change once its old cached copy expires.
+
+When you run a check here, we query your domain's authoritative nameservers directly to establish the real source of truth, then compare that answer side by side against **7 major public resolvers**: Cloudflare, Google Public DNS, Quad9, OpenDNS, AdGuard DNS, Control D, and Yandex DNS. If you also enter an **Expected value**, we check both authoritative servers and public resolvers against that target.
+
+## Why do some resolvers still show the old answer?
+
+Every DNS record carries a **TTL** (Time to Live) in seconds. If your old `A` or `MX` record had a 3,600-second TTL, a resolver that cached it ten minutes before your edit can keep serving the old value for another 50 minutes — even though your authoritative server already publishes the new record.
+
+The **Cache clears in** readout uses the highest remaining TTL reported by any cached resolver, giving you a real upper bound on when those public caches should refresh.
+
+## What Source, Match, Cached, and No reply mean
+
+- **Source:** Your authoritative nameservers — the ground truth that public resolvers eventually copy.
+- **Match:** The public resolver returned the exact same answer set as your authoritative server.
+- **Cached:** The resolver returned a different (usually older) record set whose TTL hasn't expired yet.
+- **No reply:** That resolver timed out or returned a network error during this check. Click **Recheck** to test again.
+
+Keep in mind that your local ISP or corporate router keeps its own cache separate from these 7 public resolvers. You can compare locally with `dig @1.1.1.1 example.com A` versus `dig @8.8.8.8 example.com A`.
+
+## What to check next
+
+If your authoritative nameservers themselves disagree with each other, check whether zone serial numbers are out of sync in our [SOA Consistency Checker](/soa-checker). If you recently switched DNS providers, verify parent-vs-child delegation in [Nameserver Delegation Checker](/nameserver-checker).

@@ -56,6 +56,20 @@ export const sectionBars: Record<string, SectionBar> = {
       { label: "Revenue", href: "/ad-revenue-calculator" },
     ],
   },
+  // The seven live DNS lookup and diagnostics tools.
+  dns: {
+    label: "DNS tools",
+    href: "/dns-lookup",
+    links: [
+      { label: "Lookup", href: "/dns-lookup" },
+      { label: "Trace", href: "/dns-trace" },
+      { label: "Propagation", href: "/dns-change-checker" },
+      { label: "DNSSEC", href: "/dnssec-checker" },
+      { label: "Nameservers", href: "/nameserver-checker" },
+      { label: "SOA", href: "/soa-checker" },
+      { label: "CAA", href: "/caa-checker" },
+    ],
+  },
 };
 
 /* ---- matching ---- */

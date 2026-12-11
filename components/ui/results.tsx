@@ -14,6 +14,43 @@ const badgeTones: Record<BadgeTone, string> = {
   danger: "border-danger/40 text-danger",
 };
 
+const dotTones: Record<BadgeTone, string> = {
+  neutral: "bg-faint",
+  accent: "bg-accent-text",
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-danger",
+};
+
+/** A quiet 6px status dot and short label, for tables and summary lines instead of boxed pills. */
+export function StatusDot({
+  tone = "neutral",
+  muted,
+  children,
+  className,
+}: {
+  tone?: BadgeTone;
+  muted?: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cx(
+        "inline-flex items-start gap-1.5 text-sm leading-snug",
+        muted ? "text-muted" : "text-fg",
+        className,
+      )}
+    >
+      <span
+        aria-hidden
+        className={cx("mt-[0.42rem] size-1.5 shrink-0 rounded-full", dotTones[tone])}
+      />
+      <span className="min-w-0">{children}</span>
+    </span>
+  );
+}
+
 /** A short status word: Pass, Fail, New, Beta. One or two words only. */
 export function Badge({
   tone = "neutral",
