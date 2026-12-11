@@ -62,22 +62,22 @@ How to use it:
 
 | Page                       | Address                                                           | Pages | State   | Working | Done |
 | -------------------------- | ----------------------------------------------------------------- | ----- | ------- | ------- | ---- |
-| Self-hosting for beginners | `/self-hosting-for-beginners`                                     | 1     | Indexed | [x]     | [ ]  |
-| Remote access              | `/self-hosting-for-beginners/access-apps-remotely-with-tailscale` | 1     | Indexed | [x]     | [ ]  |
-| Access at home             | `/self-hosting-for-beginners/access-apps-safely-at-home`          | 1     | Indexed | [x]     | [ ]  |
-| Backups                    | `/self-hosting-for-beginners/backups-before-serious-apps`         | 1     | Indexed | [x]     | [ ]  |
-| The basic setup            | `/self-hosting-for-beginners/basic-setup`                         | 1     | Indexed | [x]     | [ ]  |
-| Best first apps            | `/self-hosting-for-beginners/best-first-apps`                     | 1     | Indexed | [x]     | [ ]  |
-| Full walkthrough           | `/self-hosting-for-beginners/full-walkthrough`                    | 1     | Indexed | [x]     | [ ]  |
-| Meet Docker                | `/self-hosting-for-beginners/install-docker`                      | 1     | Indexed | [x]     | [ ]  |
-| Install first app          | `/self-hosting-for-beginners/install-your-first-app`              | 1     | Indexed | [x]     | [ ]  |
-| Install the OS             | `/self-hosting-for-beginners/install-your-os`                     | 1     | Indexed | [x]     | [ ]  |
-| Linux + SSH                | `/self-hosting-for-beginners/linux-ssh-basics`                    | 1     | Indexed | [x]     | [ ]  |
-| Pick a server              | `/self-hosting-for-beginners/pick-your-first-server`              | 1     | Indexed | [x]     | [ ]  |
-| Pick an OS                 | `/self-hosting-for-beginners/pick-your-operating-system`          | 1     | Indexed | [x]     | [ ]  |
-| Storage & volumes          | `/self-hosting-for-beginners/storage-and-volumes`                 | 1     | Indexed | [x]     | [ ]  |
-| Docker Compose             | `/self-hosting-for-beginners/understand-docker-compose`           | 1     | Indexed | [x]     | [ ]  |
-| What I host                | `/self-hosting-for-beginners/what-you-can-host`                   | 1     | Indexed | [x]     | [ ]  |
+| Self-hosting for beginners | `/self-hosting-for-beginners`                                     | 1     | Indexed | [x]     | [x]  |
+| Remote access              | `/self-hosting-for-beginners/access-apps-remotely-with-tailscale` | 1     | Indexed | [x]     | [x]  |
+| Access at home             | `/self-hosting-for-beginners/access-apps-safely-at-home`          | 1     | Indexed | [x]     | [x]  |
+| Backups                    | `/self-hosting-for-beginners/backups-before-serious-apps`         | 1     | Indexed | [x]     | [x]  |
+| The basic setup            | `/self-hosting-for-beginners/basic-setup`                         | 1     | Indexed | [x]     | [x]  |
+| Best first apps            | `/self-hosting-for-beginners/best-first-apps`                     | 1     | Indexed | [x]     | [x]  |
+| Full walkthrough           | `/self-hosting-for-beginners/full-walkthrough`                    | 1     | Indexed | [x]     | [x]  |
+| Meet Docker                | `/self-hosting-for-beginners/install-docker`                      | 1     | Indexed | [x]     | [x]  |
+| Install first app          | `/self-hosting-for-beginners/install-your-first-app`              | 1     | Indexed | [x]     | [x]  |
+| Install the OS             | `/self-hosting-for-beginners/install-your-os`                     | 1     | Indexed | [x]     | [x]  |
+| Linux + SSH                | `/self-hosting-for-beginners/linux-ssh-basics`                    | 1     | Indexed | [x]     | [x]  |
+| Pick a server              | `/self-hosting-for-beginners/pick-your-first-server`              | 1     | Indexed | [x]     | [x]  |
+| Pick an OS                 | `/self-hosting-for-beginners/pick-your-operating-system`          | 1     | Indexed | [x]     | [x]  |
+| Storage & volumes          | `/self-hosting-for-beginners/storage-and-volumes`                 | 1     | Indexed | [x]     | [x]  |
+| Docker Compose             | `/self-hosting-for-beginners/understand-docker-compose`           | 1     | Indexed | [x]     | [x]  |
+| What I host                | `/self-hosting-for-beginners/what-you-can-host`                   | 1     | Indexed | [x]     | [x]  |
 
 ## Tools
 
