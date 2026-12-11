@@ -1,0 +1,18 @@
+## How Punycode and IDN conversion work
+
+The core DNS protocol only understands a limited set of ASCII characters: `a–z`, `0–9`, and hyphens. **Punycode** (RFC 3492) solves that by encoding non-ASCII domain labels into ASCII strings prefixed with `xn--`—for example, `münchen.de` becomes `xn--mnchen-3ya.de`.
+
+Type into either input box above to convert live in both directions:
+
+- **Unicode (IDN) → ASCII (Punycode):** Applies **UTS-46** non-transitional normalization (preserving deviation characters like `ß` the same way modern browsers and registries do) and encodes every non-ASCII label.
+- **ASCII (`xn--`) → Unicode:** Decodes each `xn--` label, verifies that re-encoding produces the exact same canonical A-label, and checks decoded codepoints against UTS-46 rules so malformed or disguised Punycode never slips through.
+
+## How we spot mixed-script homograph spoofs
+
+Attackers sometimes register lookalike domains by swapping a single Latin letter for an identical-looking character from Cyrillic or Greek—for example, replacing Latin `a` (`U+0061`) with Cyrillic `а` (`U+0430`) in `pаypal.com` (`xn--pypal-4ve.com`).
+
+Whenever a label mixes **Latin** with another script (such as Cyrillic or Greek), we immediately flag **Homograph risk: Mixed script** and list every non-ASCII or mixed-script character alongside its Unicode codepoint, official character name, and script block so you can spot the spoofed letter at a glance.
+
+## When to use the ASCII `xn--` form
+
+Browsers display valid single-script IDNs in Unicode automatically, while **DNS zone files, TLS/SSL certificate requests (CSRs), server configs (NGINX / Caddy), and CAA records** require the ASCII `xn--` form. Copy the Punycode output directly when configuring records in [DNS Lookup](/dns-lookup) or [CAA Policy Checker](/caa-checker).

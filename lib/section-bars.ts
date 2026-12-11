@@ -70,6 +70,23 @@ export const sectionBars: Record<string, SectionBar> = {
       { label: "CAA", href: "/caa-checker" },
     ],
   },
+  // The ten live RDAP, WHOIS, availability, transfer, and IDN domain tools.
+  domain: {
+    label: "Domain tools",
+    href: "/domain-lookup",
+    links: [
+      { label: "Lookup", href: "/domain-lookup" },
+      { label: "Availability", href: "/domain-availability" },
+      { label: "Multi-TLD", href: "/multi-tld-availability" },
+      { label: "Registrar", href: "/domain-registrar" },
+      { label: "Age", href: "/domain-age" },
+      { label: "Expiry", href: "/domain-expiry" },
+      { label: "Registrant", href: "/domain-owner" },
+      { label: "Report", href: "/domain-report" },
+      { label: "Transfer", href: "/transfer-readiness" },
+      { label: "Punycode", href: "/punycode-converter" },
+    ],
+  },
 };
 
 /* ---- matching ---- */

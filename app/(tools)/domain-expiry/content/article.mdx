@@ -1,0 +1,20 @@
+## How we check domain expiration and drop windows
+
+We read the authoritative **registry expiration date** straight from the TLD's live RDAP or WHOIS service and calculate the exact days remaining in UTC. If your registrar also publishes a separate registrar-side expiry timestamp, we keep both visible so you never miss a mismatch between what your registrar dashboard shows and what the TLD registry enforces.
+
+You can also click **Download .ics** to save a calendar reminder set **30 days before expiration**—giving you plenty of lead time to verify auto-renew and the card on file.
+
+## What happens after a domain expires?
+
+A generic top-level domain (like `.com`, `.net`, `.org`, `.dev`, or `.app`) does not immediately become available for someone else to register on the day it expires. Under ICANN's Expired Registration Recovery Policy, most gTLDs move through four stages:
+
+- **Active registration:** Normal operation through the registry expiration date.
+- **Renewal grace period (~0–45 days, typically 30 days):** Your site may stop resolving or show a parking page, but you can still renew at standard registrar pricing.
+- **Redemption grace period (30 days):** The registry marks the domain `redemptionPeriod`. Restoring it is still possible through your registrar, though registries charge a higher redemption recovery fee.
+- **Pending delete (5 days) → Drop:** Once `pendingDelete` starts, the domain can no longer be renewed or restored. After five days it drops back into the public pool.
+
+## Why country-code TLDs follow different timelines
+
+Country-code extensions (like `.uk`, `.de`, `.ca`, or `.fr`) are governed by their local national registries rather than ICANN's gTLD rules. Some drop faster, some use a 90-day suspension window, and a few do not publish expiry dates publicly at all. For non-gTLD extensions, treat the post-expiry phases shown below as approximate benchmarks and confirm exact rules with your registrar.
+
+If you are planning to move registrars before renewing, run a quick check in our [Domain Transfer Readiness](/transfer-readiness) tool—transfers close to expiry carry extra risk.

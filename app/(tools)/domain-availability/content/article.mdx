@@ -1,0 +1,21 @@
+## How we check domain availability
+
+Most domain search boxes run through a registrar affiliate catalog, which caches results aggressively and pushes upsells before showing what the registry actually knows. Here, we query the TLD's authoritative **RDAP** (Registration Data Access Protocol) server directly—or its reviewed **WHOIS** server when a registry does not publish RDAP—and report the raw status back to you.
+
+Alongside the exact domain you type, we also check five sibling extensions (`.com`, `.dev`, `.io`, `.app`, `.org`, and `.net`) in parallel. If your first choice is already registered, you immediately see which nearby extensions are open without running a second search.
+
+## Why "Available" still needs a quick registrar check
+
+An HTTP `404` from RDAP or a verified not-found response from WHOIS proves one specific thing: **no active registration record exists in the registry right now**. That does not always mean you can buy the name at standard renewal pricing.
+
+Registries hold back three categories of unregistered names that only appear once you check out at a registrar:
+
+- **Registry reserved names:** Words held by ICANN policy, registry operators, or government rules (especially common on country-code TLDs).
+- **Registry premium tiers:** Short or high-demand names that have no owner yet but carry a higher first-year or annual fee set by the registry.
+- **Pending drops or defensive blocks:** Names blocked through brand protection programs (such as DPML or AdultBlock) or mid-release after deletion.
+
+## What to do when a domain is already taken
+
+When a domain returns **Registered**, we show the registry source, current registrar, and expiry date right next to the verdict so you know whether it is an active business or an aging registration. From there, click **WHOIS** on any row in the sibling table to open the full registration record in our [Domain Registration Lookup](/domain-lookup), or jump to the [Multi-TLD Availability Checker](/multi-tld-availability) to scan up to 12 extensions at once.
+
+If a registry temporarily throttles or refuses a query, we show **Couldn't verify** rather than guessing available—so you never waste time planning a brand around a false green result.

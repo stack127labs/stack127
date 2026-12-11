@@ -1,0 +1,21 @@
+## How we check multiple extensions at once
+
+Picking a brand or project name usually means checking the same word across `.com`, `.dev`, `.io`, `.app`, and country extensions one by one. Here, you enter a single bare name (like `stackpulse` without an ending), choose up to **12 extensions** from our curated bundles or add custom TLDs, and we query each TLD's authoritative RDAP or WHOIS registry directly in parallel.
+
+Every extension settles on its own and shows its own source host. If one registry rate-limits or times out while the others succeed, we mark only that row as **Retry**—never as available—so you can trust every green result in the table.
+
+## Choosing between Core, Tech, and Country bundles
+
+We group popular, verified registries into three quick presets:
+
+- **Core:** `.com`, `.net`, `.org`, `.co` — the broadest commercial and community defaults.
+- **Tech:** `.dev`, `.app`, `.ai`, `.io` — popular for developer tools, SaaS products, and AI projects (note that `.dev` and `.app` require HTTPS via HSTS preload).
+- **Country:** `.uk`, `.de`, `.ca`, `.fr` — major country-code extensions backed by live public RDAP endpoints.
+
+You can combine presets or type extra comma-separated endings like `.me, .sh, .xyz` into the **Extra TLDs** box, up to 12 total endings per run.
+
+## Checking who owns a taken extension
+
+Switch on **Available only** in the sidebar to focus strictly on open domains, or keep all rows visible to inspect who already owns the name. Every **Taken** row shows the registrar when the registry publishes it, plus a direct **WHOIS →** link to inspect full registration dates, status locks, and nameservers in our [Domain Registration Lookup](/domain-lookup).
+
+Remember that an **Available** row means no active registration exists in the registry right now—it can still be registry-reserved or premium-priced at checkout.

@@ -4,7 +4,15 @@
 // Only sections whose pages exist here are listed. Add a section when its
 // pages move over from stack127, at the same address it has there.
 
-import { FlaskConical, Globe, House, Info, Network, type SketchIcon } from "@/components/icons";
+import {
+  Bookmark,
+  FlaskConical,
+  Globe,
+  House,
+  Info,
+  Network,
+  type SketchIcon,
+} from "@/components/icons";
 
 export type NavItem = {
   href: string;
@@ -42,6 +50,22 @@ export const mainNav: NavItem[] = [
       "/nameserver-checker",
       "/soa-checker",
       "/caa-checker",
+    ],
+  },
+  {
+    href: "/domain-lookup",
+    label: "Domain tools",
+    icon: Bookmark,
+    also: [
+      "/domain-availability",
+      "/multi-tld-availability",
+      "/domain-registrar",
+      "/domain-age",
+      "/domain-expiry",
+      "/domain-owner",
+      "/domain-report",
+      "/transfer-readiness",
+      "/punycode-converter",
     ],
   },
   { href: "/labs", label: "Labs", icon: FlaskConical },

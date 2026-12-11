@@ -16,7 +16,12 @@ export type SearchEntry = {
 /** The entries that need no data. */
 export const searchIndex: SearchEntry[] = [
   ...allNav
-    .filter((item) => item.href !== "/ad-networks" && item.href !== "/dns-lookup")
+    .filter(
+      (item) =>
+        item.href !== "/ad-networks" &&
+        item.href !== "/dns-lookup" &&
+        item.href !== "/domain-lookup",
+    )
     .map((item) => ({ title: item.label, href: item.href, kind: "Section" })),
   {
     title: "Ad networks",
@@ -65,6 +70,66 @@ export const searchIndex: SearchEntry[] = [
     href: "/caa-checker",
     kind: "Tool",
     keywords: "caa ssl tls certificate authority letsencrypt digicert issuewild iodef generator",
+  },
+  {
+    title: "Domain Registration Lookup",
+    href: "/domain-lookup",
+    kind: "Tool",
+    keywords: "whois rdap domain registration epp status codes nameservers registrar",
+  },
+  {
+    title: "Domain Availability Checker",
+    href: "/domain-availability",
+    kind: "Tool",
+    keywords: "domain available taken check rdap whois sibling tlds com dev io app",
+  },
+  {
+    title: "Multi-TLD Availability",
+    href: "/multi-tld-availability",
+    kind: "Tool",
+    keywords: "bulk tld availability brand domain checker extensions com dev io ai app",
+  },
+  {
+    title: "Registrar Lookup",
+    href: "/domain-registrar",
+    kind: "Tool",
+    keywords: "registrar iana id abuse contact email phone whois rdap cloudflare godaddy",
+  },
+  {
+    title: "Domain Age Checker",
+    href: "/domain-age",
+    kind: "Tool",
+    keywords: "domain age creation date registered history compare rdap whois",
+  },
+  {
+    title: "Domain Expiry Checker",
+    href: "/domain-expiry",
+    kind: "Tool",
+    keywords: "domain expiry expiration renewal grace period redemption pending delete ics",
+  },
+  {
+    title: "Domain Registrant Lookup",
+    href: "/domain-owner",
+    kind: "Tool",
+    keywords: "domain owner registrant privacy proxy gdpr redacted rfc 9537 contact",
+  },
+  {
+    title: "Domain Registration Report",
+    href: "/domain-report",
+    kind: "Tool",
+    keywords: "domain audit report dossier registration delegation dnssec markdown export",
+  },
+  {
+    title: "Domain Transfer Readiness",
+    href: "/transfer-readiness",
+    kind: "Tool",
+    keywords: "domain transfer lock icann 60 day auth code epp clientTransferProhibited dnssec",
+  },
+  {
+    title: "Punycode & IDN Converter",
+    href: "/punycode-converter",
+    kind: "Tool",
+    keywords: "punycode idn xn-- unicode ascii uts-46 homograph spoof mixed script",
   },
 ];
 

@@ -1,0 +1,17 @@
+## Why we check registration and live DNS side by side
+
+Most domain issues hide in the gap between two separate systems: what the **TLD registry** holds in its registration database (RDAP/WHOIS) and what the **live DNS servers** actually answer. A WHOIS tool alone cannot tell you that your authoritative nameservers drifted out of sync, and a basic DNS lookup alone will not warn you about an upcoming expiry or a `serverHold` flag.
+
+This report runs both engines in parallel against the live internet and compares them directly, surfacing mismatches and risk flags without inventing an arbitrary letter grade or score.
+
+## What the combined audit compares
+
+- **Registry vs live zone nameservers:** Flags immediately when the nameservers stored at the registry disagree with what the authoritative zone itself publishes—the #1 cause of intermittent lookups after a DNS migration.
+- **Parent delegation vs registry:** Checks that the TLD parent servers hand out the exact nameserver set listed on the registration record.
+- **Registry holds and expiry buffer:** Catches `clientHold` / `serverHold` (which take a registered domain offline) and highlights domains within 30 days of expiration.
+- **DNSSEC delegation flag:** Shows whether a DS record is published at the registry and links straight to our [DNSSEC Chain Checker](/dnssec-checker) for full cryptographic validation.
+- **Authoritative reachability:** Verifies UDP/TCP reachability and glue consistency via our [Nameserver Delegation Checker](/nameserver-checker).
+
+## Exporting a Markdown audit
+
+Click **Copy MD** (or open the **Export** tab) to grab a clean Markdown dossier containing the registrar, key dates, EPP locks, nameservers, and every finding with evidence—ready to paste into a GitHub issue, client handoff doc, or domain acquisition checklist.

@@ -1,0 +1,19 @@
+## How we calculate exact domain age
+
+We pull the domain's authoritative `registration` event straight from its TLD registry over live **RDAP** (or reviewed **WHOIS** when a registry does not serve RDAP) and calculate the elapsed time in UTC years, months, and total calendar days.
+
+If you enter a second hostname in the optional **Compare** box, we query both domains in parallel and show a direct side-by-side age comparison with the exact day difference. That makes it easy to benchmark a domain you are considering buying against a competitor or an existing brand.
+
+## Why creation dates can reset or disappear
+
+A domain's creation date reflects the start of its **current unbroken registration**, not necessarily the first year a site ever existed at that name:
+
+- **Expired and re-registered domains:** If a domain dropped after expiration and someone else registered it later, the registry resets the creation date to the new registration day.
+- **Registry policy differences:** A handful of country-code registries (such as `.de` or `.eu`) do not publish a public creation date at all. When that happens, we show **Not published** instead of inventing an estimate.
+- **Last updated vs creation:** The `last changed` timestamp moves whenever nameservers, contacts, or renewals are updated—it does not change the underlying registration age.
+
+## When domain age actually matters
+
+Domain age is most useful for **domain due diligence** and **ICANN transfer planning**. Newly registered gTLD domains carry a mandatory **60-day transfer lock** before they can move to another registrar (you can verify all transfer blockers in our [Domain Transfer Readiness](/transfer-readiness) tool).
+
+For website trust or buying an aged domain, remember that search engines evaluate a site's live history and content, not the RDAP date alone—a domain registered in 1998 that sat parked or changed ownership still starts fresh once rebuilt.

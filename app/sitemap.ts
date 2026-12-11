@@ -31,6 +31,16 @@ async function movedSlugs() {
     "nameserver-checker",
     "soa-checker",
     "caa-checker",
+    "domain-lookup",
+    "domain-availability",
+    "multi-tld-availability",
+    "domain-registrar",
+    "domain-age",
+    "domain-expiry",
+    "domain-owner",
+    "domain-report",
+    "transfer-readiness",
+    "punycode-converter",
   ];
 }
 

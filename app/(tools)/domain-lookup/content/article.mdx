@@ -1,0 +1,19 @@
+## How we look up a domain's registration record
+
+Legacy WHOIS returns unstructured plain text that changes format from one registry to the next. Today, ICANN registries publish structured JSON over **RDAP** (Registration Data Access Protocol). When you search a domain here, we resolve its TLD against the IANA RDAP bootstrap registry, query the authoritative registry directly, and follow the registrar's RDAP URL when available so you get both registry and registrar details in one view.
+
+For extensions that still publish registration data only over port 43 **WHOIS**, we fall back to our reviewed WHOIS parser rather than failing or guessing fields.
+
+## How to read EPP status codes
+
+Raw registry output lists camel-case flags like `clientTransferProhibited` or `serverHold`. We decode every flag automatically into plain English in the **EPP status** tab:
+
+- **Normal locks (`clientTransferProhibited`, `clientDeleteProhibited`):** Standard safety locks enabled by your registrar to stop unauthorized transfers or accidental deletion.
+- **Registry locks (`serverTransferProhibited`, `serverUpdateProhibited`):** Set by the TLD registry itself—often during disputes or enterprise security locks—and cannot be turned off from a normal registrar dashboard.
+- **DNS holds (`clientHold`, `serverHold`):** The domain is still registered, but the registry has stopped publishing it in DNS, taking the site and email offline immediately.
+
+## Why some dates or contacts are missing
+
+Registries differ on what they publish publicly. Many country-code registries omit transfer timestamps or hide registrant names under GDPR and privacy-proxy rules. When a registrar publishes an **RFC 9537 redaction block**, we show which fields were intentionally redacted rather than leaving an unexplained blank row.
+
+From any lookup, you can jump straight to our [Nameserver Delegation Checker](/nameserver-checker), [DNSSEC Chain Checker](/dnssec-checker), or [Domain Transfer Readiness](/transfer-readiness) tool with the same domain pre-filled.

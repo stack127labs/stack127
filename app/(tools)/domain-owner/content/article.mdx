@@ -1,0 +1,22 @@
+## How we inspect domain registrant visibility
+
+Most WHOIS tools dump raw lines full of `REDACTED FOR PRIVACY` and leave you wondering whether the owner is a real company, a proxy service, or completely hidden by registry policy. Here, we query the domain's live **RDAP** (both registry and registrar hops) or reviewed **WHOIS** record and classify registrant visibility cleanly into **Public**, **Privacy protected**, or **Not published**.
+
+When a registrar includes an **RFC 9537 redaction block**, we show exactly which fields were removed or replaced instead of presenting misleading placeholders.
+
+## Why most domain owners are hidden today
+
+Since ICANN's Temporary Specification and GDPR took effect in 2018, registrars stopped publishing personal registrant names, street addresses, and personal emails in public WHOIS and RDAP responses by default. Today you will typically see one of three states:
+
+- **Public organization:** Large companies, universities, and government domains often still publish an organization name and state/country (for example, `Google LLC · US`).
+- **Privacy protected / GDPR redacted:** Personal details are stripped at the registrar or replaced with a privacy-proxy entity, leaving only the country/state and registrar identity visible.
+- **Registry-omitted:** Some country-code registries omit registrant entities entirely for individual registrations.
+
+## How to contact the owner of a privacy-protected domain
+
+Even when a registrant's name and email are redacted, ICANN requires accredited registrars to provide a **working contact path**:
+
+- **Registrar web contact form or relay address:** Shown in the **Contact form** row whenever published in RDAP—messages submitted there forward directly to the owner without exposing their inbox.
+- **Registrar abuse email:** Use the verified abuse address (with one-click copy) for phishing, malware, trademark, or legal notices.
+
+For full registrar details and IANA IDs, open [Domain Registrar Lookup](/domain-registrar), or inspect every raw RDAP entity in [Domain Registration Lookup](/domain-lookup).

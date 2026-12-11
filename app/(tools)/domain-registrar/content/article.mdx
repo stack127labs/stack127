@@ -1,0 +1,19 @@
+## How we find a domain's sponsoring registrar
+
+Every registered domain has two separate organizations behind it: the **TLD registry** (which runs the extension, like Verisign for `.com`) and the **sponsoring registrar** (the company where the domain is actually managed and billed, like Cloudflare, Porkbun, Namecheap, or GoDaddy).
+
+When you run a lookup here, we query the TLD registry first via live **RDAP** (or reviewed **WHOIS** when a registry only serves WHOIS) to identify the sponsoring registrar and its **IANA Registrar ID**. If the registry points to a registrar-hosted RDAP endpoint, we follow that second hop automatically so we can pull verified abuse email addresses, phone numbers, and registrar-side expiry details.
+
+## Why the registrar is not always the DNS or web host
+
+Checking the registrar answers *where the domain is renewed and locked*, not where the website or email lives. A domain can be registered at Porkbun, use Cloudflare for authoritative DNS, point its web traffic to Vercel, and send mail through Google Workspace.
+
+- **For domain renewals, transfer locks, or phishing/brand abuse complaints:** contact the **sponsoring registrar** shown here.
+- **For hosting or IP-level takedowns:** look up where the site actually resolves in our [DNS Lookup](/dns-lookup) tool.
+- **When you want to move the domain:** check our [Domain Transfer Readiness](/transfer-readiness) tool to spot locks and 60-day waiting periods first.
+
+## What the IANA ID and abuse contact mean
+
+The **IANA ID** is the unique number ICANN assigns to every accredited registrar (for example, `1910` for Cloudflare or `146` for GoDaddy). Checking the IANA ID prevents confusion when a reseller uses a brand name that differs from the underlying accredited registrar.
+
+For abuse reports, ICANN requires accredited gTLD registrars to publish a monitored **abuse email and phone number** in RDAP. When present, you can copy either directly from the right column without digging through raw JSON.

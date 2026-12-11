@@ -1,0 +1,21 @@
+## How we check if a domain is ready to transfer
+
+Moving a domain to a new registrar fails most often because of a hidden lock or a missed DNS step that causes downtime. When you run a check here, we pull the domain's live **RDAP** (or reviewed **WHOIS**) registration record and test every publicly visible transfer condition against the **ICANN Transfer Policy currently in force**.
+
+Every check reports one of four honest states—**Blocked**, **Review**, **Pass**, or **Unknown**—so blockers float straight to the top of the table and anything we cannot see publicly stays clearly marked as unknown.
+
+## What stops a registrar transfer?
+
+- **Registrar transfer lock (`clientTransferProhibited`):** Enabled by default at almost every registrar. You can toggle it off yourself in your registrar dashboard right before requesting your EPP / Auth code.
+- **Registry lock (`serverTransferProhibited`) or holds:** Placed by the TLD registry for security locks or disputes. Only your current registrar can explain or lift it.
+- **New-registration or post-transfer lock:** ICANN gTLD policy enforces a waiting period after initial registration or a previous registrar transfer. Country-code extensions (like `.uk` or `.de`) follow their national registry's own transfer process instead.
+- **Redemption or pending delete:** Once a domain drops into `redemptionPeriod` or `pendingDelete`, transfers are blocked until the domain is restored at the current registrar (if still possible).
+
+## Why we flag DNSSEC and DNS hosting before you move
+
+Two mistakes break live websites during an otherwise successful registrar transfer:
+
+1. **Active DNSSEC DS records:** If you switch DNS providers at the same time as your registrar without coordinating the `DS` record on both sides, validating resolvers will immediately fail to resolve your site. Inspect your chain in [DNSSEC Chain Checker](/dnssec-checker) first.
+2. **Registrar-hosted DNS:** A transfer moves billing and registration, not DNS zone files. If your old registrar also hosts your DNS records, copy the zone to an external DNS host before initiating the move.
+
+For private account requirements—like generating the Auth code, verifying the registrant email, and clearing unpaid balances—expand the **Checks only your registrar account can verify** note right below the table.
