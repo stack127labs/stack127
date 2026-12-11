@@ -1,0 +1,21 @@
+## How do we estimate RAID rebuild time and read error risk?
+
+A rebuild has to read every surviving block that feeds the new drive. For RAID 5 that is every other member, so a 6 × 16 TB array reads 80 TB. RAID 6 reads one drive less, and RAID 1 and RAID 10 only read the mirror partner. We divide that data by your rebuild speed to get the copy time, then add the hours you wait for a replacement disk. That total is your degraded window: the time the array runs with less protection than you planned.
+
+For read errors we use the drive's spec-sheet URE rate. A rate of 1 in 10¹⁵ bits means one unrecoverable read error is expected every 125 TB read. We turn the data read into an expected error count (λ) and use a Poisson model to get the chance of at least one error.
+
+## Why does the URE chance look so scary on big RAID 5 arrays?
+
+Because RAID 5 has nothing left to fix an error with once a drive is gone. Any single read error during the rebuild means a lost block, and on many controllers a failed rebuild. RAID 6 still has one parity left, so it only fails when two errors land in the same rebuild. That is why the RAID 6 line shows a much lower fatal number on the same drives.
+
+Spec-sheet URE rates are worst-case promises, not measurements. Real drives usually beat them, so treat the percentage as a ceiling, not a forecast. The trend is what matters: bigger drives and wider RAID 5 arrays push the number up fast.
+
+## What the scope and wait fields change
+
+Scope is the share of each drive the rebuild actually reads. Linux md and most hardware RAID read 100%. ZFS resilvers only read allocated blocks, so a pool that is 40% full reads about 40% of each drive. Wait is the time before the new disk is in. A spare on the shelf makes it zero; ordering one online often adds a day or two, and that time counts as exposure too.
+
+The model does not know about controller quirks, background scrubs, or drives failing together from the same batch. Run a regular scrub and check SMART data to see how your drives really behave.
+
+## Where to go next
+
+If your rebuild risk looks high, compare layouts in the [storage layout advisor](/storage-layout-advisor), or check real failure rates for your drive model in the [drive reliability explorer](/drive-reliability).

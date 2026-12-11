@@ -52,6 +52,19 @@ async function movedSlugs() {
     "rsync-filter-tester",
     "self-hosted-app-resource-planner",
     "shortcuts-cheatsheet-generator",
+    "raid-calculator",
+    "zfs-capacity-calculator",
+    "zfs-padding-calculator",
+    "raidz-expansion-planner",
+    "shr-calculator",
+    "unraid-calculator",
+    "snapraid-mergerfs-planner",
+    "ceph-capacity-calculator",
+    "backup-321-calculator",
+    "rebuild-calculator",
+    "drive-reliability",
+    "storage-growth-planner",
+    "storage-layout-advisor",
   ];
 }
 

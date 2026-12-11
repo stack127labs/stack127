@@ -1,0 +1,23 @@
+## What the 3-2-1 rule actually asks for
+
+Three copies of your data, on two different kinds of storage, with one copy somewhere else. Your live data is copy 1. A backup on a local NAS or USB disk is copy 2. A backup off-site, usually cloud storage like Backblaze B2 or a box at a friend's house, is copy 3.
+
+RAID, SHR and Unraid parity don't count as a copy. They keep a pool running when a disk dies. They don't save you from a deleted folder, ransomware or a house fire.
+
+## How we size each backup target
+
+We grow your data by the yearly rate for the whole horizon, because the backup disk you buy today has to hold the data you'll have in three years, not today's.
+
+Then retention. With **full + incremental**, the first backup is a full copy and every other point only stores what changed. 30 points at 5% change is one full copy plus 29 small ones. With **full only**, every point is a full copy, which is why the strip shows how much bigger that gets. Most modern tools (restic, Borg, Kopia, Synology Hyper Backup) work like incrementals with deduplication, so real numbers often land lower.
+
+Headroom goes on top of each target, so you're not buying a disk that's full on day one. The off-site cost is a rough guide at $6 per TB a month, close to what B2 charges.
+
+## Can you restore in time?
+
+Turn on the RPO and RTO check. RPO is how much recent work you can afford to lose, so it passes if you back up at least that often. RTO is how long you can wait to be running again.
+
+We take your data at the end of the horizon and divide by link speed, minus some loss for real-world throughput. A 1 Gbps LAN restore is usually fine. A 100 Mbps cloud restore of a few TB can take days. If off-site fails your RTO, that's normal. It's the copy for disasters, and many providers will ship a drive instead.
+
+## Where to go next
+
+Already running restic? Check your `forget` policy keeps what you think with the [restic retention simulator](/restic-retention-simulator). For the NAS itself, size the pool in the [SHR calculator](/shr-calculator) or the [Unraid calculator](/unraid-calculator).

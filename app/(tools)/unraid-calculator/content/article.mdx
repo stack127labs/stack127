@@ -1,0 +1,23 @@
+## How does Unraid work out usable space?
+
+Unraid's main array is simple maths. Every data disk adds its full size to the array, and parity disks add nothing. So 14, 12, 8 and 8 TB data disks give you 42 TB, whatever parity you pick.
+
+Parity isn't striped like RAID 5. Each parity disk holds one calculation across every data disk at the same position, which is why each parity disk must be at least as large as your largest data disk. Dual parity adds a second, different calculation, so you can lose any two disks and rebuild.
+
+## Why can't I add a bigger data disk?
+
+This is the rule that catches most people. If your parity disk is 14 TB, no data disk can be bigger than 14 TB. Unraid won't let you assign it.
+
+The usual way out is a parity swap. The new, larger disk becomes parity, and the old parity disk moves into the array as a data disk. You end up with more space and a higher ceiling for the next upgrade. Type a size into "Test new disk" and we'll tell you if it fits as-is, or show the exact swap and what the array looks like after it. One click applies it.
+
+With dual parity, both parity disks set the limit. If both are smaller than the new disk, you'll need two upgrades before it fits.
+
+## What these numbers leave out
+
+We work at the array level. We don't subtract XFS, Btrfs or ZFS filesystem overhead, and we don't count cache pools or other pools outside the main array. Sizes here use the TB printed on the drive, so Unraid's GUI may show a slightly lower figure.
+
+Parity protects you from a dead drive. It doesn't protect you from a deleted folder, ransomware or a fire. That needs a real backup.
+
+## Where to go next
+
+Weighing Unraid against Synology? Run the same drives through the [SHR calculator](/shr-calculator). If you want Unraid-style mixed drives on plain Linux, try the [SnapRAID and mergerfs planner](/snapraid-mergerfs-planner).

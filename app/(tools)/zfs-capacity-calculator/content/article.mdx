@@ -1,0 +1,23 @@
+## How do we calculate usable space in a ZFS pool?
+
+We follow the allocation rules in the OpenZFS source, not a simple "drives minus parity" shortcut. For each data vdev we round every drive down to whole sectors for your `ashift`, size the vdev by its smallest member, and then fill it with blocks of your `recordsize` or `volblocksize`.
+
+Each RAIDZ block gets its parity sectors, and then the allocation is rounded up to a multiple of parity + 1 sectors. That rounding is RAIDZ padding. Mirrors skip all of that and simply store a full copy on every member.
+
+After that, OpenZFS keeps back slop space: 1/32 of the pool, capped at 128 GiB, so it can still delete files and run admin commands when the pool is full. What is left is what `zfs list` can actually hand out.
+
+## Why is the 80% number the one to plan around?
+
+ZFS is copy-on-write. Every change is written to new free space before the old block is released. As a pool fills, finding free space gets slower and fragmentation climbs, and past roughly 80% many pools feel it in write speed. That is why TrueNAS and most ZFS guides warn you at 80%.
+
+So we lead with the safe number and show the full 100% figure next to it. You can change the headroom in the advanced options if your workload is mostly read-only archives.
+
+## What do special, SLOG, L2ARC and spare drives add?
+
+None of them add space for your files, and we list them apart for that reason. A special vdev stores metadata and small blocks, and it must be mirrored because losing it loses the pool. A SLOG speeds up sync writes. L2ARC is a read cache. A spare waits to replace a failed drive.
+
+## What this tool cannot see, and what to check next
+
+We model a fresh pool where every block is the size you picked. Real pools mix block sizes, compress data, and keep snapshots, so your live numbers will drift. To check a real pool, compare `zpool list` (raw, including parity) with `zfs list` (usable).
+
+Running VMs on zvols? Small `volblocksize` values can waste far more than you expect on RAIDZ, and the [ZFS padding calculator](/zfs-padding-calculator) shows it sector by sector. Planning to grow later? The [RAIDZ expansion planner](/raidz-expansion-planner) shows what adding one disk really gives you.

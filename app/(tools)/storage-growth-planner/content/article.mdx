@@ -1,0 +1,21 @@
+## How do we forecast when a NAS runs out of space?
+
+We start with the data you have today and grow it by your yearly rate, compounding each year. Then we work out what your array can actually hold. Mirrors keep half the raw space, single parity loses one drive, dual parity loses two. From that usable space we hold back 20%, because pools that sit above roughly 80% full get slow to write, slow to scrub, and leave no room for snapshots or a messy month. The year your data line crosses that safe line is the year you need more drives.
+
+Growth is the input that matters most. 10 TB growing 25% a year is about 30 TB after five years. At 40% it is over 50 TB. If you are not sure, look at how much your pool grew over the last year and use that.
+
+## What does "per usable TB" actually include?
+
+It is every cost you entered over the whole horizon, split across the safe capacity and the months you own it. That means the drives, the enclosure or NAS box, electricity for running it 24/7, and any yearly backup spend. A 6-bay box that costs a lot up front often ends up well under a dollar per TB per month, because the hardware cost is spread over years.
+
+It does not include your time, replacement drives, or upgrades you make halfway through. If a drive dies in year three, add its price to the drive cost to see the effect.
+
+## How is the cloud break-even month worked out?
+
+We charge the cloud rate you entered on the data you actually have each month, growing at your rate. Your own box costs its hardware on day one plus power and backup every month. The break-even month is when the total cloud bill passes the total cost of owning. If it never happens inside your horizon, cloud stays cheaper for that much data, which is common when you store only a few TB.
+
+Remember that a NAS is not a backup. Keeping a second copy somewhere else still costs money, so add it to the backup field for a fair comparison.
+
+## What to check next
+
+Not sure which layout to pick? The [storage layout advisor](/storage-layout-advisor) ranks the options for your drives. Planning big drives with parity? Check the [RAID rebuild calculator](/rebuild-calculator) before you buy.

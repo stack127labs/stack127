@@ -1,0 +1,21 @@
+## How do we rank storage layouts?
+
+We list every layout your drives can build: single disks, a plain stripe, mirrors, striped mirrors, and single, dual or triple parity. Each one gets its usable space and how many failed drives it is guaranteed to survive. Anything below your minimum is dropped. The rest are scored on space efficiency first, then nudged by what you told us about the workload.
+
+VMs and databases do lots of small random reads and writes, so mirrors get a strong boost even though they keep only half the raw space. Bulk storage like media and backups is mostly big sequential files, so parity wins because it keeps more space. General use leans toward dual parity, the safe middle ground for most home servers.
+
+## Why do striped mirrors say "survives 1–3"?
+
+Because it depends on which drives fail. Six drives in three mirror pairs always survive one failure, and can survive three if each failure lands in a different pair. Lose both drives of the same pair and the whole pool is gone. Parity layouts are simpler: RAID 6 or RAIDZ2 survives any two drives, no matter which ones.
+
+That is also why we flag single parity on big drives as a rebuild risk. With 8 TB drives and up, a rebuild reads a lot of data with no protection left, and one read error can stop it. The [RAID rebuild calculator](/rebuild-calculator) shows that risk in numbers.
+
+## What this advisor leaves out
+
+The numbers are the theoretical envelope before filesystem overhead. ZFS also keeps some space for metadata and padding, and it is happiest below about 80% full. With mixed drive sizes, classic RAID and ZFS size every member to the smallest drive, so we show the wasted space. Synology SHR and Unraid handle mixed sizes better, so check those if you are reusing old drives.
+
+Redundancy keeps the pool online when a drive dies. It does not protect you from deleting a folder, ransomware, or a failed power supply taking out every drive at once. Keep a real backup somewhere else.
+
+## Where to go from here
+
+Open the best fit in its specialist calculator for exact numbers on your platform, then plan how long that space lasts with the [storage growth planner](/storage-growth-planner).

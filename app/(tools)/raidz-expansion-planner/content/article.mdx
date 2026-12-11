@@ -1,0 +1,24 @@
+## What happens when you add a disk to a RAIDZ vdev?
+
+Since OpenZFS 2.3 you can grow a RAIDZ vdev one disk at a time with `zpool attach`. ZFS spreads the existing data across the new, wider vdev, and when it finishes you have more free space. The parity level never changes. A RAIDZ1 stays RAIDZ1, even at 10 disks wide.
+
+What does not change is the shape of the blocks already written. A block written on a 4-wide RAIDZ1 keeps its 3 data to 1 parity ratio, even after it moves onto 6 disks. Only new writes use the wider 5 to 1 ratio.
+
+## Why is "Immediate" smaller than "After rewrite"?
+
+That difference is the geometry gap. Old blocks still pay the old, higher parity cost, so they take more room than the same data would on a fresh 6-wide vdev. We count the old blocks at their old cost and the free space at the new cost, and the gap is what you could win back.
+
+The fix is to rewrite the old data. Copying files into a new dataset, or a `zfs send` and `zfs receive` to the same pool, writes them fresh at the new width. Snapshots hold on to the old blocks, so the space only comes back once they are gone too.
+
+If you leave the allocated field empty, we treat the vdev as empty and the gap is zero. Use the `ALLOC` value from `zpool list` for your real numbers. It already includes parity, which is what we need.
+
+## What else should you know before expanding?
+
+- Expansion runs one disk at a time. Each one has to finish before the next starts, and it can take many hours on a full pool.
+- The pool stays online, but expect slower I/O while it runs.
+- `zfs list` may keep reporting free space with the old ratio, so the number you see can look low even after the rewrite. Our figures model real allocation, not that reported value.
+- New disks must be at least as big as the current ones. Extra space on a bigger disk stays unused until every member is that size.
+
+## Where to go from here
+
+To see the whole pool after expansion, with slop space and 80% headroom, put the new width into the [ZFS capacity calculator](/zfs-capacity-calculator). If you are still deciding how fast you will outgrow it, the [storage growth planner](/storage-growth-planner) projects when you will need the next disk.

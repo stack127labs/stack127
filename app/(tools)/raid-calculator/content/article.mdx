@@ -1,0 +1,25 @@
+## How does the RAID calculator work out usable space?
+
+We do the same math your RAID controller or `mdadm` does, byte for byte. Every striped or redundant group is sized by its smallest drive. Then each level takes its share: RAID 5 gives up one drive to parity, RAID 6 gives up two, and RAID 1 and RAID 10 keep a full copy of everything. RAID 50 and RAID 60 split your drives into equal spans and pay parity once per span.
+
+Linear and JBOD are the exception. They use every byte you give them, because there is no redundancy to pay for.
+
+The number you see is the array before any filesystem. ext4, XFS, Btrfs and NTFS all take a little more for metadata and reserved blocks, so expect the drive your OS shows to be a few percent smaller.
+
+## Why does my 12 TB drive show as 10.91 TiB?
+
+Drive makers sell in TB, which is 1,000,000,000,000 bytes. Most operating systems count in TiB, which is 1,099,511,627,776 bytes. Same bytes, two rulers. Flip the display unit to see both. Nothing is lost here, it is only a different unit.
+
+Mixed drives are different. If you put a 12 TB drive in a RAID 5 with 8 TB drives, the array treats it as an 8 TB drive and the extra 4 TB sits unused. We show that as mixed-size waste so you can see what it costs before you buy.
+
+## What do "Survives" and the write penalty really mean?
+
+**Survives** is the number of drives that can fail, in any order, without losing data. For RAID 10, 50 and 60 you will often see a range like 1–3. The low number is the promise. The high number only holds when failures land in different mirror pairs or spans, and you do not get to choose where drives fail.
+
+The **write penalty** is the classic count of disk operations for one small random write. RAID 5 reads and writes data and parity, so one write becomes 4. RAID 6 becomes 6. It explains why parity arrays feel slow under databases and VMs. It is a model, not a benchmark, and controller caches can hide a lot of it.
+
+Click any level in the table to switch the result to it.
+
+## What should I check next?
+
+A big array is only as safe as its rebuild. The [rebuild calculator](/rebuild-calculator) estimates how long a rebuild takes and the chance of hitting a read error on the way. If you are planning ZFS instead of classic RAID, the [ZFS capacity calculator](/zfs-capacity-calculator) handles RAIDZ padding and slop space, which this tool does not model.

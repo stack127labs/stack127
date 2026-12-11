@@ -1,0 +1,19 @@
+## Where do these hard drive failure rates come from?
+
+Every number here comes from Backblaze Drive Stats. Backblaze runs a few hundred thousand drives in its data centers and publishes how many of each model failed every quarter. We keep a reviewed copy of that data and work out one figure for each model: the annualized failure rate, or AFR. It is failures × 365 ÷ drive days. A drive day is one drive running for one day, so a model that was only added halfway through the quarter is not punished for it.
+
+An AFR of 1% means that if you ran 100 of those drives for a year, you would expect about one to die. For a home NAS with four or six drives, that difference between 0.5% and 1.5% is small in any single year, but it adds up over the five or more years most of us keep drives.
+
+## Why does a drive with 0% failures not win automatically?
+
+Because a small group can get lucky. If 150 drives ran for three months and none failed, the real failure rate could still easily be 2%. That is what the 95% CI column shows: the range the true rate most likely sits in. A model with thousands of drives has a tight range. A thin cohort has a wide one, even when its AFR looks perfect.
+
+We hide thin cohorts by default. These are models with under 500 drives or one failure or less. Turn them on from Filters when you want to see newer or rarer models, but read their range before their AFR.
+
+## What this data can't tell you
+
+Backblaze buys drives in bulk, runs them 24/7 in cool racks, and replaces them fast. Your drives may see more heat, more spin-ups and less airflow. The data also only covers models Backblaze actually buys, so many NAS and desktop models are missing. If yours is not here, check its warranty length and the maker's stated AFR, and watch its SMART data for reallocated and pending sectors.
+
+## What to do with the numbers
+
+Pick the drive, then plan for it failing anyway. The [RAID rebuild calculator](/rebuild-calculator) shows how exposed you are while a failed drive is replaced, and the [storage layout advisor](/storage-layout-advisor) helps you choose how much redundancy to buy.

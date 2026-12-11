@@ -1,0 +1,21 @@
+## How does RAIDZ decide how many sectors a block takes?
+
+We run the same steps as `vdev_raidz.c` in OpenZFS. First the block is cut into sectors. With `ashift=12` a sector is 4 KiB, so a 16 KiB block is 4 data sectors. Then RAIDZ adds parity: one set of parity sectors for every row of data it spreads across the disks. RAIDZ2 on 6 disks has 4 data columns, so 4 data sectors fill one row and get 2 parity sectors.
+
+The last step is the one that surprises people. RAIDZ rounds every allocation up to a multiple of parity + 1 sectors, so a freed gap is never too small to reuse. For RAIDZ2 that is a multiple of 3. Our 6 sectors are already a multiple of 3, so nothing is added. A 4 KiB block on the same layout is 1 data + 2 parity = 3 sectors, also fine. But 8 KiB is 2 + 2 = 4, which rounds up to 6, and 2 of those are pure padding.
+
+## Why does a small volblocksize waste so much space?
+
+Padding is a fixed cost per block, and small blocks pay it far more often. Add parity on top and a zvol with a tiny `volblocksize` can use two or three times its data on disk. This is why Proxmox VMs on RAIDZ often fill a pool much faster than the dashboard suggested.
+
+The ladder under the diagram shows the sizes around yours. Look for the first row marked zero pad. Bigger blocks also mean more read-modify-write for small random writes, so pick the smallest one that stops the waste, not the biggest one.
+
+## What does this not account for?
+
+This is one uncompressed block on a fresh vdev. Compression shrinks blocks before they are allocated, which can move them onto a better or worse sector count. Filesystems with a big `recordsize` mostly write full records, so padding there is usually tiny. Small files still get small blocks, though, and those pay the padding.
+
+To check a live zvol, compare `zfs get volsize,used,referenced` with what you expected. A `used` far above `referenced` on a fresh zvol is usually padding and parity.
+
+## Where to go from here
+
+Want the whole pool, not just one block? The [ZFS capacity calculator](/zfs-capacity-calculator) applies this padding to every vdev and adds slop space and fill headroom. If you are deciding between RAIDZ and mirrors for VMs, the [storage layout advisor](/storage-layout-advisor) compares them for your drives.

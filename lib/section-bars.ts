@@ -112,6 +112,26 @@ export const sectionBars: Record<string, SectionBar> = {
       { label: "App planner", href: "/self-hosted-app-resource-planner" },
     ],
   },
+  // RAID, ZFS, NAS, Ceph, backup, rebuild, and drive reliability storage tools.
+  storage: {
+    label: "Storage",
+    href: "/raid-calculator",
+    links: [
+      { label: "RAID", href: "/raid-calculator" },
+      { label: "ZFS", href: "/zfs-capacity-calculator" },
+      { label: "ZFS padding", href: "/zfs-padding-calculator" },
+      { label: "RAIDZ expand", href: "/raidz-expansion-planner" },
+      { label: "SHR", href: "/shr-calculator" },
+      { label: "Unraid", href: "/unraid-calculator" },
+      { label: "SnapRAID", href: "/snapraid-mergerfs-planner" },
+      { label: "Ceph", href: "/ceph-capacity-calculator" },
+      { label: "3-2-1 backup", href: "/backup-321-calculator" },
+      { label: "Rebuild", href: "/rebuild-calculator" },
+      { label: "Drive stats", href: "/drive-reliability" },
+      { label: "Growth & TCO", href: "/storage-growth-planner" },
+      { label: "Layout advisor", href: "/storage-layout-advisor" },
+    ],
+  },
 };
 
 /* ---- matching ---- */

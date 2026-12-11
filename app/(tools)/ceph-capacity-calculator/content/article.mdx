@@ -1,0 +1,21 @@
+## How we work out usable Ceph space
+
+Start with raw: every OSD's size added up. Then protection takes its cut. A replicated pool with `size=3` keeps three full copies, so usable is raw divided by three. An erasure coded pool with `k=4, m=2` splits each object into 4 data chunks and 2 coding chunks, so usable is raw × 4/6.
+
+That's the modeled usable figure. The number that matters more is the safe target. Ceph warns at `nearfull` (85% by default) and stops writes at `full` (95%). We take your reserve off the top, so the safe target is what you can store before Ceph starts complaining.
+
+## Why losing one host changes everything
+
+Ceph places each copy or chunk in a different failure domain, usually a host. With `size=3` you need at least 3 hosts. With `k=4, m=2` you need 6.
+
+When a host dies, Ceph tries to rebuild its data onto the hosts that are left. Two things can go wrong. If you have exactly as many hosts as copies, there's nowhere new to put the missing copy, so the cluster stays degraded until the host comes back. And even if there's room to place it, the surviving disks have to absorb the lost host's data. If you were already near the safe target, recovery pushes OSDs past nearfull.
+
+That's what the second row of the table shows: the cluster with its largest domain gone. If that row is amber or red, plan for one more host or fill less.
+
+## What this model leaves out
+
+We assume CRUSH spreads data evenly by weight. Real clusters drift, and the fullest OSD hits nearfull first, so keep some slack. We don't count BlueStore metadata, WAL/DB devices, or compression. Mixed-size hosts are fine to enter. The balance bars show when one host carries far more than the rest, which makes a single failure hurt more.
+
+## Where to go next
+
+Planning a single box instead of a cluster? The [ZFS capacity calculator](/zfs-capacity-calculator) covers RAIDZ and mirrors. To see how long a fill target lasts, run your growth through the [storage growth planner](/storage-growth-planner).

@@ -1,0 +1,27 @@
+## How SnapRAID and mergerfs fit together
+
+They do two different jobs. mergerfs joins your data disks into one folder, like `/mnt/storage`, so apps see one big pool. SnapRAID sits beside it and calculates parity on a schedule, so a dead disk can be rebuilt.
+
+Each data disk keeps a normal filesystem. If two disks die at once and you only have one parity disk, you lose what was on those two disks. Everything else still reads fine. That's the big win over striped RAID.
+
+Usable space is simply the sum of your data disks. Parity disks hold nothing you can browse.
+
+## The rules we check before writing your config
+
+**Parity must be at least as big as your largest data disk.** A 12 TB parity disk can't protect a 16 TB data disk. We stop and tell you which one is short.
+
+**You need more content files than parity disks.** The content file is SnapRAID's map of every file and checksum. Lose all copies and parity is useless. We put the first copy on `/var` (your OS disk) and the rest on separate data disks, so no single failure takes them all.
+
+**Paths can't overlap.** The pool, data and parity paths must not sit inside each other, or SnapRAID ends up protecting its own parity file.
+
+The excludes skip `lost+found`, trash and recycle folders, which change often and don't need parity.
+
+## What we can't check from here
+
+We don't see your server. Make sure every path is a real mount point for its own disk, and the parity disk is formatted and mounted before the first `snapraid sync`.
+
+SnapRAID isn't real time. Anything written since the last sync has no parity yet, so schedule `snapraid sync` and a regular `snapraid scrub`. The `epmfs` policy keeps new files on the disk that already holds their folder, which makes recovery cleaner. `mfs` spreads writes to the emptiest disk.
+
+## Where to go next
+
+Want the same idea with a GUI? Size it in the [Unraid calculator](/unraid-calculator). SnapRAID still isn't a backup, so plan your copies with the [3-2-1 backup calculator](/backup-321-calculator).

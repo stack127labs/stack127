@@ -1,0 +1,25 @@
+## How does Synology SHR use drives of different sizes?
+
+SHR doesn't build one big RAID across every disk. It cuts each drive into slices at every size step, then builds a separate RAID group for each slice and joins them into one volume.
+
+Take 4, 8, 8 and 16 TB in SHR-1. The first 4 TB of all four drives becomes a RAID 5 group. The next 4 TB (from 4 to 8) exists on three drives, so that's another RAID 5. The last 8 TB lives only on the 16 TB drive, and a slice on a single drive has nothing to protect it with, so SHR leaves it empty.
+
+That's what we show in the slice table. Each row is one RAID group Synology builds, with the data and parity it holds.
+
+## Why is part of my biggest drive unused?
+
+Parity needs a partner. In SHR-1 every slice needs at least two drives; in SHR-2 it needs at least three. When your largest drive is bigger than every other drive, the extra space has no partner and sits stranded.
+
+The fix is almost never "add a small drive". Match the largest one. That's why we test swapping your smallest bay for your largest size. If the swap unlocks space, you'll see exactly how many TB, and one click runs the new layout.
+
+## What the numbers don't include
+
+We subtract 10 GB per drive for the DSM system and swap partitions, which is close to what DSM 7 reserves. We don't subtract Btrfs or ext4 metadata, snapshots, or the free space DSM warns you to keep, so the volume you see in Storage Manager will land a little lower.
+
+TB is what drive makers print on the label. Synology shows TiB in some places and "TB" that's really TiB in others, so switch the display unit if the numbers don't match your screen.
+
+SHR-1 survives one failed drive and SHR-2 survives two. Neither one is a backup.
+
+## Where to go next
+
+If you're still choosing between SHR, Unraid or a plain RAID, the [storage layout advisor](/storage-layout-advisor) compares them side by side. And before you trust the pool with anything, size the copies with the [3-2-1 backup calculator](/backup-321-calculator).

@@ -22,7 +22,8 @@ export const searchIndex: SearchEntry[] = [
         item.href !== "/dns-lookup" &&
         item.href !== "/domain-lookup" &&
         item.href !== "/chmod-calculator" &&
-        item.href !== "/ip-asn-lookup",
+        item.href !== "/ip-asn-lookup" &&
+        item.href !== "/raid-calculator",
     )
     .map((item) => ({ title: item.label, href: item.href, kind: "Section" })),
   {
@@ -198,6 +199,87 @@ export const searchIndex: SearchEntry[] = [
     href: "/shortcuts-cheatsheet-generator",
     kind: "Tool",
     keywords: "keyboard shortcuts cheatsheet printable pdf markdown html vscode figma vim excel",
+  },
+  {
+    title: "RAID Calculator",
+    href: "/raid-calculator",
+    kind: "Tool",
+    keywords: "raid 0 1 5 6 10 50 60 jbod linear capacity parity usable write penalty iops",
+  },
+  {
+    title: "ZFS Capacity Calculator",
+    href: "/zfs-capacity-calculator",
+    kind: "Tool",
+    keywords: "openzfs truenas zfs vdev raidz1 raidz2 raidz3 mirror ashift slop 80% safe fill",
+  },
+  {
+    title: "ZFS Padding Calculator",
+    href: "/zfs-padding-calculator",
+    kind: "Tool",
+    keywords:
+      "zfs raidz padding allocation ashift recordsize volblocksize zvol proxmox sector overhead",
+  },
+  {
+    title: "RAIDZ Expansion Planner",
+    href: "/raidz-expansion-planner",
+    kind: "Tool",
+    keywords: "openzfs 2.3 raidz expansion single disk add drive rewrite ratio geometry gap",
+  },
+  {
+    title: "Synology SHR Calculator",
+    href: "/shr-calculator",
+    kind: "Tool",
+    keywords: "synology shr shr-1 shr-2 mixed drives nas capacity slices stranded dsm reserve",
+  },
+  {
+    title: "Unraid Array Calculator",
+    href: "/unraid-calculator",
+    kind: "Tool",
+    keywords: "unraid single dual parity swap mixed drives ceiling usable array",
+  },
+  {
+    title: "SnapRAID & mergerfs Planner",
+    href: "/snapraid-mergerfs-planner",
+    kind: "Tool",
+    keywords: "snapraid mergerfs fstab snapraid.conf epmfs mfs parity content files homelab",
+  },
+  {
+    title: "Ceph Capacity Planner",
+    href: "/ceph-capacity-calculator",
+    kind: "Tool",
+    keywords: "ceph cluster osd crush failure domain host rack replicated erasure k+m nearfull",
+  },
+  {
+    title: "Backup 3-2-1 Calculator",
+    href: "/backup-321-calculator",
+    kind: "Tool",
+    keywords: "backup 3-2-1 retention incremental full rpo rto restore time offsite cloud nas",
+  },
+  {
+    title: "RAID Rebuild Calculator",
+    href: "/rebuild-calculator",
+    kind: "Tool",
+    keywords: "raid rebuild time resilver ure unrecoverable read error poisson degraded exposure",
+  },
+  {
+    title: "Drive Reliability Explorer",
+    href: "/drive-reliability",
+    kind: "Tool",
+    keywords:
+      "backblaze hard drive reliability afr failure rate confidence interval seagate wdc toshiba",
+  },
+  {
+    title: "Storage Growth & TCO Planner",
+    href: "/storage-growth-planner",
+    kind: "Tool",
+    keywords: "storage growth runway nas 5-year tco cost per tb electricity power cloud break-even",
+  },
+  {
+    title: "Storage Layout Advisor",
+    href: "/storage-layout-advisor",
+    kind: "Tool",
+    keywords:
+      "storage layout advisor compare zfs raid shr unraid mirror vdev workload recommendation",
   },
 ];
 
