@@ -25,7 +25,8 @@ export const searchIndex: SearchEntry[] = [
         item.href !== "/ip-asn-lookup" &&
         item.href !== "/raid-calculator" &&
         item.href !== "/mrr-calculator" &&
-        item.href !== "/kdp-royalty-calculator",
+        item.href !== "/kdp-royalty-calculator" &&
+        item.href !== "/self-hosting-for-beginners",
     )
     .map((item) => ({ title: item.label, href: item.href, kind: "Section" })),
   {
@@ -478,6 +479,103 @@ export const searchIndex: SearchEntry[] = [
     href: "/kdp-book-description-formatter",
     kind: "Tool",
     keywords: "kdp book description html formatter amazon read more fold 4000 bytes allowed tags",
+  },
+  {
+    title: "What Is Self-Hosting? A Beginner's Guide",
+    href: "/self-hosting-for-beginners",
+    kind: "Course",
+    keywords:
+      "self-hosting for beginners course homelab home server beginner guide privacy cloud alternative",
+  },
+  {
+    title: "What Can You Self-Host? Apps People Run",
+    href: "/self-hosting-for-beginners/what-you-can-host",
+    kind: "Course",
+    keywords: "self-hosting apps immich jellyfin vaultwarden pi-hole photos passwords media",
+  },
+  {
+    title: "How Self-Hosting Works: The 5 Core Parts",
+    href: "/self-hosting-for-beginners/basic-setup",
+    kind: "Course",
+    keywords: "self-hosting five pieces server app storage network access firefly",
+  },
+  {
+    title: "How to Choose a Home Server for Self-Hosting",
+    href: "/self-hosting-for-beginners/pick-your-first-server",
+    kind: "Course",
+    keywords: "home server hardware mini pc n100 old laptop raspberry pi nas vps ram power",
+  },
+  {
+    title: "How to Choose a Home Server OS",
+    href: "/self-hosting-for-beginners/pick-your-operating-system",
+    kind: "Course",
+    keywords: "home server os ubuntu server debian linux casaos truenas unraid proxmox",
+  },
+  {
+    title: "Install a Home Server OS & Find Its IP",
+    href: "/self-hosting-for-beginners/install-your-os",
+    kind: "Course",
+    keywords: "install ubuntu usb balena etcher ssh router dhcp reservation static ip",
+  },
+  {
+    title: "Linux & SSH Basics to Run Your Home Server",
+    href: "/self-hosting-for-beginners/linux-ssh-basics",
+    kind: "Course",
+    keywords: "linux ssh commands ssh-keygen ssh-copy-id apt update nano sudo terminal",
+  },
+  {
+    title: "Install Docker for Self-Hosting",
+    href: "/self-hosting-for-beginners/install-docker",
+    kind: "Course",
+    keywords: "meet docker install images containers ports docker group rootless hello-world",
+  },
+  {
+    title: "Install Your First Self-Hosted App with Docker",
+    href: "/self-hosting-for-beginners/install-your-first-app",
+    kind: "Course",
+    keywords: "first self-hosted app excalidraw docker compose up port 3030 walkthrough",
+  },
+  {
+    title: "Docker Compose Explained for Self-Hosting",
+    href: "/self-hosting-for-beginners/understand-docker-compose",
+    kind: "Course",
+    keywords: "docker-compose.yml image ports volumes environment restart logs pull update",
+  },
+  {
+    title: "Docker Volumes & Storage for Self-Hosting",
+    href: "/self-hosting-for-beginners/storage-and-volumes",
+    kind: "Course",
+    keywords: "docker volumes bind mounts persistent data container rebuild storage",
+  },
+  {
+    title: "Best Self-Hosted Apps for Beginners",
+    href: "/self-hosting-for-beginners/best-first-apps",
+    kind: "Course",
+    keywords: "best beginner self-hosted apps homepage memos linkwarden freshrss uptime kuma",
+  },
+  {
+    title: "How to Back Up Self-Hosted Apps",
+    href: "/self-hosting-for-beginners/backups-before-serious-apps",
+    kind: "Course",
+    keywords: "self-hosting backups 3-2-1 rsync cron fstab usb external drive restore test",
+  },
+  {
+    title: "Access Self-Hosted Apps at Home",
+    href: "/self-hosting-for-beginners/access-apps-safely-at-home",
+    kind: "Course",
+    keywords: "home network access ip port dashboard reverse proxy https local domain",
+  },
+  {
+    title: "Access a Home Server Remotely with Tailscale",
+    href: "/self-hosting-for-beginners/access-apps-remotely-with-tailscale",
+    kind: "Course",
+    keywords: "tailscale remote access vpn wireguard cloudflare tunnel port forwarding",
+  },
+  {
+    title: "Self-Hosting Walkthrough, Start to Finish",
+    href: "/self-hosting-for-beginners/full-walkthrough",
+    kind: "Course",
+    keywords: "self-hosting full walkthrough memos checklist start to finish homelab",
   },
 ];
 

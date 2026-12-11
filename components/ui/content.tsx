@@ -100,8 +100,16 @@ export type FaqItem = {
   answerText?: string;
 };
 
-/** Questions and answers, each one opens on click. Adds FAQ structured data for Google. */
-export function Faq({ items, className }: { items: FaqItem[]; className?: string }) {
+/** Questions and answers, each one opens on click. Adds FAQ structured data for Google when `includeSchema` is true. */
+export function Faq({
+  items,
+  className,
+  includeSchema = true,
+}: {
+  items: FaqItem[];
+  className?: string;
+  includeSchema?: boolean;
+}) {
   const schema = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -132,7 +140,7 @@ export function Faq({ items, className }: { items: FaqItem[]; className?: string
           <div className="pb-4 text-[0.9375rem] text-muted">{item.answer}</div>
         </details>
       ))}
-      {schema.mainEntity.length ? <JsonLd data={schema} /> : null}
+      {includeSchema && schema.mainEntity.length ? <JsonLd data={schema} /> : null}
     </div>
   );
 }

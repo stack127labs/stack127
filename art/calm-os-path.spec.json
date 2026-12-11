@@ -1,0 +1,19 @@
+{
+  "id": "pick-your-operating-system--calm-os-path",
+  "page": "self-hosting-for-beginners/pick-your-operating-system",
+  "type": "stack",
+  "takeaway": "Start with Debian or Ubuntu Server, then add Docker for apps.",
+  "source": "conceptual figure, no external data",
+  "dataAsOf": "2026-07-08",
+  "seed": 105,
+  "width": 430,
+  "data": {
+    "layers": [
+      { "label": "apps" },
+      { "label": "docker" },
+      { "label": "debian or ubuntu server", "tone": "primary" },
+      { "label": "your machine" }
+    ],
+    "note": { "layer": 2, "text": "start here" }
+  }
+}

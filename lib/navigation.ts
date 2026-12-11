@@ -11,6 +11,7 @@ import {
   Code2,
   FlaskConical,
   Globe,
+  GraduationCap,
   HardDrive,
   House,
   Info,
@@ -153,6 +154,11 @@ export const mainNav: NavItem[] = [
       "/kdp-backend-keywords-builder",
       "/kdp-book-description-formatter",
     ],
+  },
+  {
+    href: "/self-hosting-for-beginners",
+    label: "Self-hosting",
+    icon: GraduationCap,
   },
   { href: "/labs", label: "Labs", icon: FlaskConical },
 ];

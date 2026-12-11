@@ -16,6 +16,8 @@ export function Figure(
           alt: string;
           width: number;
           height: number;
+          /** Optional tooltip text on the image. */
+          title?: string;
           /** Load at once (images near the top of the page). Default: lazy. */
           priority?: boolean;
         }
@@ -53,6 +55,7 @@ export function Figure(
         height={props.height}
         loading={props.priority ? "eager" : "lazy"}
         src={props.src}
+        title={props.title}
         width={props.width}
       />
       {caption}

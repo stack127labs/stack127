@@ -1,0 +1,20 @@
+{
+  "id": "install-docker--image-container-port",
+  "page": "self-hosting-for-beginners/install-docker",
+  "type": "portMap",
+  "takeaway": "A browser reaches a container through a host port mapped to the app's port inside it.",
+  "source": "conceptual figure, no external data",
+  "dataAsOf": "2026-09-10",
+  "seed": 108,
+  "width": 430,
+  "height": 220,
+  "data": {
+    "client": "browser",
+    "clientSub": "server ip:8080",
+    "server": "server",
+    "container": "container",
+    "containerSub": "port 80",
+    "hostPort": ":8080",
+    "map": "8080 -> 80"
+  }
+}

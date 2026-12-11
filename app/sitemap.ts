@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { listAdNetworks } from "@/lib/ad-networks/networks";
 import { publishedNichePages } from "@/lib/ad-networks/niche-pages";
 import { loadReportMetadata } from "@/lib/ad-networks/shared";
+import { SELF_HOSTING_REGISTRY_SLUGS } from "@/lib/courses/self-hosting";
 import { allNav, sitePages } from "@/lib/navigation";
 import { getSitemapPages, pathFromSlug } from "@/lib/pages/registry";
 import { absoluteUrl } from "@/lib/site";
@@ -96,6 +97,7 @@ async function movedSlugs() {
     "kdp-metadata-checker",
     "kdp-backend-keywords-builder",
     "kdp-book-description-formatter",
+    ...SELF_HOSTING_REGISTRY_SLUGS,
   ];
 }
 

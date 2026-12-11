@@ -62,22 +62,22 @@ How to use it:
 
 | Page                       | Address                                                           | Pages | State   | Working | Done |
 | -------------------------- | ----------------------------------------------------------------- | ----- | ------- | ------- | ---- |
-| Self-hosting for beginners | `/self-hosting-for-beginners`                                     | 1     | Indexed | [ ]     | [ ]  |
-| Remote access              | `/self-hosting-for-beginners/access-apps-remotely-with-tailscale` | 1     | Indexed | [ ]     | [ ]  |
-| Access at home             | `/self-hosting-for-beginners/access-apps-safely-at-home`          | 1     | Indexed | [ ]     | [ ]  |
-| Backups                    | `/self-hosting-for-beginners/backups-before-serious-apps`         | 1     | Indexed | [ ]     | [ ]  |
-| The basic setup            | `/self-hosting-for-beginners/basic-setup`                         | 1     | Indexed | [ ]     | [ ]  |
-| Best first apps            | `/self-hosting-for-beginners/best-first-apps`                     | 1     | Indexed | [ ]     | [ ]  |
-| Full walkthrough           | `/self-hosting-for-beginners/full-walkthrough`                    | 1     | Indexed | [ ]     | [ ]  |
-| Meet Docker                | `/self-hosting-for-beginners/install-docker`                      | 1     | Indexed | [ ]     | [ ]  |
-| Install first app          | `/self-hosting-for-beginners/install-your-first-app`              | 1     | Indexed | [ ]     | [ ]  |
-| Install the OS             | `/self-hosting-for-beginners/install-your-os`                     | 1     | Indexed | [ ]     | [ ]  |
-| Linux + SSH                | `/self-hosting-for-beginners/linux-ssh-basics`                    | 1     | Indexed | [ ]     | [ ]  |
-| Pick a server              | `/self-hosting-for-beginners/pick-your-first-server`              | 1     | Indexed | [ ]     | [ ]  |
-| Pick an OS                 | `/self-hosting-for-beginners/pick-your-operating-system`          | 1     | Indexed | [ ]     | [ ]  |
-| Storage & volumes          | `/self-hosting-for-beginners/storage-and-volumes`                 | 1     | Indexed | [ ]     | [ ]  |
-| Docker Compose             | `/self-hosting-for-beginners/understand-docker-compose`           | 1     | Indexed | [ ]     | [ ]  |
-| What I host                | `/self-hosting-for-beginners/what-you-can-host`                   | 1     | Indexed | [ ]     | [ ]  |
+| Self-hosting for beginners | `/self-hosting-for-beginners`                                     | 1     | Indexed | [x]     | [ ]  |
+| Remote access              | `/self-hosting-for-beginners/access-apps-remotely-with-tailscale` | 1     | Indexed | [x]     | [ ]  |
+| Access at home             | `/self-hosting-for-beginners/access-apps-safely-at-home`          | 1     | Indexed | [x]     | [ ]  |
+| Backups                    | `/self-hosting-for-beginners/backups-before-serious-apps`         | 1     | Indexed | [x]     | [ ]  |
+| The basic setup            | `/self-hosting-for-beginners/basic-setup`                         | 1     | Indexed | [x]     | [ ]  |
+| Best first apps            | `/self-hosting-for-beginners/best-first-apps`                     | 1     | Indexed | [x]     | [ ]  |
+| Full walkthrough           | `/self-hosting-for-beginners/full-walkthrough`                    | 1     | Indexed | [x]     | [ ]  |
+| Meet Docker                | `/self-hosting-for-beginners/install-docker`                      | 1     | Indexed | [x]     | [ ]  |
+| Install first app          | `/self-hosting-for-beginners/install-your-first-app`              | 1     | Indexed | [x]     | [ ]  |
+| Install the OS             | `/self-hosting-for-beginners/install-your-os`                     | 1     | Indexed | [x]     | [ ]  |
+| Linux + SSH                | `/self-hosting-for-beginners/linux-ssh-basics`                    | 1     | Indexed | [x]     | [ ]  |
+| Pick a server              | `/self-hosting-for-beginners/pick-your-first-server`              | 1     | Indexed | [x]     | [ ]  |
+| Pick an OS                 | `/self-hosting-for-beginners/pick-your-operating-system`          | 1     | Indexed | [x]     | [ ]  |
+| Storage & volumes          | `/self-hosting-for-beginners/storage-and-volumes`                 | 1     | Indexed | [x]     | [ ]  |
+| Docker Compose             | `/self-hosting-for-beginners/understand-docker-compose`           | 1     | Indexed | [x]     | [ ]  |
+| What I host                | `/self-hosting-for-beginners/what-you-can-host`                   | 1     | Indexed | [x]     | [ ]  |
 
 ## Tools
 
@@ -114,18 +114,18 @@ How to use it:
 | Drive reliability explorer                | `/drive-reliability`                         | 1     | Indexed | [x]     | [x]  |
 | Free trial conversion                     | `/free-trial-conversion-calculator`          | 1     | Indexed | [x]     | [x]  |
 | IP and ASN lookup                         | `/ip-asn-lookup`                             | 1     | Indexed | [x]     | [x]  |
-| ISBN barcode generator                    | `/isbn-barcode-generator`                    | 1     | Indexed | [x]     | [ ]  |
-| KDP backend keywords builder              | `/kdp-backend-keywords-builder`              | 1     | Indexed | [x]     | [ ]  |
-| KDP book description formatter            | `/kdp-book-description-formatter`            | 1     | Indexed | [x]     | [ ]  |
-| KDP book setup calculator                 | `/kdp-book-setup-calculator`                 | 1     | Indexed | [x]     | [ ]  |
-| KDP Break-Even ACoS Calculator (upgrade)  | `/kdp-break-even-acos-calculator`            | 1     | Indexed | [x]     | [ ]  |
-| KDP image DPI checker                     | `/kdp-image-dpi-checker`                     | 1     | Indexed | [x]     | [ ]  |
-| KDP metadata checker (absorbs title)      | `/kdp-metadata-checker`                      | 1     | Indexed | [x]     | [ ]  |
-| KDP page count estimator (upgrade)        | `/kdp-page-count-estimator`                  | 1     | Indexed | [x]     | [ ]  |
-| KDP payment date calculator (upgrade)     | `/kdp-payment-date-calculator`               | 1     | Indexed | [x]     | [ ]  |
-| KDP PDF preflight checker                 | `/kdp-pdf-preflight-checker`                 | 1     | Indexed | [x]     | [ ]  |
-| KDP royalty calculator (absorbs price)    | `/kdp-royalty-calculator`                    | 1     | Indexed | [x]     | [ ]  |
-| Kindle Unlimited KENP Earnings Calculator | `/kindle-unlimited-kenp-earnings-calculator` | 1     | Indexed | [x]     | [ ]  |
+| ISBN barcode generator                    | `/isbn-barcode-generator`                    | 1     | Indexed | [x]     | [x]  |
+| KDP backend keywords builder              | `/kdp-backend-keywords-builder`              | 1     | Indexed | [x]     | [x]  |
+| KDP book description formatter            | `/kdp-book-description-formatter`            | 1     | Indexed | [x]     | [x]  |
+| KDP book setup calculator                 | `/kdp-book-setup-calculator`                 | 1     | Indexed | [x]     | [x]  |
+| KDP Break-Even ACoS Calculator (upgrade)  | `/kdp-break-even-acos-calculator`            | 1     | Indexed | [x]     | [x]  |
+| KDP image DPI checker                     | `/kdp-image-dpi-checker`                     | 1     | Indexed | [x]     | [x]  |
+| KDP metadata checker (absorbs title)      | `/kdp-metadata-checker`                      | 1     | Indexed | [x]     | [x]  |
+| KDP page count estimator (upgrade)        | `/kdp-page-count-estimator`                  | 1     | Indexed | [x]     | [x]  |
+| KDP payment date calculator (upgrade)     | `/kdp-payment-date-calculator`               | 1     | Indexed | [x]     | [x]  |
+| KDP PDF preflight checker                 | `/kdp-pdf-preflight-checker`                 | 1     | Indexed | [x]     | [x]  |
+| KDP royalty calculator (absorbs price)    | `/kdp-royalty-calculator`                    | 1     | Indexed | [x]     | [x]  |
+| Kindle Unlimited KENP Earnings Calculator | `/kindle-unlimited-kenp-earnings-calculator` | 1     | Indexed | [x]     | [x]  |
 | LTV:CAC calculator                        | `/ltv-cac-calculator`                        | 1     | Indexed | [x]     | [x]  |
 | LXC ID mapping checker                    | `/lxc-idmap-checker`                         | 1     | Indexed | [x]     | [x]  |
 | MRR calculator                            | `/mrr-calculator`                            | 1     | Indexed | [x]     | [x]  |
@@ -136,7 +136,7 @@ How to use it:
 | Net Revenue Retention Calculator          | `/net-revenue-retention-calculator`          | 1     | Indexed | [x]     | [x]  |
 | NFS firewall planner                      | `/nfs-firewall-rules`                        | 1     | Indexed | [x]     | [x]  |
 | NGINX proxy_pass calculator               | `/nginx-proxy-pass-calculator`               | 1     | Indexed | [x]     | [x]  |
-| Pixels to print size                      | `/pixels-to-print-size-calculator`           | 1     | Indexed | [x]     | [ ]  |
+| Pixels to print size                      | `/pixels-to-print-size-calculator`           | 1     | Indexed | [x]     | [x]  |
 | Punycode and IDN Converter                | `/punycode-converter`                        | 1     | Indexed | [x]     | [x]  |
 | RAID calculator                           | `/raid-calculator`                           | 1     | Indexed | [x]     | [x]  |
 | RAIDZ expansion                           | `/raidz-expansion-planner`                   | 1     | Indexed | [x]     | [x]  |
@@ -146,7 +146,7 @@ How to use it:
 | SaaS gross margin calculator              | `/saas-gross-margin-calculator`              | 1     | Indexed | [x]     | [x]  |
 | SaaS metrics calculator (absorbs ARPU)    | `/saas-metrics-calculator`                   | 1     | Indexed | [x]     | [x]  |
 | Self-hosted app resource planner          | `/self-hosted-app-resource-planner`          | 1     | Indexed | [x]     | [x]  |
-| KDP series read-through calculator        | `/series-read-through-calculator`            | 1     | Indexed | [x]     | [ ]  |
+| KDP series read-through calculator        | `/series-read-through-calculator`            | 1     | Indexed | [x]     | [x]  |
 | Keyboard shortcuts cheat sheet generator  | `/shortcuts-cheatsheet-generator`            | 1     | Indexed | [x]     | [x]  |
 | SHR capacity calculator                   | `/shr-calculator`                            | 1     | Indexed | [x]     | [x]  |
 | Snapraid and mergerfs planner             | `/snapraid-mergerfs-planner`                 | 1     | Indexed | [x]     | [x]  |
