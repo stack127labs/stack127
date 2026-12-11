@@ -98,6 +98,7 @@ async function movedSlugs() {
     "kdp-backend-keywords-builder",
     "kdp-book-description-formatter",
     ...SELF_HOSTING_REGISTRY_SLUGS,
+    "software-licenses-for-self-hosting",
   ];
 }
 

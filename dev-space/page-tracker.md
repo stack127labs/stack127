@@ -32,17 +32,13 @@ How to use it:
 | Stats                                         | `/ad-networks/stats`                  | 1         | Indexed                     | [x]     | [ ]  |
 | Network pages                                 | `/ad-networks/[network]`              | 46 pages  | 45 indexed, 1 not published | [x]     | [x]  |
 | Niche pages (e.g. Automotive)                 | `/ad-networks/niches/[niche]`         | 20 pages  | Indexed                     | [x]     | [ ]  |
-| CLI apps                                      | `/cli-apps`                           | 1         | Indexed                     | [ ]     | [ ]  |
-| CLI app categories (e.g. AI and agents)       | `/cli-apps/categories/[slug]`         | 12 pages  | Indexed                     | [ ]     | [ ]  |
-| Domain status codes                           | `/epp-status-codes`                   | 1         | Indexed                     | [ ]     | [ ]  |
 | Launch directories                            | `/launch-directories`                 | 1         | Indexed                     | [ ]     | [ ]  |
 | Launch directory pages (e.g. AEO Tools Space) | `/launch-directories/[slug]`          | 156 pages | Not indexed                 | [ ]     | [ ]  |
 | Platform fees                                 | `/platform-fees`                      | 1         | Indexed                     | [ ]     | [ ]  |
 | Platform fee pages (e.g. 3D models)           | `/platform-fees/[slug]`               | 56 pages  | 48 not published, 8 indexed | [ ]     | [ ]  |
 | Self-host apps                                | `/self-host-apps`                     | 1         | Indexed                     | [ ]     | [ ]  |
 | Self-host app categories (e.g. AI and ML)     | `/self-host-apps/categories/[slug]`   | 42 pages  | Indexed                     | [ ]     | [ ]  |
-| Software licenses                             | `/software-licenses-for-self-hosting` | 1         | Indexed                     | [ ]     | [ ]  |
-| TLD Directory                                 | `/tld-directory`                      | 1         | Indexed                     | [ ]     | [ ]  |
+| Software licenses                             | `/software-licenses-for-self-hosting` | 1         | Indexed                     | [x]     | [ ]  |
 
 ## Catalogs
 
@@ -173,3 +169,7 @@ Pages we are removing or merging into stronger tools, so they won't be brought o
 | KDP Minimum List Price Calculator         | `/kdp-minimum-list-price-calculator`| 1         | Indexed     | Merge into `/kdp-royalty-calculator` (301)  |
 | KDP Price & Profit Calculator             | `/kdp-price-profit-calculator`      | 1         | Indexed     | Merge into `/kdp-royalty-calculator` (301)  |
 | Revenue Churn Calculator                  | `/revenue-churn-calculator`         | 1         | Indexed     | Merge into `/customer-churn-calculator` (301) |
+| CLI apps                                  | `/cli-apps`                         | 1         | Indexed     | Remove (low edge vs awesome-cli-apps / terminaltrove) |
+| CLI app categories (e.g. AI and agents)   | `/cli-apps/categories/[slug]`       | 12 pages  | Indexed     | Remove (low edge vs awesome-cli-apps / terminaltrove) |
+| Domain status codes                       | `/epp-status-codes`                 | 1         | Indexed     | Remove (static ICANN codes; tools explain inline) |
+| TLD Directory                             | `/tld-directory`                    | 1         | Indexed     | Remove (static IANA list; JSON still powers domain tools) |

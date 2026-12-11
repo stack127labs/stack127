@@ -1,0 +1,33 @@
+{
+  "id": "software-licenses-for-self-hosting--license-families",
+  "page": "software-licenses-for-self-hosting",
+  "type": "buckets",
+  "takeaway": "The four license families differ by what must stay open and when that obligation begins.",
+  "source": "conceptual figure, no external data",
+  "dataAsOf": "2026-07-31",
+  "seed": 19,
+  "width": 660,
+  "data": {
+    "items": [
+      {
+        "label": "permissive",
+        "tone": "good",
+        "members": ["notices travel", "fork may close"]
+      },
+      {
+        "label": "weak copyleft",
+        "members": ["covered code open", "rest may stay closed"]
+      },
+      {
+        "label": "copyleft",
+        "tone": "note",
+        "members": ["program source follows", "network may add a path"]
+      },
+      {
+        "label": "restricted",
+        "tone": "warn",
+        "members": ["business terms vary", "not open source"]
+      }
+    ]
+  }
+}

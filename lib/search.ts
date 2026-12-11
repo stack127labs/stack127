@@ -577,6 +577,13 @@ export const searchIndex: SearchEntry[] = [
     kind: "Course",
     keywords: "self-hosting full walkthrough memos checklist start to finish homelab",
   },
+  {
+    title: "Software Licenses for Self-Hosting",
+    href: "/software-licenses-for-self-hosting",
+    kind: "Directory",
+    keywords:
+      "software licenses mit apache bsd gpl agpl mpl lgpl sspl busl bsl fsl elastic polyform sustainable use open source copyleft source-available no license",
+  },
 ];
 
 /** Entries whose title or keywords contain every word typed, best matches first. */
