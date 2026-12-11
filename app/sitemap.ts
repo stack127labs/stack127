@@ -82,6 +82,20 @@ async function movedSlugs() {
     "cac-payback-calculator",
     "saas-metrics-calculator",
     "startup-runway-calculator",
+    "kdp-royalty-calculator",
+    "kdp-break-even-acos-calculator",
+    "kindle-unlimited-kenp-earnings-calculator",
+    "series-read-through-calculator",
+    "kdp-payment-date-calculator",
+    "kdp-book-setup-calculator",
+    "kdp-page-count-estimator",
+    "kdp-pdf-preflight-checker",
+    "kdp-image-dpi-checker",
+    "pixels-to-print-size-calculator",
+    "isbn-barcode-generator",
+    "kdp-metadata-checker",
+    "kdp-backend-keywords-builder",
+    "kdp-book-description-formatter",
   ];
 }
 

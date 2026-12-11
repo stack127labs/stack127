@@ -1,0 +1,21 @@
+## How do you convert pixels to inches?
+
+Divide the pixels by the DPI. That's it. An image 1,800 px wide printed at 300 DPI is 6 in wide. At 150 DPI, the same image prints 12 in wide, but each pixel is twice as big, so it looks softer.
+
+Going the other way, multiply. A 6 × 9 in print at 300 DPI needs 1,800 × 2,700 px. We keep the math exact and show the result in inches, centimeters and millimeters, so you don't have to convert again.
+
+## Which DPI should I use?
+
+It depends on how close people look. Books and photos are read at arm's length, so 300 DPI is the standard and what KDP asks for. 240 DPI is often fine for photo prints. 150 DPI works for posters seen from a few feet away. 72 DPI is a screen number and looks blocky in print.
+
+600 DPI is for line art and fine text, where sharp edges matter. For normal photos, going past 300 adds file size, not sharpness. KDP warns about images over 600 DPI for the same reason.
+
+## Why does my image fail the KDP trim check when it's the right size?
+
+Bleed. A full-bleed page prints past the trim edge so there's no white line when the page is cut. KDP adds 0.125 in to the outer edge and 0.25 in to the height. So a 6 × 9 in page with bleed is really 6.125 × 9.25 in, which needs 1,838 × 2,775 px at 300 DPI, not 1,800 × 2,700.
+
+The fit table checks each trim with bleed included. If an image only lands a little under 300, it'll usually still print fine. Under 200 is where blur gets easy to see.
+
+## What should I do next?
+
+If you already have the image files, the [KDP image DPI checker](/kdp-image-dpi-checker) checks a whole folder at once. For a cover, the [KDP book setup calculator](/kdp-book-setup-calculator) gives the exact full-wrap canvas, spine included. And before upload, run the finished PDF through the [KDP PDF preflight checker](/kdp-pdf-preflight-checker).

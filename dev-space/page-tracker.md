@@ -86,18 +86,18 @@ How to use it:
 | Ad network checker                        | `/ad-network-checker`                        | 1     | Indexed | [x]     | [x]  |
 | Ad network requirements                   | `/ad-network-requirements-checker`           | 1     | Indexed | [x]     | [x]  |
 | Ad revenue calculator                     | `/ad-revenue-calculator`                     | 1     | Indexed | [x]     | [x]  |
-| Annual plan discount                      | `/annual-plan-discount-calculator`           | 1     | Indexed | [x]     | [ ]  |
-| ARR calculator (upgrade)                  | `/arr-calculator`                            | 1     | Indexed | [x]     | [ ]  |
+| Annual plan discount                      | `/annual-plan-discount-calculator`           | 1     | Indexed | [x]     | [x]  |
+| ARR calculator (upgrade)                  | `/arr-calculator`                            | 1     | Indexed | [x]     | [x]  |
 | Backup 3-2-1 calculator                   | `/backup-321-calculator`                     | 1     | Indexed | [x]     | [x]  |
-| Break-even MRR calculator                 | `/break-even-mrr-calculator`                 | 1     | Indexed | [x]     | [ ]  |
+| Break-even MRR calculator                 | `/break-even-mrr-calculator`                 | 1     | Indexed | [x]     | [x]  |
 | CAA Policy Checker                        | `/caa-checker`                               | 1     | Indexed | [x]     | [x]  |
-| CAC payback calculator                    | `/cac-payback-calculator`                    | 1     | Indexed | [x]     | [ ]  |
+| CAC payback calculator                    | `/cac-payback-calculator`                    | 1     | Indexed | [x]     | [x]  |
 | Ceph capacity planner                     | `/ceph-capacity-calculator`                  | 1     | Indexed | [x]     | [x]  |
 | Chmod calculator                          | `/chmod-calculator`                          | 1     | Indexed | [x]     | [x]  |
-| Churn rate converter                      | `/churn-rate-converter`                      | 1     | Indexed | [x]     | [ ]  |
-| Customer acquisition cost calculator      | `/customer-acquisition-cost-calculator`      | 1     | Indexed | [x]     | [ ]  |
-| Customer churn calculator (upgrade)       | `/customer-churn-calculator`                 | 1     | Indexed | [x]     | [ ]  |
-| Customer lifetime value calculator        | `/customer-lifetime-value-calculator`        | 1     | Indexed | [x]     | [ ]  |
+| Churn rate converter                      | `/churn-rate-converter`                      | 1     | Indexed | [x]     | [x]  |
+| Customer acquisition cost calculator      | `/customer-acquisition-cost-calculator`      | 1     | Indexed | [x]     | [x]  |
+| Customer churn calculator (upgrade)       | `/customer-churn-calculator`                 | 1     | Indexed | [x]     | [x]  |
+| Customer lifetime value calculator        | `/customer-lifetime-value-calculator`        | 1     | Indexed | [x]     | [x]  |
 | DNS Change Checker                        | `/dns-change-checker`                        | 1     | Indexed | [x]     | [x]  |
 | DNS lookup                                | `/dns-lookup`                                | 1     | Indexed | [x]     | [x]  |
 | DNSSEC Chain Checker                      | `/dnssec-checker`                            | 1     | Indexed | [x]     | [x]  |
@@ -112,46 +112,46 @@ How to use it:
 | Registrar Lookup                          | `/domain-registrar`                          | 1     | Indexed | [x]     | [x]  |
 | Domain Registration Report                | `/domain-report`                             | 1     | Indexed | [x]     | [x]  |
 | Drive reliability explorer                | `/drive-reliability`                         | 1     | Indexed | [x]     | [x]  |
-| Free trial conversion                     | `/free-trial-conversion-calculator`          | 1     | Indexed | [x]     | [ ]  |
+| Free trial conversion                     | `/free-trial-conversion-calculator`          | 1     | Indexed | [x]     | [x]  |
 | IP and ASN lookup                         | `/ip-asn-lookup`                             | 1     | Indexed | [x]     | [x]  |
-| ISBN barcode generator                    | `/isbn-barcode-generator`                    | 1     | Indexed | [ ]     | [ ]  |
-| KDP backend keywords builder              | `/kdp-backend-keywords-builder`              | 1     | Indexed | [ ]     | [ ]  |
-| KDP book description formatter            | `/kdp-book-description-formatter`            | 1     | Indexed | [ ]     | [ ]  |
-| KDP book setup calculator                 | `/kdp-book-setup-calculator`                 | 1     | Indexed | [ ]     | [ ]  |
-| KDP Break-Even ACoS Calculator (upgrade)  | `/kdp-break-even-acos-calculator`            | 1     | Indexed | [ ]     | [ ]  |
-| KDP image DPI checker                     | `/kdp-image-dpi-checker`                     | 1     | Indexed | [ ]     | [ ]  |
-| KDP metadata checker (absorbs title)      | `/kdp-metadata-checker`                      | 1     | Indexed | [ ]     | [ ]  |
-| KDP page count estimator (upgrade)        | `/kdp-page-count-estimator`                  | 1     | Indexed | [ ]     | [ ]  |
-| KDP payment date calculator (upgrade)     | `/kdp-payment-date-calculator`               | 1     | Indexed | [ ]     | [ ]  |
-| KDP PDF preflight checker                 | `/kdp-pdf-preflight-checker`                 | 1     | Indexed | [ ]     | [ ]  |
-| KDP royalty calculator (absorbs price)    | `/kdp-royalty-calculator`                    | 1     | Indexed | [ ]     | [ ]  |
-| Kindle Unlimited KENP Earnings Calculator | `/kindle-unlimited-kenp-earnings-calculator` | 1     | Indexed | [ ]     | [ ]  |
-| LTV:CAC calculator                        | `/ltv-cac-calculator`                        | 1     | Indexed | [x]     | [ ]  |
+| ISBN barcode generator                    | `/isbn-barcode-generator`                    | 1     | Indexed | [x]     | [ ]  |
+| KDP backend keywords builder              | `/kdp-backend-keywords-builder`              | 1     | Indexed | [x]     | [ ]  |
+| KDP book description formatter            | `/kdp-book-description-formatter`            | 1     | Indexed | [x]     | [ ]  |
+| KDP book setup calculator                 | `/kdp-book-setup-calculator`                 | 1     | Indexed | [x]     | [ ]  |
+| KDP Break-Even ACoS Calculator (upgrade)  | `/kdp-break-even-acos-calculator`            | 1     | Indexed | [x]     | [ ]  |
+| KDP image DPI checker                     | `/kdp-image-dpi-checker`                     | 1     | Indexed | [x]     | [ ]  |
+| KDP metadata checker (absorbs title)      | `/kdp-metadata-checker`                      | 1     | Indexed | [x]     | [ ]  |
+| KDP page count estimator (upgrade)        | `/kdp-page-count-estimator`                  | 1     | Indexed | [x]     | [ ]  |
+| KDP payment date calculator (upgrade)     | `/kdp-payment-date-calculator`               | 1     | Indexed | [x]     | [ ]  |
+| KDP PDF preflight checker                 | `/kdp-pdf-preflight-checker`                 | 1     | Indexed | [x]     | [ ]  |
+| KDP royalty calculator (absorbs price)    | `/kdp-royalty-calculator`                    | 1     | Indexed | [x]     | [ ]  |
+| Kindle Unlimited KENP Earnings Calculator | `/kindle-unlimited-kenp-earnings-calculator` | 1     | Indexed | [x]     | [ ]  |
+| LTV:CAC calculator                        | `/ltv-cac-calculator`                        | 1     | Indexed | [x]     | [x]  |
 | LXC ID mapping checker                    | `/lxc-idmap-checker`                         | 1     | Indexed | [x]     | [x]  |
-| MRR calculator                            | `/mrr-calculator`                            | 1     | Indexed | [x]     | [ ]  |
-| MRR goal                                  | `/mrr-goal-calculator`                       | 1     | Indexed | [x]     | [ ]  |
-| MRR waterfall calculator                  | `/mrr-waterfall-calculator`                  | 1     | Indexed | [x]     | [ ]  |
+| MRR calculator                            | `/mrr-calculator`                            | 1     | Indexed | [x]     | [x]  |
+| MRR goal                                  | `/mrr-goal-calculator`                       | 1     | Indexed | [x]     | [x]  |
+| MRR waterfall calculator                  | `/mrr-waterfall-calculator`                  | 1     | Indexed | [x]     | [x]  |
 | Multi-TLD Availability                    | `/multi-tld-availability`                    | 1     | Indexed | [x]     | [x]  |
 | Nameserver Delegation Checker             | `/nameserver-checker`                        | 1     | Indexed | [x]     | [x]  |
-| Net Revenue Retention Calculator          | `/net-revenue-retention-calculator`          | 1     | Indexed | [x]     | [ ]  |
+| Net Revenue Retention Calculator          | `/net-revenue-retention-calculator`          | 1     | Indexed | [x]     | [x]  |
 | NFS firewall planner                      | `/nfs-firewall-rules`                        | 1     | Indexed | [x]     | [x]  |
 | NGINX proxy_pass calculator               | `/nginx-proxy-pass-calculator`               | 1     | Indexed | [x]     | [x]  |
-| Pixels to print size                      | `/pixels-to-print-size-calculator`           | 1     | Indexed | [ ]     | [ ]  |
+| Pixels to print size                      | `/pixels-to-print-size-calculator`           | 1     | Indexed | [x]     | [ ]  |
 | Punycode and IDN Converter                | `/punycode-converter`                        | 1     | Indexed | [x]     | [x]  |
 | RAID calculator                           | `/raid-calculator`                           | 1     | Indexed | [x]     | [x]  |
 | RAIDZ expansion                           | `/raidz-expansion-planner`                   | 1     | Indexed | [x]     | [x]  |
 | Rebuild calculator                        | `/rebuild-calculator`                        | 1     | Indexed | [x]     | [x]  |
 | Restic retention simulator                | `/restic-retention-simulator`                | 1     | Indexed | [x]     | [x]  |
 | Rsync filter tester                       | `/rsync-filter-tester`                       | 1     | Indexed | [x]     | [x]  |
-| SaaS gross margin calculator              | `/saas-gross-margin-calculator`              | 1     | Indexed | [x]     | [ ]  |
-| SaaS metrics calculator (absorbs ARPU)    | `/saas-metrics-calculator`                   | 1     | Indexed | [x]     | [ ]  |
+| SaaS gross margin calculator              | `/saas-gross-margin-calculator`              | 1     | Indexed | [x]     | [x]  |
+| SaaS metrics calculator (absorbs ARPU)    | `/saas-metrics-calculator`                   | 1     | Indexed | [x]     | [x]  |
 | Self-hosted app resource planner          | `/self-hosted-app-resource-planner`          | 1     | Indexed | [x]     | [x]  |
-| KDP series read-through calculator        | `/series-read-through-calculator`            | 1     | Indexed | [ ]     | [ ]  |
+| KDP series read-through calculator        | `/series-read-through-calculator`            | 1     | Indexed | [x]     | [ ]  |
 | Keyboard shortcuts cheat sheet generator  | `/shortcuts-cheatsheet-generator`            | 1     | Indexed | [x]     | [x]  |
 | SHR capacity calculator                   | `/shr-calculator`                            | 1     | Indexed | [x]     | [x]  |
 | Snapraid and mergerfs planner             | `/snapraid-mergerfs-planner`                 | 1     | Indexed | [x]     | [x]  |
 | SOA Consistency Checker                   | `/soa-checker`                               | 1     | Indexed | [x]     | [x]  |
-| Startup runway calculator (absorbs burn)  | `/startup-runway-calculator`                 | 1     | Indexed | [x]     | [ ]  |
+| Startup runway calculator (absorbs burn)  | `/startup-runway-calculator`                 | 1     | Indexed | [x]     | [x]  |
 | Storage growth planner                    | `/storage-growth-planner`                    | 1     | Indexed | [x]     | [x]  |
 | Storage layout advisor                    | `/storage-layout-advisor`                    | 1     | Indexed | [x]     | [x]  |
 | Domain Transfer Readiness                 | `/transfer-readiness`                        | 1     | Indexed | [x]     | [x]  |

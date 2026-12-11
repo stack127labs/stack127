@@ -1,0 +1,21 @@
+## What does the KDP PDF preflight checker look at?
+
+We open your PDF in your browser and read every page. For each one we measure the page size and its boxes, count placed images and work out their real DPI from how big they're drawn. We also check which fonts are used and whether they're embedded, the page count, and whether the file ends properly.
+
+Then we compare it all to what KDP expects for your setup. An interior should be your trim size, or trim plus 0.125 in wide and 0.25 in tall if it has bleed. A paperback cover should match the full-wrap size for your page count and paper. The file never leaves your device.
+
+## Why does one page show the wrong size?
+
+This is the problem we see most. You format a 6 × 9 book, but one page, often a map, a chart or an inserted image, was exported at letter size. KDP rejects the whole file for it. The **Page geometry** tab lists every page with its size, so you can find the stray one fast and re-export it.
+
+A whole file that's slightly off usually means bleed. If every page is 6.125 × 9.25 in and you said no bleed, either turn bleed on or export again without it.
+
+## What do "Fix" and "Check" mean?
+
+**Fix** means the file can't be checked or won't go through: it isn't a PDF, it's encrypted, or it can't be read. **Check** means a possible issue. A low-DPI image or a non-embedded font often causes a rejection or a blurry print, but sometimes it's fine, like a decorative image that was meant to be soft.
+
+We can't see everything KDP's own checker does. We don't check ink coverage, text running into the margins, or color profiles. If KDP flags something we didn't, its previewer shows the exact spot.
+
+## What should I do next?
+
+If an image is too low resolution, run it through the [KDP image DPI checker](/kdp-image-dpi-checker) to see how big it can print. For a cover that's the wrong size, get the exact numbers from the [KDP book setup calculator](/kdp-book-setup-calculator). And if your page count changed since you planned it, the [KDP page count estimator](/kdp-page-count-estimator) shows what that does to print cost.

@@ -24,7 +24,8 @@ export const searchIndex: SearchEntry[] = [
         item.href !== "/chmod-calculator" &&
         item.href !== "/ip-asn-lookup" &&
         item.href !== "/raid-calculator" &&
-        item.href !== "/mrr-calculator",
+        item.href !== "/mrr-calculator" &&
+        item.href !== "/kdp-royalty-calculator",
     )
     .map((item) => ({ title: item.label, href: item.href, kind: "Section" })),
   {
@@ -388,6 +389,95 @@ export const searchIndex: SearchEntry[] = [
     kind: "Tool",
     keywords:
       "startup runway burn rate burn multiple default alive cash out trough net burn hires fundraising",
+  },
+  {
+    title: "KDP Royalty, Min Price & Profit Calculator",
+    href: "/kdp-royalty-calculator",
+    kind: "Tool",
+    keywords:
+      "kdp royalty paperback hardcover ebook printing cost minimum list price profit amazon amazon.com",
+  },
+  {
+    title: "KDP Break-Even ACoS Calculator",
+    href: "/kdp-break-even-acos-calculator",
+    kind: "Tool",
+    keywords: "kdp acos amazon ads cpc bid ceiling break-even roas conversion rate book marketing",
+  },
+  {
+    title: "Kindle Unlimited KENP Earnings Calculator",
+    href: "/kindle-unlimited-kenp-earnings-calculator",
+    kind: "Tool",
+    keywords: "kindle unlimited kenp kenpc pages read payout rate ku borrow royalty estimate",
+  },
+  {
+    title: "KDP Series Read-Through Calculator",
+    href: "/series-read-through-calculator",
+    kind: "Tool",
+    keywords: "kdp series read-through reader ltv funnel book 1 ad budget cpc countdown deal",
+  },
+  {
+    title: "KDP Payment Date Calculator",
+    href: "/kdp-payment-date-calculator",
+    kind: "Tool",
+    keywords: "kdp payment date payday schedule eft wire check 60 days royalties ics calendar",
+  },
+  {
+    title: "KDP Book Setup Calculator",
+    href: "/kdp-book-setup-calculator",
+    kind: "Tool",
+    keywords:
+      "kdp book setup cover size spine width gutter margins bleed template paperback hardcover",
+  },
+  {
+    title: "KDP Page Count Estimator",
+    href: "/kdp-page-count-estimator",
+    kind: "Tool",
+    keywords: "kdp page count estimator word count trim size font spacing spine width print cost",
+  },
+  {
+    title: "KDP PDF Preflight Checker",
+    href: "/kdp-pdf-preflight-checker",
+    kind: "Tool",
+    keywords:
+      "kdp pdf preflight checker manuscript cover trim bleed fonts embedded dpi local browser",
+  },
+  {
+    title: "KDP Image DPI Checker",
+    href: "/kdp-image-dpi-checker",
+    kind: "Tool",
+    keywords:
+      "kdp image dpi checker 300 dpi resolution png jpeg cover interior illustrations bleed",
+  },
+  {
+    title: "Pixels to Print Size Calculator",
+    href: "/pixels-to-print-size-calculator",
+    kind: "Tool",
+    keywords: "pixels to print size inches cm mm dpi ppi resolution book trim converter",
+  },
+  {
+    title: "ISBN Barcode Generator",
+    href: "/isbn-barcode-generator",
+    kind: "Tool",
+    keywords: "isbn barcode generator ean-13 ean-5 price addon svg png pdf 300 dpi book cover kdp",
+  },
+  {
+    title: "KDP Metadata & Title Checker",
+    href: "/kdp-metadata-checker",
+    kind: "Tool",
+    keywords:
+      "kdp metadata checker book title analyzer subtitle 200 character limit keyword stuffing compliance",
+  },
+  {
+    title: "KDP Backend Keywords Builder",
+    href: "/kdp-backend-keywords-builder",
+    kind: "Tool",
+    keywords: "kdp backend keywords 7 slots 50 bytes utf-8 deduplicate amazon search terms",
+  },
+  {
+    title: "KDP Book Description Formatter",
+    href: "/kdp-book-description-formatter",
+    kind: "Tool",
+    keywords: "kdp book description html formatter amazon read more fold 4000 bytes allowed tags",
   },
 ];
 

@@ -1,0 +1,27 @@
+## How does the ISBN barcode generator build the barcode?
+
+We check your ISBN first. Every ISBN ends in a check digit worked out from the digits before it, so a single typo shows up right away. If you enter an ISBN-10, we convert it to the ISBN-13 that the barcode needs.
+
+Then we draw an EAN-13, the barcode type every book uses, with OCR-B digits underneath and the ISBN printed above. Everything is vector paths in pure black on white, with no fonts to embed and no color to shift at the printer. The SVG and PDF stay sharp at any size, and the PNG is 600 ppi for cover tools that only take images.
+
+Nothing leaves your browser. The barcode is drawn on your device.
+
+## What is the 5-digit number next to the barcode?
+
+That's the price add-on, a small EAN-5 barcode that bookstores read along with the ISBN. For US dollars it starts with a 5, then the price in cents: $14.99 becomes **51499**. If you don't want a price on the cover, **90000** means "no price", and it's what most indie authors use, because it never goes out of date when you change your list price.
+
+The add-on can't encode $99.99 or more. Above that, we print 90000. You can also leave the add-on off completely, but many stores and distributors expect to see one.
+
+## Will it fit the barcode box on my KDP cover?
+
+KDP reserves a 2″ × 1.2″ white box near the bottom-right of the back cover. Leave the size blank and we pick the largest scale that fits that box, up to 100%. For most hyphenated ISBNs with an add-on that's 90%, which still scans well.
+
+If you set your own size, we show whether it fits KDP's box and IngramSpark's smaller 1.75″ × 1″ box. Sizes run from 80% to 200%. Going below 80% makes the bars too thin for many scanners.
+
+Keep the white box around the bars. The blank space on each side is the quiet zone, and scanners need it to find where the barcode starts and ends. Don't place it on a busy background or over the spine.
+
+If your cover has no barcode, KDP can place a plain one in that box for you. Make your own when you want a price add-on, your own placement, or the same cover file for other printers.
+
+## What should I check next?
+
+Work out your full cover size, spine and bleed with the [KDP book setup calculator](/kdp-book-setup-calculator), then run your finished files through the [KDP PDF preflight checker](/kdp-pdf-preflight-checker). Before you publish, the [KDP metadata checker](/kdp-metadata-checker) catches title and subtitle problems that stall a review.

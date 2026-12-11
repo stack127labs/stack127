@@ -1,0 +1,23 @@
+## How does the description formatter clean my HTML?
+
+KDP's description box takes a small set of HTML tags: bold, italic, underline, h4 to h6 headings, paragraphs, line breaks and lists. Anything else is either ignored or makes your description look broken on the book page. We read your text one tag at a time and keep only those.
+
+Some tags we convert instead of dropping, so the look survives. `<strong>` becomes `<b>`, and big headings like `<h1>` to `<h3>` become `<h4>`, the largest heading KDP allows. Tags we don't support, like `<span>` or `<div>`, are unwrapped: the tag goes, the words stay. Scripts, styles, images and anything inside them are removed completely, along with every attribute such as colors and classes.
+
+If you paste plain text without any tags, blank lines become paragraphs and single line breaks stay as line breaks. Everything runs in your browser.
+
+## Where does Amazon's "Read more" fold fall?
+
+Amazon shows only the start of your description, then a "Read more" link. Where the cut lands changes by device and layout, so we mark it at about 300 characters of visible text. That's a fair guide for what most shoppers see before deciding to click.
+
+Those first few lines are your hook. Put the promise of the book there, not the setup. If the fold lands in the middle of your opening paragraph, try a shorter first line or a bold heading that does the selling on its own.
+
+## Do HTML tags count toward the 4,000-character limit?
+
+Yes. KDP's limit applies to what you paste into the box, and that includes the tags. A long description with lots of bold and list items can hit 4,000 sooner than the text alone suggests. The counter on the left measures what you typed, and the KDP HTML number on the right is the exact length of the cleaned version you'll paste.
+
+The preview is close to Amazon, not identical. Amazon's fonts, spacing and fold change with the store's design. If something matters a lot, check the live book page once it's published.
+
+## What should I check next?
+
+Run your title, subtitle and keywords through the [KDP metadata checker](/kdp-metadata-checker), which also flags promo wording in your description. Then fill your 7 keyword boxes with the [backend keywords builder](/kdp-backend-keywords-builder).

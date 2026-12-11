@@ -1,0 +1,21 @@
+## How does the keywords builder fill the 7 boxes?
+
+We clean your list first. Phrases are split on new lines and commas, extra spaces go, and repeats are dropped even when the capitals differ. If you add your title, any word that's already in it comes out of your phrases, because Amazon already indexes your title. Small joining words like "in" and "the" stay, so the phrases still read naturally.
+
+Then we pack the phrases in order. Each one goes into the first box with room left, so a short phrase can share a box with a longer one. Nothing gets cut in half: a phrase either fits whole or waits for the next box.
+
+## Why count bytes instead of characters?
+
+KDP's boxes are usually described as 50 characters each. Bytes are the stricter measure: letters like é, ü or ñ take 2 bytes in UTF-8, the way most systems store text. Plain English letters are 1 byte each, so for most lists the two numbers match. Counting bytes keeps you safe either way.
+
+The bar under each box counts real UTF-8 bytes, spaces included. If a box goes over 50 because of accented letters, we flag it in red so you can trim a word before pasting.
+
+## Why was a phrase left out?
+
+The audit table lists every phrase we changed or skipped, with the reason. **Duplicate** means you already had it. **Already in title** means every word is in your title, so the box space is better used for something new. **KDP wording** means the phrase uses words KDP warns about in keywords, like free, bestseller, #1, sale or Kindle Unlimited, or has quotation marks or HTML. **No room** means all 7 boxes were full.
+
+You can turn the title and wording filters off if you want to see everything placed. We can't tell you which phrases readers actually search, or how Amazon ranks them. That still takes research.
+
+## What should I check next?
+
+Run your title, subtitle and keywords through the [KDP metadata checker](/kdp-metadata-checker) to catch anything that would stall a review. Then format your blurb with the [book description formatter](/kdp-book-description-formatter). If you run ads on these keywords, the [break-even ACoS calculator](/kdp-break-even-acos-calculator) tells you how much each sale can cost.

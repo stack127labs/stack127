@@ -156,6 +156,27 @@ export const sectionBars: Record<string, SectionBar> = {
       { label: "Runway", href: "/startup-runway-calculator" },
     ],
   },
+  // Amazon KDP royalties, ads, print setup, PDF preflight, DPI, barcodes, and listing tools.
+  kdp: {
+    label: "KDP tools",
+    href: "/kdp-royalty-calculator",
+    links: [
+      { label: "Royalty", href: "/kdp-royalty-calculator" },
+      { label: "Break-even ACoS", href: "/kdp-break-even-acos-calculator" },
+      { label: "KENP", href: "/kindle-unlimited-kenp-earnings-calculator" },
+      { label: "Read-through", href: "/series-read-through-calculator" },
+      { label: "Pay dates", href: "/kdp-payment-date-calculator" },
+      { label: "Book setup", href: "/kdp-book-setup-calculator" },
+      { label: "Page count", href: "/kdp-page-count-estimator" },
+      { label: "PDF preflight", href: "/kdp-pdf-preflight-checker" },
+      { label: "Image DPI", href: "/kdp-image-dpi-checker" },
+      { label: "Px to print", href: "/pixels-to-print-size-calculator" },
+      { label: "ISBN barcode", href: "/isbn-barcode-generator" },
+      { label: "Metadata", href: "/kdp-metadata-checker" },
+      { label: "Keywords", href: "/kdp-backend-keywords-builder" },
+      { label: "Description", href: "/kdp-book-description-formatter" },
+    ],
+  },
 };
 
 /* ---- matching ---- */

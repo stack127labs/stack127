@@ -1,0 +1,23 @@
+## How do we work out an image's real print DPI?
+
+Print DPI is just pixels divided by inches. A 2,625 px wide image printed 8.625 in wide is about 304 DPI. So we read the pixel size straight from each file, then divide by the size it'll print at in your book. If the image and page have different shapes, we use the lower of the two sides, because that's the side that stretches most when the image fills the page.
+
+KDP asks for 300 DPI. Under 300, prints start to look soft. Under 200, KDP's own checker usually warns you about low resolution.
+
+We read only the file header, in your browser. Your images never upload anywhere.
+
+## Why does my 72 DPI image pass?
+
+Because the DPI stored in a file is just a label. Canva, Procreate and many phones write 72 DPI into the file no matter how many pixels it has. Printers ignore that label and use the pixels.
+
+So a 2,625 × 2,625 px image tagged 72 DPI is still sharp at 8.5 × 8.5 in. And a 1,050 px image tagged 300 DPI is still too small for a full page. The **Stored DPI** column shows the label so you can see the mismatch, but we judge by **Real DPI**.
+
+## What if an image comes up soft or too small?
+
+First check the placement size. A spot illustration that prints 3 in wide needs far fewer pixels than a full-bleed page. Pick **Custom size** and enter the real print size.
+
+If it's still too small, go back to the source. Re-export from your design app at a bigger pixel size, or ask your illustrator for a larger file. Upscaling with AI tools can help a bit, but it can't add real detail. **Crops to fit** means the image shape differs from the page, so part of it gets trimmed off when it fills the page.
+
+## What should I do next?
+
+To plan an image before you make it, the [pixels to print size calculator](/pixels-to-print-size-calculator) tells you how many pixels any print size needs. Once the images are placed in your book, run the full file through the [KDP PDF preflight checker](/kdp-pdf-preflight-checker). For cover art, get the exact canvas from the [KDP book setup calculator](/kdp-book-setup-calculator).
