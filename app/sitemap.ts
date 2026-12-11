@@ -65,6 +65,23 @@ async function movedSlugs() {
     "drive-reliability",
     "storage-growth-planner",
     "storage-layout-advisor",
+    "mrr-calculator",
+    "arr-calculator",
+    "mrr-waterfall-calculator",
+    "mrr-goal-calculator",
+    "break-even-mrr-calculator",
+    "annual-plan-discount-calculator",
+    "customer-churn-calculator",
+    "churn-rate-converter",
+    "net-revenue-retention-calculator",
+    "free-trial-conversion-calculator",
+    "saas-gross-margin-calculator",
+    "customer-acquisition-cost-calculator",
+    "customer-lifetime-value-calculator",
+    "ltv-cac-calculator",
+    "cac-payback-calculator",
+    "saas-metrics-calculator",
+    "startup-runway-calculator",
   ];
 }
 

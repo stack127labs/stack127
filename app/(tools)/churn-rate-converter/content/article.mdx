@@ -1,0 +1,23 @@
+## How do you convert monthly churn to annual churn?
+
+You compound it. Annual churn is 1 minus your monthly retention raised to the 12th power: 1 − (1 − 0.05)¹² for 5% a month. That gives 46%, not 60%. Going the other way, we take the 12th root of annual retention. Quarterly works the same, with 3 months to a quarter.
+
+We do the math with exact fractions, so the result does not drift from rounding. Every number you see is rounded only once, at the end.
+
+## Why is multiplying by 12 wrong?
+
+Because each month you lose a share of a smaller group. Say you start with 100 customers and lose 5% a month. In month one you lose 5. In month two you lose 5% of 95, which is 4.75. By month 12 you are losing under 3 a month. Add it up and 54 customers are left, so you lost 46%.
+
+Multiplying by 12 acts as if you lose 5 every month forever. That overstates yearly churn by 14 points here, and the gap gets worse as churn rises. At 10% a month the quick guess says 120%, which is impossible. Dividing annual churn by 12 has the same problem in reverse: it makes monthly churn look smaller than it is.
+
+## What do lifespan and half-life mean?
+
+Average lifespan is 1 divided by the churn rate. At 5% a month the average customer stays about 20 months. It is the number most LTV formulas use.
+
+Half-life is when half of a starting group is gone. At 5% a month that is about 13.5 months. It is shorter than the average lifespan because a few long-staying customers pull the average up. If you plan around "most of them stay 20 months", the half-life is the more honest number.
+
+Both assume churn stays flat. Real cohorts usually churn faster early and slower later, so treat these as a model, not a promise.
+
+## What should I check next?
+
+To get a monthly rate from your own numbers first, use the [customer churn calculator](/customer-churn-calculator). It also splits logo churn from revenue churn. Then put the monthly rate into the [customer lifetime value calculator](/customer-lifetime-value-calculator) to see what each customer is worth.

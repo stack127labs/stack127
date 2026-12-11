@@ -23,7 +23,8 @@ export const searchIndex: SearchEntry[] = [
         item.href !== "/domain-lookup" &&
         item.href !== "/chmod-calculator" &&
         item.href !== "/ip-asn-lookup" &&
-        item.href !== "/raid-calculator",
+        item.href !== "/raid-calculator" &&
+        item.href !== "/mrr-calculator",
     )
     .map((item) => ({ title: item.label, href: item.href, kind: "Section" })),
   {
@@ -280,6 +281,113 @@ export const searchIndex: SearchEntry[] = [
     kind: "Tool",
     keywords:
       "storage layout advisor compare zfs raid shr unraid mirror vdev workload recommendation",
+  },
+  {
+    title: "MRR Calculator",
+    href: "/mrr-calculator",
+    kind: "Tool",
+    keywords: "mrr monthly recurring revenue saas plans tiers annual quarterly billing arpu",
+  },
+  {
+    title: "ARR Calculator",
+    href: "/arr-calculator",
+    kind: "Tool",
+    keywords: "arr annual recurring revenue acv multi-year contracts valuation multiple growth",
+  },
+  {
+    title: "MRR Waterfall Calculator",
+    href: "/mrr-waterfall-calculator",
+    kind: "Tool",
+    keywords:
+      "mrr waterfall bridge net new mrr expansion contraction reactivation churn quick ratio",
+  },
+  {
+    title: "MRR Goal Calculator",
+    href: "/mrr-goal-calculator",
+    kind: "Tool",
+    keywords: "mrr goal target eta pace churn ceiling steady state monthly growth forecast",
+  },
+  {
+    title: "Break-Even MRR Calculator",
+    href: "/break-even-mrr-calculator",
+    kind: "Tool",
+    keywords: "break-even mrr fixed costs founder salary ramen profitability gross margin runway",
+  },
+  {
+    title: "Annual Plan Discount Calculator",
+    href: "/annual-plan-discount-calculator",
+    kind: "Tool",
+    keywords: "annual plan discount months free stripe paddle lemon squeezy fees cash flow churn",
+  },
+  {
+    title: "Customer & Revenue Churn Calculator",
+    href: "/customer-churn-calculator",
+    kind: "Tool",
+    keywords:
+      "customer churn logo churn revenue churn gross mrr churn net mrr churn negative churn cohort",
+  },
+  {
+    title: "Churn Rate Converter",
+    href: "/churn-rate-converter",
+    kind: "Tool",
+    keywords: "churn rate converter monthly quarterly annual compound survival cohort half life",
+  },
+  {
+    title: "Net Revenue Retention Calculator",
+    href: "/net-revenue-retention-calculator",
+    kind: "Tool",
+    keywords: "nrr grr net dollar retention gross revenue retention expansion contraction churn",
+  },
+  {
+    title: "Free Trial Conversion Calculator",
+    href: "/free-trial-conversion-calculator",
+    kind: "Tool",
+    keywords:
+      "free trial conversion opt-in credit card freemium cohort maturity confidence interval",
+  },
+  {
+    title: "SaaS Gross Margin Calculator",
+    href: "/saas-gross-margin-calculator",
+    kind: "Tool",
+    keywords: "saas gross margin ai saas cogs hosting llm api support payment processing fees",
+  },
+  {
+    title: "Customer Acquisition Cost Calculator",
+    href: "/customer-acquisition-cost-calculator",
+    kind: "Tool",
+    keywords: "cac customer acquisition cost blended paid cpa sales marketing spend organic",
+  },
+  {
+    title: "Customer Lifetime Value Calculator",
+    href: "/customer-lifetime-value-calculator",
+    kind: "Tool",
+    keywords: "ltv clv customer lifetime value gross profit arpu churn discount realized cash",
+  },
+  {
+    title: "LTV:CAC Calculator",
+    href: "/ltv-cac-calculator",
+    kind: "Tool",
+    keywords: "ltv cac ratio unit economics sensitivity matrix payback benchmark 3x",
+  },
+  {
+    title: "CAC Payback Calculator",
+    href: "/cac-payback-calculator",
+    kind: "Tool",
+    keywords: "cac payback period months gross margin retention adjusted cash recovery",
+  },
+  {
+    title: "SaaS Metrics Calculator",
+    href: "/saas-metrics-calculator",
+    kind: "Tool",
+    keywords:
+      "saas metrics dashboard arpu arpa seats accounts mrr arr nrr ltv cac payback board summary",
+  },
+  {
+    title: "Startup Runway & Burn Multiple Calculator",
+    href: "/startup-runway-calculator",
+    kind: "Tool",
+    keywords:
+      "startup runway burn rate burn multiple default alive cash out trough net burn hires fundraising",
   },
 ];
 

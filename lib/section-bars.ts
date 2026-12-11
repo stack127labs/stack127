@@ -132,6 +132,30 @@ export const sectionBars: Record<string, SectionBar> = {
       { label: "Layout advisor", href: "/storage-layout-advisor" },
     ],
   },
+  // SaaS MRR, ARR, churn, retention, trial, margin, unit economics, metrics hub, and runway tools.
+  saas: {
+    label: "SaaS tools",
+    href: "/mrr-calculator",
+    links: [
+      { label: "MRR", href: "/mrr-calculator" },
+      { label: "ARR", href: "/arr-calculator" },
+      { label: "Waterfall", href: "/mrr-waterfall-calculator" },
+      { label: "MRR goal", href: "/mrr-goal-calculator" },
+      { label: "Break-even", href: "/break-even-mrr-calculator" },
+      { label: "Annual plan", href: "/annual-plan-discount-calculator" },
+      { label: "Churn", href: "/customer-churn-calculator" },
+      { label: "Churn rate", href: "/churn-rate-converter" },
+      { label: "NRR", href: "/net-revenue-retention-calculator" },
+      { label: "Trial conv.", href: "/free-trial-conversion-calculator" },
+      { label: "Gross margin", href: "/saas-gross-margin-calculator" },
+      { label: "CAC", href: "/customer-acquisition-cost-calculator" },
+      { label: "LTV", href: "/customer-lifetime-value-calculator" },
+      { label: "LTV:CAC", href: "/ltv-cac-calculator" },
+      { label: "CAC payback", href: "/cac-payback-calculator" },
+      { label: "Metrics hub", href: "/saas-metrics-calculator" },
+      { label: "Runway", href: "/startup-runway-calculator" },
+    ],
+  },
 };
 
 /* ---- matching ---- */

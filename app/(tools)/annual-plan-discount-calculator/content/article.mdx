@@ -1,0 +1,23 @@
+## How does the calculator decide if an annual discount pays off?
+
+We compare two customers who sign up on the same day. One pays monthly and might cancel any month. The other pays for a year upfront at your discount.
+
+The monthly customer's expected cash is each month's price times the chance they are still around. At 5% monthly churn, a $49 customer pays for about 9.2 months in the first year, which is around $450, not $588. The annual customer pays $490 once. Compare those two and you know if the discount earns or costs you money.
+
+Payment fees make the gap bigger. Stripe's fixed $0.30 hits every charge, so one annual charge costs less in fees than twelve monthly ones. We use the presets' published US card rates, checked on 10 October 2026.
+
+## What is the max safe discount?
+
+It's the biggest discount where the annual plan still collects as much as monthly billing would, on average. Go past it and you are giving away more than churn would have cost you.
+
+It depends almost entirely on churn. With low churn, monthly customers stay around and pay full price, so even 10% off can lose money. With high churn, the annual plan locks in cash you would never have seen, so a generous discount still wins. That's why "2 months free" is great for some products and a mistake for others.
+
+## What does this leave out?
+
+It doesn't count the value of cash today. Money upfront can pay for ads or hiring right away, and that's often the real reason to push annual plans. It also assumes churn is the same for both groups. In reality, people who pick annual are usually more committed, so they churn less at renewal. Add a renewal rate to see years two and three.
+
+Refunds, taxes and currency conversion fees aren't included.
+
+## What should I check next?
+
+To see how long a monthly customer really stays and what they're worth, try the [customer lifetime value calculator](/customer-lifetime-value-calculator). If you know yearly churn but not monthly, the [churn rate converter](/churn-rate-converter) turns one into the other.

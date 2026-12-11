@@ -50,18 +50,24 @@ function databaseUrl() {
   return parsed.toString();
 }
 
+const isBuildPhase = () => process.env.NEXT_PHASE === "phase-production-build";
+
 // One pool per process, kept across dev reloads.
 const globalForPg = globalThis as typeof globalThis & { stack127UiPool?: Pool };
 
 export function getPool() {
   if (!globalForPg.stack127UiPool) {
+    const build = isBuildPhase();
     const pool = new Pool({
       connectionString: databaseUrl(),
       // Every transaction on these connections is read-only.
       options: "-c default_transaction_read_only=on",
       connectionTimeoutMillis: 15_000,
-      idleTimeoutMillis: 10_000,
-      max: 4,
+      idleTimeoutMillis: build ? 2_000 : 10_000,
+      // Next.js runs many static-build workers in parallel, each with its own pool; keep each
+      // worker to two connections so large static builds stay below Postgres role limits without
+      // serializing per-page queries into 60s timeouts.
+      max: build ? 2 : 4,
       query_timeout: 60_000,
     });
     // pg drops a broken idle client itself; handling the event keeps it from crashing the
@@ -72,8 +78,9 @@ export function getPool() {
   return globalForPg.stack127UiPool;
 }
 
-// At most three queries at once per process, so a page's parallel report queries wait here
-// rather than in the pool, where waiting counts against the connection timeout.
+// At most three queries at once per runtime process (two per worker during `next build`), so a
+// page's parallel report queries wait here rather than in the pool, where waiting counts against
+// the connection timeout.
 const queryLimit = 3;
 let running = 0;
 type Waiter = { start: () => void; bounded: boolean };
@@ -108,8 +115,9 @@ export function withoutQueryBounds<T>(work: () => Promise<T>): Promise<T> {
 }
 
 function takeTurn(bounded: boolean) {
+  const limit = isBuildPhase() ? 2 : queryLimit;
   return new Promise<void>((resolve, reject) => {
-    if (running < queryLimit) {
+    if (running < limit) {
       running++;
       return resolve();
     }

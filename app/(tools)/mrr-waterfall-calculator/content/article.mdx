@@ -1,0 +1,29 @@
+## How does the MRR waterfall work?
+
+An MRR waterfall, or MRR bridge, explains how you got from last month's MRR to this month's. You start with opening MRR, add what came in and take away what went out:
+
+- **New**: MRR from customers who paid for the first time.
+- **Expansion**: upgrades, extra seats and add-ons from existing customers.
+- **Reactivation**: customers who had cancelled and came back.
+- **Contraction**: downgrades and removed seats.
+- **Churned**: MRR from customers who cancelled.
+
+Ending MRR is the start plus the three gains minus the two losses. We check the math in exact cents and stop you if the losses would push MRR below zero, because that means a number is off somewhere.
+
+## What is the quick ratio, and why does 4× matter?
+
+The quick ratio is gains divided by losses: (new + expansion + reactivation) ÷ (contraction + churn). It answers a simple question: for every dollar you lose, how many do you add?
+
+Below 1 means you are shrinking. Between 1 and 4 means you are growing, but churn is taking a real bite. Around 4 or more is what people usually call efficient growth. It's a rule of thumb, not a law. Early on, a few big deals can swing it a lot from month to month, so look at the trend over a few months.
+
+Net retention here is monthly: how much of last month's MRR you kept from the same customers, counting expansion but not new or reactivated revenue. Above 100% means your existing customers grow on their own.
+
+## Where do these numbers come from?
+
+From your billing tool. Stripe, Paddle, Chargebee and most others can export MRR movements by type. If yours only shows a total, compare each customer's MRR at the start and end of the month: new customers are new, missing ones churned, the rest are expansion or contraction.
+
+Count each customer once. A customer who downgrades and then cancels in the same month is churn, not both.
+
+## What should I check next?
+
+To see the same picture over a year, the [net revenue retention calculator](/net-revenue-retention-calculator) works out annual NRR. If churn is the biggest red bar, the [customer churn calculator](/customer-churn-calculator) breaks it down by customers instead of dollars.
