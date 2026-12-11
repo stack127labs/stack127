@@ -51,6 +51,13 @@ export function resolveCurrentText(text: string, now = new Date()): string {
   );
 }
 
+/** Normalize legacy DB author spelling ("Raviteja KNTS") to canonical "Ravi Teja KNTS". */
+export function normalizeCourseAuthorName(name: string): string {
+  const trimmed = name.trim();
+  if (/^raviteja\s+knts$/i.test(trimmed)) return "Ravi Teja KNTS";
+  return trimmed;
+}
+
 /** Strip <mark> tags for plain-text titles, breadcrumbs, and structured data. */
 export function stripTitleMarks(title: string): string {
   return title.replace(/<\/?mark>/g, "");

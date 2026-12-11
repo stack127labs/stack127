@@ -1,7 +1,12 @@
 import { notFound } from "next/navigation";
 import { query } from "@/lib/db";
 import { memo } from "@/lib/memo";
-import { type CourseDefinition, resolveCurrentText, stripTitleMarks } from "./types";
+import {
+  type CourseDefinition,
+  normalizeCourseAuthorName,
+  resolveCurrentText,
+  stripTitleMarks,
+} from "./types";
 
 type CourseRow = {
   page_id: number | string;
@@ -74,7 +79,7 @@ const loadCourse = memo(async (registrySlug: string): Promise<CourseDefinition |
     cardName: content.card_name,
     cardDescription: content.card_description,
     author: {
-      name: content.author_name,
+      name: normalizeCourseAuthorName(content.author_name),
       avatarUrl: content.author_avatar_url,
     },
     navigationLabel: content.navigation_label,

@@ -6,6 +6,7 @@ import {
   courseLessonNeighbors,
   groupCourseLessons,
   inferCourseCodeTitle,
+  normalizeCourseAuthorName,
   resolveCurrentText,
   stripTitleMarks,
 } from "../../lib/courses/types.ts";
@@ -100,4 +101,11 @@ test("inferCourseCodeTitle detects compose snippets (including indented fragment
     "Command",
   );
   assert.equal(inferCourseCodeTitle("sudo apt update\nsudo apt upgrade -y"), "Command");
+});
+
+test("normalizeCourseAuthorName formats Ravi Teja KNTS consistently", () => {
+  assert.equal(normalizeCourseAuthorName("Raviteja KNTS"), "Ravi Teja KNTS");
+  assert.equal(normalizeCourseAuthorName("  raviteja   knts "), "Ravi Teja KNTS");
+  assert.equal(normalizeCourseAuthorName("Ravi Teja KNTS"), "Ravi Teja KNTS");
+  assert.equal(normalizeCourseAuthorName("Jane Doe"), "Jane Doe");
 });
