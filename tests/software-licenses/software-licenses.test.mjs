@@ -43,8 +43,8 @@ test("page and license copy contain zero em-dashes or en-dashes", () => {
   ];
   for (const rel of files) {
     const text = readFileSync(path.join(process.cwd(), rel), "utf8");
-    assert.ok(!text.includes("\u2014"), `${rel} must not contain em-dash (—)`);
-    assert.ok(!text.includes("\u2013"), `${rel} must not contain en-dash (–)`);
+    assert.ok(!text.includes("\u2014"), `${rel} must not contain em-dash (U+2014)`);
+    assert.ok(!text.includes("\u2013"), `${rel} must not contain en-dash (U+2013)`);
   }
   const searchSource = readFileSync(path.join(process.cwd(), "lib/search.ts"), "utf8");
   const entryIndex = searchSource.indexOf("/software-licenses-for-self-hosting");
@@ -121,7 +121,7 @@ test("summarizeLicenseFamilies rolls up counts cleanly without double counting",
   );
   assert.deepEqual(summary, [
     { id: "permissive", label: "Permissive & public domain", count: 1950 },
-    { id: "copyleft", label: "Copyleft (GPL, AGPL, MPL)", count: 1560 },
+    { id: "copyleft", label: "Copyleft (GPL, AGPL, MPL, more)", count: 1560 },
     { id: "source-available", label: "Source-available & proprietary", count: 20 },
     { id: "no-license", label: "No license declared", count: 330 },
     { id: "other", label: "Other or unknown", count: 1020, muted: true },

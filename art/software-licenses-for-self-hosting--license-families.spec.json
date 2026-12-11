@@ -1,32 +1,32 @@
 {
   "id": "software-licenses-for-self-hosting--license-families",
   "page": "software-licenses-for-self-hosting",
-  "type": "buckets",
-  "takeaway": "The four license families differ by what must stay open and when that obligation begins.",
+  "type": "tradeoff",
+  "takeaway": "How the four main license families compare on sharing code edits and offering hosted SaaS.",
   "source": "conceptual figure, no external data",
-  "dataAsOf": "2026-07-31",
+  "dataAsOf": "2026-12-12",
   "seed": 19,
-  "width": 660,
+  "width": 604,
+  "height": 208,
   "data": {
-    "items": [
+    "cols": [132, 114, 152, 160],
+    "headers": ["Family", "Examples", "Share your edits?", "Offer as SaaS?"],
+    "rows": [
       {
-        "label": "permissive",
         "tone": "good",
-        "members": ["notices travel", "fork may close"]
+        "cells": ["Permissive", "MIT, Apache", "Never required", "Yes, even closed"]
       },
       {
-        "label": "weak copyleft",
-        "members": ["covered code open", "rest may stay closed"]
+        "tone": "ink",
+        "cells": ["Weak copyleft", "MPL, LGPL", "Only edited files", "Yes"]
       },
       {
-        "label": "copyleft",
         "tone": "note",
-        "members": ["program source follows", "network may add a path"]
+        "cells": ["Strong copyleft", "GPL, AGPL", "Whole app if shared", "Yes; AGPL opens edits"]
       },
       {
-        "label": "restricted",
         "tone": "warn",
-        "members": ["business terms vary", "not open source"]
+        "cells": ["Source-available", "BUSL, FSL, SSPL", "Depends on terms", "Usually blocked"]
       }
     ]
   }

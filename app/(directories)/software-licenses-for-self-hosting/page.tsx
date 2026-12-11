@@ -66,11 +66,22 @@ export default async function SoftwareLicensesPage() {
           className="mt-14 max-w-prose border-t border-line pt-12"
         >
           <h2 className="mb-2 text-xl" id="license-breakdown">
-            What {numberFormat.format(stats.totalApps)} self-hosted apps actually use
+            How licenses divide across {numberFormat.format(stats.totalApps)} self-hosted apps
           </h2>
           <p className="mb-5 text-sm leading-relaxed text-muted">
-            We pulled the declared license from every published app in our self-host directory.
-            Right now,{" "}
+            Live data from our{" "}
+            <Link
+              className="text-fg underline decoration-line-strong underline-offset-3 transition-colors hover:text-accent-text hover:decoration-current"
+              href="/self-host-apps"
+              prefetch={false}
+            >
+              self-hosted apps directory
+            </Link>
+            : across all{" "}
+            <strong className="tabular font-semibold text-fg">
+              {numberFormat.format(stats.totalApps)}
+            </strong>{" "}
+            published apps we track today,{" "}
             <strong className="tabular font-semibold text-fg">
               {numberFormat.format(permissiveCount)}
             </strong>{" "}
@@ -78,11 +89,11 @@ export default async function SoftwareLicensesPage() {
             <strong className="tabular font-semibold text-fg">
               {numberFormat.format(copyleftCount)}
             </strong>{" "}
-            use copyleft (GPL, AGPL, or MPL), and{" "}
+            use copyleft licenses, and{" "}
             <strong className="tabular font-semibold text-fg">
               {numberFormat.format(noLicenseCount)}
             </strong>{" "}
-            public repositories declare no license file at all.
+            have no license declared at all.
           </p>
           <StackBars
             label={`License family breakdown across ${numberFormat.format(stats.totalApps)} self-hosted apps`}
@@ -104,7 +115,7 @@ export default async function SoftwareLicensesPage() {
             between them is simple: what you have to share back, and what action triggers that duty.
           </p>
           <MarkerArt
-            caption="The four license families differ by what must stay open and when that obligation begins."
+            caption="How the four main license families compare on sharing code edits and offering hosted SaaS."
             className="my-6"
             svg={softwareLicensesForSelfHostingLicenseFamiliesArt}
           />

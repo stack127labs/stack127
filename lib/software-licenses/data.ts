@@ -44,37 +44,37 @@ export const licenseSections: readonly LicenseSection[] = [
     id: "permissive",
     title: "Permissive & public domain",
     intro:
-      "Run it, change it, sell it, or keep your fork private. Self-hosters get zero surprises, and creators pick these for maximum adoption.",
+      "The fewest rules. Use, modify, or sell the software with almost no strings attached, and keep your own changes private if you want.",
   },
   {
     id: "weak-copyleft",
     title: "Weak copyleft",
     intro:
-      "Free to run anywhere. Only distributed edits to the licensed files or library stay open, while the rest of your product can stay private.",
+      "Share-back rules apply only to the licensed files or library itself. If you edit and distribute those files, share those edits; the rest of your app can stay private.",
   },
   {
     id: "strong-copyleft",
     title: "Strong & network copyleft",
     intro:
-      "The whole app stays open source. GPL triggers when you distribute builds, while AGPL also triggers when you modify the app and serve users over a network.",
+      "If you ship a modified version, the whole app must stay open source too. GPL triggers when you distribute copies; AGPL also triggers when users access your edited app over a network.",
   },
   {
     id: "source-available",
     title: "Source-available & restricted",
     intro:
-      "Readable code with commercial or hosting limits outside OSI open source. Usually fine for personal self-hosting, but read the exact grant before offering a service.",
+      "You can read the code and usually self-host it for yourself, but it is not full open source. Most of these restrict paid hosting, competing products, or commercial use.",
   },
   {
     id: "cc-content",
     title: "Content & docs",
     intro:
-      "Built for documentation, wikis, icons, and media packs rather than backend code. Always check which part of the repository they actually cover.",
+      "Licenses made for guides, wikis, icons, and media rather than app code. When you spot one on a repo, check whether it covers only the docs or the whole project.",
   },
   {
     id: "patterns",
     title: "Licensing patterns",
     intro:
-      "Common real-world setups you will see on GitHub repos and directory cards that are not a single license text.",
+      "Common real-world setups you will see on GitHub repos that mix two licenses or split free and paid features, instead of using a single license file.",
   },
 ];
 
@@ -842,7 +842,7 @@ export function summarizeLicenseFamilies(
 
   const items: LicenseFamilySummary[] = [
     { id: "permissive", label: "Permissive & public domain", count: permissive },
-    { id: "copyleft", label: "Copyleft (GPL, AGPL, MPL)", count: copyleft },
+    { id: "copyleft", label: "Copyleft (GPL, AGPL, MPL, more)", count: copyleft },
     { id: "source-available", label: "Source-available & proprietary", count: sourceAvailable },
     { id: "no-license", label: "No license declared", count: noLicense },
     { id: "other", label: "Other or unknown", count: other, muted: true },
