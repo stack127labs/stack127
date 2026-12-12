@@ -1,4 +1,5 @@
 import { softwareLicenses } from "../software-licenses/data.ts";
+import { getRecommendedPickRank } from "./picks.ts";
 import {
   SELF_HOST_APPS_SORTS,
   SELF_HOST_MAINTENANCE_VALUES,
@@ -74,7 +75,7 @@ export class SelfHostAppsSearchInputError extends Error {}
 export function defaultSelfHostAppsSearchParams(lockedCategory?: string): SelfHostAppsSearchParams {
   return {
     q: "",
-    sort: "popular",
+    sort: "recommended",
     page: 1,
     category: lockedCategory ? [lockedCategory] : [],
     license: [],
@@ -168,7 +169,8 @@ export function parseSelfHostAppsSearchParams(params: URLSearchParams): SelfHost
   }
 
   const rawSort = single("sort");
-  const mappedSort = rawSort === "healthy" ? "updated" : rawSort;
+  const mappedSort =
+    rawSort === "healthy" ? "updated" : rawSort === "popular" ? "recommended" : rawSort;
   if (mappedSort && !(SELF_HOST_APPS_SORTS as readonly string[]).includes(mappedSort)) {
     throw new SelfHostAppsSearchInputError("Invalid sort value.");
   }
@@ -184,7 +186,7 @@ export function parseSelfHostAppsSearchParams(params: URLSearchParams): SelfHost
 
   return {
     q,
-    sort: (mappedSort || "popular") as SelfHostAppsSort,
+    sort: (mappedSort || "recommended") as SelfHostAppsSort,
     page: Math.min(Number(rawPage || 1), 1_000_000),
     category: multiple("category"),
     license: multiple("license", LICENSE_ID_SET),
@@ -219,7 +221,7 @@ export function parseBrowserSearchParams(
       continue;
     }
     if (key === "sort") {
-      const mapped = value === "healthy" ? "updated" : value;
+      const mapped = value === "healthy" ? "updated" : value === "popular" ? "recommended" : value;
       if ((SELF_HOST_APPS_SORTS as readonly string[]).includes(mapped) && !clean.has("sort")) {
         clean.set("sort", mapped);
       }
@@ -288,7 +290,7 @@ export function buildSelfHostSearchQuery(
   const out = new URLSearchParams();
   const q = params.q.trim();
   if (q) out.set("q", q);
-  if (params.sort !== "popular") out.set("sort", params.sort);
+  if (params.sort !== "recommended") out.set("sort", params.sort);
 
   const categories = options.lockedCategory
     ? options.includeLockedCategory
@@ -456,6 +458,107 @@ export function buildSelfHostFacets(
   return { categories, licenses, installMethods };
 }
 
+const HOMELAB_CATALOG_METHODS = new Set([
+  "unraid",
+  "truenas_scale",
+  "umbrel",
+  "casaos",
+  "yunohost",
+  "runtipi",
+  "cosmos",
+  "proxmox",
+  "home_assistant_os",
+  "openmediavault",
+  "synology",
+  "qnap",
+]);
+
+/**
+ * Score for the default "Recommended" sort:
+ * - Archived projects always sink to the bottom (even if previously curated).
+ * - Core curated staples (ranks 1..24) anchor Page 1 with balanced categories.
+ * - Extended curated staples (ranks 25..70) lead category pages and blend cleanly
+ *   with trending, active, well-packaged self-hosted apps.
+ * - Trending uses real 30-day star gain when available (Step 2a), falling back to
+ *   rising star velocity on active repos created within the last 36 months.
+ */
+export function computeRecommendedScore(app: SelfHostAppRecord, referenceDate: string): number {
+  const stars = Math.max(0, app.stars ?? 0);
+  if (app.maintenanceStatus === "archived") {
+    return -1000 + Math.log10(1 + stars);
+  }
+
+  const refMs = Date.parse(referenceDate) || Date.now();
+  const dayMs = 86_400_000;
+
+  // 1. Trending / momentum (0..55 pts)
+  let trendingPts = 0;
+  if (typeof app.starsGain30d === "number" && app.starsGain30d > 0) {
+    trendingPts = Math.min(55, Math.log10(1 + app.starsGain30d) * 16);
+  } else if (app.maintenanceStatus === "active" && stars >= 250 && app.repoCreatedAt) {
+    const createdMs = Date.parse(app.repoCreatedAt);
+    if (Number.isFinite(createdMs) && refMs > createdMs) {
+      const ageDays = Math.max(30, (refMs - createdMs) / dayMs);
+      if (ageDays <= 1095) {
+        const monthlyVelocity = (stars / ageDays) * 30;
+        const ageWeight = ageDays <= 540 ? 1 : Math.max(0.25, 1 - ((ageDays - 540) / 555) * 0.75);
+        trendingPts = Math.min(36, Math.log10(1 + monthlyVelocity) * 10 * ageWeight);
+      }
+    }
+  }
+
+  // 2. Log-scaled stars (0..60 pts): smooth curve so 250k does not crush 15k staples
+  const starsPts = stars > 0 ? Math.min(60, Math.log10(1 + stars) * 11.5) : 0;
+
+  // 3. Maintenance & recency (-20..+26 pts)
+  let recencyPts = 0;
+  if (app.maintenanceStatus === "active") {
+    const latestTs = latestActivityTimestamp(app);
+    const daysSince = latestTs > 0 ? Math.max(0, (refMs - latestTs) / dayMs) : 999;
+    if (daysSince <= 30) recencyPts = 26;
+    else if (daysSince <= 90) recencyPts = 21;
+    else if (daysSince <= 180) recencyPts = 16;
+    else recencyPts = 10;
+  } else if (app.maintenanceStatus === "slow") {
+    recencyPts = 2;
+  } else if (app.maintenanceStatus === "stale") {
+    recencyPts = -20;
+  }
+
+  // 4. Self-host install readiness (0..26 pts)
+  const methods = effectiveInstallSet(app);
+  let installPts = 0;
+  if (app.dockerSupport === "official") installPts += 8;
+  else if (app.dockerSupport === "community") installPts += 3;
+  if (methods.has("compose")) installPts += 6;
+  let homelabCount = 0;
+  for (const m of methods) {
+    if (HOMELAB_CATALOG_METHODS.has(m)) homelabCount += 1;
+  }
+  installPts += Math.min(12, homelabCount * 3);
+
+  // 5. Source model & metadata completeness (-4..+12 pts)
+  const sourcePts =
+    app.sourceModel === "open_source"
+      ? 6
+      : app.sourceModel === "source_available"
+        ? 2
+        : app.sourceModel === "unknown"
+          ? -4
+          : 0;
+  const completenessPts = (app.iconUrl ? 3 : 0) + (app.ramMinMb !== null ? 3 : 0);
+
+  // 6. Curated classic staples boost
+  const pickRank = getRecommendedPickRank(app.slug);
+  let pickPts = 0;
+  if (pickRank !== null) {
+    pickPts =
+      pickRank <= 24 ? 1000 - (pickRank - 1) * 8 : Math.max(25, 145 - (pickRank - 25) * 2.5);
+  }
+
+  return pickPts + trendingPts + starsPts + recencyPts + installPts + sourcePts + completenessPts;
+}
+
 /** Filter, sort, and paginate the self-host catalog cleanly. */
 export function selectSelfHostApps(
   catalog: readonly SelfHostAppRecord[],
@@ -470,7 +573,7 @@ export function selectSelfHostApps(
   const phrase = params.q.trim().toLowerCase().replace(/\s+/g, " ");
   const words = phrase ? phrase.split(" ").filter(Boolean) : [];
 
-  const matched: { app: SelfHostAppRecord; score: number }[] = [];
+  const matched: { app: SelfHostAppRecord; score: number; recScore: number }[] = [];
 
   for (const app of catalog) {
     let score = 0;
@@ -536,11 +639,11 @@ export function selectSelfHostApps(
       if (!signalOk) continue;
     }
 
-    matched.push({ app, score });
+    matched.push({ app, score, recScore: computeRecommendedScore(app, referenceDate) });
   }
 
   matched.sort((a, b) => {
-    if (words.length > 0 && params.sort === "popular" && a.score !== b.score) {
+    if (words.length > 0 && params.sort === "recommended" && a.score !== b.score) {
       return b.score - a.score;
     }
     if (params.sort === "name") {
@@ -548,22 +651,22 @@ export function selectSelfHostApps(
     }
     if (params.sort === "stars") {
       const diff = (b.app.stars ?? -1) - (a.app.stars ?? -1);
-      return diff !== 0 ? diff : b.app.popularityScore - a.app.popularityScore;
+      return diff !== 0 ? diff : b.recScore - a.recScore;
     }
     if (params.sort === "lowest-ram") {
       const left = a.app.ramMinMb ?? Number.POSITIVE_INFINITY;
       const right = b.app.ramMinMb ?? Number.POSITIVE_INFINITY;
       if (left !== right) return left - right;
-      return b.app.popularityScore - a.app.popularityScore;
+      return b.recScore - a.recScore;
     }
     if (params.sort === "updated") {
       const diff = latestActivityTimestamp(b.app) - latestActivityTimestamp(a.app);
       if (diff !== 0) return diff;
-      return b.app.popularityScore - a.app.popularityScore;
+      return b.recScore - a.recScore;
     }
-    // Default: popular
-    if (b.app.popularityScore !== a.app.popularityScore) {
-      return b.app.popularityScore - a.app.popularityScore;
+    // Default: recommended
+    if (b.recScore !== a.recScore) {
+      return b.recScore - a.recScore;
     }
     const starsDiff = (b.app.stars ?? -1) - (a.app.stars ?? -1);
     return starsDiff !== 0 ? starsDiff : a.app.name.localeCompare(b.app.name);

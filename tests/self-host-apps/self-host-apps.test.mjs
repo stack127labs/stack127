@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { RECOMMENDED_SELF_HOST_PICKS } from "../../lib/self-host-apps/picks.ts";
 import {
   buildSelfHostSearchQuery,
+  computeRecommendedScore,
   countActiveFilters,
   defaultSelfHostAppsSearchParams,
   formatCategoryInSentence,
@@ -151,7 +153,7 @@ test("selectSelfHostApps filters by query, RAM ceiling, license, install, archiv
   assert.equal(all.total, 4);
   assert.deepEqual(
     all.apps.map((a) => a.slug),
-    ["immich", "n8n", "vaultwarden", "shaarli-legacy"],
+    ["immich", "vaultwarden", "n8n", "shaarli-legacy"],
   );
 
   const under512 = selectSelfHostApps(
@@ -231,6 +233,58 @@ test("parseSelfHostAppsSearchParams rejects invalid inputs and accepts legacy al
   assert.equal(legacy.sort, "updated");
   assert.deepEqual(legacy.license, ["agpl-3-0"]);
   assert.equal(legacy.hideArchived, true);
+
+  const legacyPopular = parseSelfHostAppsSearchParams(new URLSearchParams("sort=popular"));
+  assert.equal(legacyPopular.sort, "recommended");
+  assert.equal(buildSelfHostSearchQuery(legacyPopular), "");
+});
+
+test("computeRecommendedScore ranks curated picks first, demotes archived picks, and boosts trending apps", () => {
+  assert.equal(new Set(RECOMMENDED_SELF_HOST_PICKS).size, RECOMMENDED_SELF_HOST_PICKS.length);
+
+  const archivedPick = { ...FIXTURES[0], maintenanceStatus: "archived" };
+  const normalActive = {
+    ...FIXTURES[1],
+    slug: "custom-fresh-app",
+    name: "Custom Fresh App",
+    stars: 3500,
+    starsGain30d: 0,
+    repoCreatedAt: "2020-01-01T00:00:00.000Z",
+  };
+  const trendingApp = {
+    ...normalActive,
+    slug: "trending-app",
+    name: "Trending App",
+    starsGain30d: 1800,
+  };
+  const velocityRising = {
+    ...normalActive,
+    slug: "rising-app",
+    name: "Rising App",
+    stars: 6000,
+    starsGain30d: null,
+    repoCreatedAt: "2026-06-01T00:00:00.000Z",
+  };
+
+  assert.ok(computeRecommendedScore(archivedPick, REF_DATE) < 0);
+  assert.ok(
+    computeRecommendedScore(FIXTURES[0], REF_DATE) > computeRecommendedScore(trendingApp, REF_DATE),
+  );
+  assert.ok(
+    computeRecommendedScore(trendingApp, REF_DATE) > computeRecommendedScore(normalActive, REF_DATE),
+  );
+  assert.ok(
+    computeRecommendedScore(velocityRising, REF_DATE) >
+      computeRecommendedScore(normalActive, REF_DATE),
+  );
+
+  // Exact search match still beats curated rank when searching
+  const searchRes = selectSelfHostApps(
+    [FIXTURES[0], normalActive],
+    { ...defaultSelfHostAppsSearchParams(), q: "Custom Fresh App" },
+    REF_DATE,
+  );
+  assert.equal(searchRes.apps[0]?.slug, "custom-fresh-app");
 });
 
 test("parseBrowserSearchParams drops unknown tracking params and enforces locked category", () => {
@@ -334,6 +388,7 @@ test("display formatters produce concise labels without em-dashes or en-dashes",
 
 test("self-host apps UI and copy files contain zero em-dashes or en-dashes", () => {
   const files = [
+    "lib/self-host-apps/picks.ts",
     "lib/self-host-apps/search.ts",
     "components/self-host-apps/app-card.tsx",
     "components/self-host-apps/category-grid.tsx",

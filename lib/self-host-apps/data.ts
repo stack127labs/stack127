@@ -20,6 +20,7 @@ type CatalogRow = {
   source_code_url: string | null;
   source_code_host: string | null;
   stars: number | string | null;
+  repo_created_at: Date | string | null;
   maintenance_status: string | null;
   last_commit_at: Date | string | null;
   release_version: string | null;
@@ -120,6 +121,7 @@ export const getSelfHostAppCatalog = memo(async (): Promise<SelfHostCatalogSnaps
       app.source_code_url,
       app.source_code_host,
       coalesce(gp.stars, app.source_stars, app.github_stars) as stars,
+      coalesce(gp.created_at, app.source_created_at, app.github_created_at) as repo_created_at,
       case
         when coalesce(gp.archived, app.source_archived, app.github_archived, false) then 'archived'
         else app.maintenance_status
@@ -224,6 +226,8 @@ export const getSelfHostAppCatalog = memo(async (): Promise<SelfHostCatalogSnaps
       sourceCodeUrl: normalizeSafeHttpUrl(row.source_code_url),
       sourceCodeHost: row.source_code_host,
       stars: toNumber(row.stars),
+      starsGain30d: null,
+      repoCreatedAt: toIso(row.repo_created_at),
       maintenanceStatus: normalizeMaintenance(row.maintenance_status),
       lastCommitAt: toIso(row.last_commit_at),
       releaseVersion: row.release_version?.trim() || null,

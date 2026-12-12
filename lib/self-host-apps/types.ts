@@ -24,6 +24,10 @@ export type SelfHostAppRecord = {
   sourceCodeUrl: string | null;
   sourceCodeHost: string | null;
   stars: number | null;
+  /** Optional 30-day star gain when star history is available (Step 2a). */
+  starsGain30d?: number | null;
+  /** Repository creation ISO date, used as a rising-velocity fallback until star history exists. */
+  repoCreatedAt?: string | null;
   maintenanceStatus: SelfHostMaintenanceStatus;
   lastCommitAt: string | null;
   releaseVersion: string | null;
@@ -46,7 +50,13 @@ export type SelfHostAppRecord = {
   publisherName: string | null;
 };
 
-export const SELF_HOST_APPS_SORTS = ["popular", "updated", "stars", "lowest-ram", "name"] as const;
+export const SELF_HOST_APPS_SORTS = [
+  "recommended",
+  "stars",
+  "updated",
+  "lowest-ram",
+  "name",
+] as const;
 export type SelfHostAppsSort = (typeof SELF_HOST_APPS_SORTS)[number];
 
 export const SELF_HOST_RAM_TIERS = ["under-512mb", "under-1gb", "1-2gb", "2-4gb", "4gb+"] as const;

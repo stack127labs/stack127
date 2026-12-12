@@ -34,9 +34,9 @@ import { SelfHostAppCard } from "./app-card";
 const numberFormat = new Intl.NumberFormat("en-US");
 
 const SORT_OPTIONS: { value: SelfHostAppsSort; label: string }[] = [
-  { value: "popular", label: "Most popular" },
-  { value: "updated", label: "Recently updated" },
+  { value: "recommended", label: "Recommended" },
   { value: "stars", label: "Most stars" },
+  { value: "updated", label: "Recently updated" },
   { value: "lowest-ram", label: "Lowest RAM" },
   { value: "name", label: "Name A to Z" },
 ];
@@ -549,7 +549,7 @@ export function SelfHostDirectoryBrowser({
             hideLabel
             label="Sort by"
             onChange={(value) =>
-              updateFilter({ sort: (value as SelfHostAppsSort | null) ?? "popular" })
+              updateFilter({ sort: (value as SelfHostAppsSort | null) ?? "recommended" })
             }
             options={SORT_OPTIONS}
             value={params.sort}
