@@ -185,6 +185,20 @@ export async function hasRefreshAttemptColumns(client) {
   return result.rows[0].available;
 }
 
+export async function hasStarHistoryTable(client) {
+  const result = await client.query(`select to_regclass('public.github_project_star_history') is not null as available`);
+  return result.rows[0]?.available === true;
+}
+
+// Repositories that keep failing are retried less often: daily, then weekly,
+// then monthly, so dead repositories do not crowd out healthy ones.
+const failureBackoff = `case
+  when coalesce(project.consecutive_failures, 0) >= 5 then interval '30 days'
+  when coalesce(project.consecutive_failures, 0) >= 3 then interval '7 days'
+  when coalesce(project.consecutive_failures, 0) >= 1 then interval '24 hours'
+  else interval '0 seconds'
+end`;
+
 export async function rowsToRefresh(client, args, retryMetadataAvailable = true) {
   if (args.repo) return [{ slug: args.slug ?? args.repo, source_code_url: args.repo }];
   const limit = numberArg(args, "limit", 500);
@@ -208,6 +222,14 @@ export async function rowsToRefresh(client, args, retryMetadataAvailable = true)
     const clock = retryMetadataAvailable ? 'greatest(project.last_attempt_at, project.checked_at)' : 'project.checked_at';
     ageCondition = `(${clock} is null or ${clock} <= now() - $${params.length}::interval)`;
   }
+  // A named repository or --ignore-backoff always runs; the scheduled queue waits out the cooldown.
+  const backoff = retryMetadataAvailable && !args.slug && !args["ignore-backoff"];
+  const backoffCondition = backoff
+    ? `(coalesce(project.consecutive_failures, 0) = 0 or project.last_attempt_at is null or project.last_attempt_at <= now() - ${failureBackoff})`
+    : "true";
+  const order = backoff
+    ? `(greatest(project.last_attempt_at, project.checked_at) + ${failureBackoff})`
+    : retryMetadataAvailable ? "greatest(project.last_attempt_at, project.checked_at)" : "project.checked_at";
 
   const result = await client.query(
     `
@@ -244,8 +266,8 @@ export async function rowsToRefresh(client, args, retryMetadataAvailable = true)
       select app.*
       from repositories app
       left join public.github_projects project on project.id = app.github_project_id
-      where ${ageCondition}
-      order by ${retryMetadataAvailable ? "greatest(project.last_attempt_at, project.checked_at)" : "project.checked_at"} nulls first, app.slug
+      where ${ageCondition} and ${backoffCondition}
+      order by ${order} nulls first, app.slug
       ${args.all ? "" : `limit $${params.length + 1}`}
     `,
     args.all ? params : [...params, limit],
@@ -253,7 +275,7 @@ export async function rowsToRefresh(client, args, retryMetadataAvailable = true)
   return result.rows;
 }
 
-export async function writeRepositoryFacts(client, row, repository, checkedAt, dryRun, retryMetadataAvailable = true) {
+export async function writeRepositoryFacts(client, row, repository, checkedAt, dryRun, retryMetadataAvailable = true, starHistoryAvailable = false) {
   if (!repository) throw new Error("repository not found or inaccessible");
 
   const owner = String(row.github_owner ?? "").trim().toLowerCase();
@@ -323,7 +345,7 @@ export async function writeRepositoryFacts(client, row, repository, checkedAt, d
   if (!dryRun) {
     await client.query('begin');
     try {
-      await client.query(
+      const projectResult = await client.query(
         `
           insert into public.github_projects as stored (
             owner, repo, full_name, repository_url, repo_id, node_id, owner_type,
@@ -400,6 +422,20 @@ export async function writeRepositoryFacts(client, row, repository, checkedAt, d
           facts.repository_url,
         ],
       );
+      // One row per project per UTC day; a later refresh that day keeps the latest count.
+      if (starHistoryAvailable && Number.isInteger(facts.stars) && facts.stars >= 0) {
+        await client.query(
+          `
+            insert into public.github_project_star_history (github_project_id, recorded_on, stars, recorded_at)
+            values ($1, ($2::timestamptz at time zone 'UTC')::date, $3, $2::timestamptz)
+            on conflict (github_project_id, recorded_on) do update set
+              stars = excluded.stars,
+              recorded_at = excluded.recorded_at
+            where github_project_star_history.stars is distinct from excluded.stars
+          `,
+          [projectResult.rows[0].id, facts.checked_at, facts.stars],
+        );
+      }
       await refreshApps(client, `with ${starRecipientCtes} select app.*, ${starRecipientColumn}, project.id as project_id
         from public.self_host_apps app join public.github_projects project
           on project.owner = $2 and project.repo = $3
@@ -471,6 +507,9 @@ export async function refreshGithub(client, args) {
   // Detect once per run and keep the old writer/queue usable until both columns exist.
   const retryMetadataAvailable = await hasRefreshAttemptColumns(client);
   if (!retryMetadataAvailable) console.warn("GitHub retry metadata unavailable (migration pending); using checked_at ordering and skipping failed-attempt writes.");
+  // Same staged-migration guard for the star history table.
+  const starHistoryAvailable = await hasStarHistoryTable(client);
+  if (!starHistoryAvailable) console.warn("GitHub star history table unavailable (migration pending); skipping star history writes.");
   const rows = await rowsToRefresh(client, args, retryMetadataAvailable);
 
   let refreshed = 0;
@@ -515,7 +554,7 @@ export async function refreshGithub(client, args) {
         const repository = payload.data[alias];
         const errors = payload.errors?.filter((error) => error.path?.[0] === alias);
         if (errors?.length) throw new Error(errors.map((error) => error.message).join("; "));
-        await writeRepositoryFacts(client, row, repository, checkedAt, Boolean(args["dry-run"]), retryMetadataAvailable);
+        await writeRepositoryFacts(client, row, repository, checkedAt, Boolean(args["dry-run"]), retryMetadataAvailable, starHistoryAvailable);
         refreshed += 1;
         console.log(`Refreshed GitHub facts: ${row.slug}`);
       } catch (error) {
@@ -526,8 +565,8 @@ export async function refreshGithub(client, args) {
 
   if (args["dry-run"]) console.log("Dry run OK. No GitHub facts committed.");
   console.log(`GitHub refresh complete: ${refreshed} refreshed, ${failures.length} failed.`);
-  jobSummary("GitHub facts", { Selected: rows.length, Refreshed: refreshed, Failed: failures.length, "Allowed failure percentage": 20, "Dry run": Boolean(args["dry-run"]), "Retry metadata available": retryMetadataAvailable }, failures);
-  return { selected: rows.length, refreshed, failed: failures.length, failures, retryMetadataAvailable };
+  jobSummary("GitHub facts", { Selected: rows.length, Refreshed: refreshed, Failed: failures.length, "Allowed failure percentage": 20, "Dry run": Boolean(args["dry-run"]), "Retry metadata available": retryMetadataAvailable, "Star history available": starHistoryAvailable }, failures);
+  return { selected: rows.length, refreshed, failed: failures.length, failures, retryMetadataAvailable, starHistoryAvailable };
 }
 
 import { databaseOptions } from "./lib/environment.mjs";
