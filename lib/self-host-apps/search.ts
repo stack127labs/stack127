@@ -493,8 +493,8 @@ export function computeRecommendedScore(app: SelfHostAppRecord, referenceDate: s
 
   // 1. Trending / momentum (0..55 pts)
   let trendingPts = 0;
-  if (typeof app.starsGain30d === "number" && app.starsGain30d > 0) {
-    trendingPts = Math.min(55, Math.log10(1 + app.starsGain30d) * 16);
+  if (typeof app.starsGain30d === "number" && Number.isFinite(app.starsGain30d)) {
+    trendingPts = app.starsGain30d > 0 ? Math.min(55, Math.log10(1 + app.starsGain30d) * 16) : 0;
   } else if (app.maintenanceStatus === "active" && stars >= 250 && app.repoCreatedAt) {
     const createdMs = Date.parse(app.repoCreatedAt);
     if (Number.isFinite(createdMs) && refMs > createdMs) {

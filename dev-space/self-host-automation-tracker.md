@@ -6,10 +6,10 @@ Tick **Working** when a step starts and **Done** when verified and approved by T
 
 ## Baseline snapshot (audited 2026-12-12)
 
-- **Live catalog:** 4,815 published `self_hostable` apps (4,880 published total) across 42 categories.
+- **Live catalog (baseline -> after Step 1c):** 4,815 -> **5,718** published `self_hostable` apps (4,880 -> **5,783** published total, **+903** verified new apps added on 2026-12-12) across 42 categories.
 - **Discovery (OVH cron, already running):** 4 jobs active (`self-host-discovery-github` daily, `discovery-lists` and `discovery-catalogs` weekly, `discovery-directories` monthly).
-- **Candidate backlog (`self_host_app_candidates`):** 1,248 `new` (un-deduped), 1,342 `queued` (ready for research), 1,275 `needs_review`. No new app published since `2026-09-03`.
-- **Refresh (OVH cron, already running):** `self-host-refresh-github` runs twice daily (500 repos/run, ~5-day full cycle across 4,420 linked repos). 450 linked repos currently have `consecutive_failures > 0`. GitLab/Codeberg refresh runs daily.
+- **Candidate backlog (`self_host_app_candidates`):** started at 1,248 `new`, 1,342 `queued`, 1,275 `needs_review` (plus older/cron `awesome_selfhosted` re-ingests). After Step 1c: **0 `new`**, **0 `queued`**, **0 `enriching`**, **112 `needs_review`** (mostly missing-license repos and unreachable `selfhostedworld.com` pages).
+- **Refresh (OVH cron, already running):** `self-host-refresh-github` runs twice daily (500 repos/run, ~5-day full cycle across linked repos; all newly published GitHub apps hydrated with 0 unlinked). 450 linked repos currently have `consecutive_failures > 0`. GitLab/Codeberg refresh runs daily.
 - **Trending data:** 0 star-history tables in Postgres (`github_projects` only keeps current `stars`).
 - **Cache sync:** `stack127-cache-worker` on OVH watches DB changes every 30s and refreshes live pages automatically.
 
@@ -17,9 +17,9 @@ Tick **Working** when a step starts and **Done** when verified and approved by T
 
 | # | Step | Repo / machine | What it does | Working | Done |
 | --- | --- | --- | --- | --- | --- |
-| 1a | Research classic self-host picks | `stack127UI` (`researcher` / Haiku) | Propose a ranked starter list (~40–60 everyday self-hosting staples like Immich, Uptime Kuma, Umami, Jellyfin, Home Assistant, Vaultwarden, Paperless-ngx, Nextcloud, Pi-hole) from live DB slugs for Teja to approve. | [x] | [ ] |
+| 1a | Research classic self-host picks | `stack127UI` (`researcher` / Haiku) | Propose a ranked starter list (70 everyday self-hosting staples like Immich, Uptime Kuma, Umami, Jellyfin, Home Assistant, Vaultwarden, Paperless-ngx, Nextcloud, Pi-hole across 40/42 categories) from live DB slugs for Teja to approve. | [x] | [ ] |
 | 1b | `Recommended` default sort | `stack127UI` | Replace `Most popular` with `Recommended` as default (`Recommended`, `Most stars`, `Recently updated`, `Lowest RAM`, `Name A to Z`). Put approved picks at top (drop if archived); rank the rest by weighted score (trending + log-scaled stars + recent commits/releases + Docker/Compose & homelab install readiness + open-source nudge; archived last). Keep search match relevance first when typing. | [x] | [ ] |
-| 1c | Process pending candidate backlog | `stack127` + production DB | Run dedupe on the 1,248 `new` rows, then research, validate, cache icons, and move valid apps from `queued` (1,342) and `needs_review` (1,275) into production `self_host_apps` (marking duplicates and ineligible items cleanly). | [x] | [ ] |
+| 1c | Process pending candidate backlog | `stack127` + production DB | Dedupe `new` rows, then research, validate, cache icons, and move valid apps from `queued` and `needs_review` into production `self_host_apps`. **Completed 2026-12-12 across 44 batches (`NR1`–`NR9`, `Q1`–`Q35`): +903 new apps live, 0 `new`/`queued`/`enriching` remaining, 112 `needs_review`, 0 QA-gate blockers across all 903 new apps.** | [x] | [ ] |
 | 2a | Star history table & logging | `stack127` + Postgres (OVH) | Add `github_project_star_history (github_project_id, recorded_on, stars)` and record a row inside `scripts/self-host-apps/refresh-github.mjs` on each fetch (zero extra API calls). Wire 7d/30d star gain into `Recommended` trending score once populated (use newer-repo velocity proxy in the meantime). | [ ] | [ ] |
 | 2b | Refresh cleanup & failing-repo backoff | `stack127` (OVH) | Back off the 450 failing GitHub repos (`consecutive_failures >= 5` -> monthly recheck) so healthy apps refresh faster (~3–4 day cycle) and keep release/license fields current. | [ ] | [ ] |
 | 3a | Streamlined add-app enrichment flow | `stack127` | Simplify the enrichment flow so adding one researched app (or a claimed candidate batch) validates, caches its R2 icon, writes `self_host_apps` + categories + resource estimates + install options, and refreshes its repo in one clean step (reusing existing scripts and QA gates). | [ ] | [ ] |

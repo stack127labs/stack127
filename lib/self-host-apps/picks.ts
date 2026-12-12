@@ -2,10 +2,11 @@
  * Curated everyday self-hosting staples for the default "Recommended" sort on
  * `/self-host-apps` and `/self-host-apps/categories/[category]`.
  *
- * Order matters:
+ * Tiering:
  * - Ranks 1..24 anchor Page 1 with a balanced mix of core homelab categories
  *   (photos, smart home, media, passwords, uptime, cloud, analytics, DNS,
  *   automation, documents, git, finance, notes, proxy, containers, dashboard, AI).
+ *   Within Page 1, rank weight blends lightly with stars, recency, and install readiness.
  * - Ranks 25..70 surface staple apps across the rest of the 42 categories and
  *   blend naturally with trending and high-signal active apps.
  * - Any pick whose repository becomes archived is automatically demoted in

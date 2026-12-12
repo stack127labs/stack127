@@ -265,6 +265,18 @@ test("computeRecommendedScore ranks curated picks first, demotes archived picks,
     starsGain30d: null,
     repoCreatedAt: "2026-06-01T00:00:00.000Z",
   };
+  const measuredFlatNewRepo = {
+    ...velocityRising,
+    slug: "flat-new-app",
+    name: "Flat New App",
+    starsGain30d: 0,
+  };
+  const measuredFlatOldRepo = {
+    ...measuredFlatNewRepo,
+    slug: "flat-old-app",
+    name: "Flat Old App",
+    repoCreatedAt: "2020-01-01T00:00:00.000Z",
+  };
 
   assert.ok(computeRecommendedScore(archivedPick, REF_DATE) < 0);
   assert.ok(
@@ -276,6 +288,11 @@ test("computeRecommendedScore ranks curated picks first, demotes archived picks,
   assert.ok(
     computeRecommendedScore(velocityRising, REF_DATE) >
       computeRecommendedScore(normalActive, REF_DATE),
+  );
+  // Real measured 0 gain must NOT fall back to the newer-repo velocity proxy
+  assert.equal(
+    computeRecommendedScore(measuredFlatNewRepo, REF_DATE),
+    computeRecommendedScore(measuredFlatOldRepo, REF_DATE),
   );
 
   // Exact search match still beats curated rank when searching
