@@ -38,7 +38,7 @@ How to use it:
 | Platform fee pages (e.g. 3D models)           | `/platform-fees/[slug]`               | 56 pages  | 48 not published, 8 indexed | [ ]     | [ ]  |
 | Self-host apps                                | `/self-host-apps`                     | 1         | Indexed                     | [ ]     | [ ]  |
 | Self-host app categories (e.g. AI and ML)     | `/self-host-apps/categories/[slug]`   | 42 pages  | Indexed                     | [ ]     | [ ]  |
-| Software licenses                             | `/software-licenses-for-self-hosting` | 1         | Indexed                     | [x]     | [ ]  |
+| Software licenses                             | `/software-licenses-for-self-hosting` | 1         | Indexed                     | [x]     | [x]  |
 
 ## Catalogs
 
