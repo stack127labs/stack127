@@ -64,7 +64,7 @@ export default async function SelfHostCategoryPage({ params }: Props) {
   });
 
   return (
-    <Page>
+    <Page width="full">
       <RegistryJsonLd data={structuredData} />
       <PageHeader
         above={

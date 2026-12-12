@@ -27,6 +27,11 @@ export function useDialogPortal() {
   return useContext(DialogPortal);
 }
 
+function isOutsideDialog(dialog: HTMLDialogElement, clientX: number, clientY: number): boolean {
+  const rect = dialog.getBoundingClientRect();
+  return clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom;
+}
+
 /**
  * A panel over the page: record details, filters on phones, a confirmation.
  * `drawer` slides in from the right (from the bottom on phones); `center` is a
@@ -54,6 +59,7 @@ export function Dialog({
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const backdropPress = useRef(false);
   const [portal, setPortal] = useState<HTMLDialogElement | null>(null);
   const setRef = useCallback((node: HTMLDialogElement | null) => {
     ref.current = node;
@@ -64,6 +70,7 @@ export function Dialog({
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
+    backdropPress.current = false;
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
   }, [open]);
@@ -83,9 +90,28 @@ export function Dialog({
         className,
       )}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onOpenChange(false);
+        const startedOnBackdrop = backdropPress.current;
+        backdropPress.current = false;
+        // A Select or DateTimeField portalled into <dialog> mounts its overlay on pointerdown;
+        // mouseup then lands on a different child and the browser targets the click at <dialog>.
+        // Requiring both pointerdown and click outside the dialog box avoids closing on those.
+        if (
+          startedOnBackdrop &&
+          event.target === event.currentTarget &&
+          isOutsideDialog(event.currentTarget, event.clientX, event.clientY)
+        ) {
+          onOpenChange(false);
+        }
       }}
-      onClose={() => onOpenChange(false)}
+      onClose={() => {
+        backdropPress.current = false;
+        onOpenChange(false);
+      }}
+      onPointerDown={(event) => {
+        backdropPress.current =
+          event.target === event.currentTarget &&
+          isOutsideDialog(event.currentTarget, event.clientX, event.clientY);
+      }}
       ref={setRef}
     >
       <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line py-3 pr-2 pl-5">

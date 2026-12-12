@@ -587,7 +587,7 @@ export function SelfHostDirectoryBrowser({
 
       <div aria-busy={loading} className={loading ? "opacity-60 transition-opacity" : undefined}>
         {data.apps.length > 0 ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {data.apps.map((app) => (
               <SelfHostAppCard app={app} key={app.slug} referenceDate={data.referenceDate} />
             ))}
