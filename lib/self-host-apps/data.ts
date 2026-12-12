@@ -20,6 +20,7 @@ type CatalogRow = {
   source_code_url: string | null;
   source_code_host: string | null;
   stars: number | string | null;
+  stars_gain_30d: number | string | null;
   repo_created_at: Date | string | null;
   maintenance_status: string | null;
   last_commit_at: Date | string | null;
@@ -112,7 +113,47 @@ function normalizeDocker(value: string | null): SelfHostDockerSupport {
  * whenever `/api/cache/revalidate` runs (`clearAllMemos`).
  */
 export const getSelfHostAppCatalog = memo(async (): Promise<SelfHostCatalogSnapshot> => {
+  const historyCheck = await query<{ available: boolean }>(
+    `select to_regclass('public.github_project_star_history') is not null as available`,
+  );
+  const hasStarHistory = Boolean(historyCheck.rows[0]?.available);
+
+  const starHistoryCte = hasStarHistory
+    ? `
+      with star_baseline as (
+        select distinct on (h.github_project_id)
+          h.github_project_id,
+          h.stars as baseline_stars,
+          h.recorded_on as baseline_on,
+          (gp.checked_at at time zone 'UTC')::date as checked_on
+        from public.github_project_star_history h
+        join public.github_projects gp on gp.id = h.github_project_id
+        where h.recorded_on >= (now() at time zone 'UTC')::date - 80
+          and gp.checked_at >= now() - interval '45 days'
+          and gp.stars is not null
+          and h.recorded_on between ((gp.checked_at at time zone 'UTC')::date - 35)
+                                and ((gp.checked_at at time zone 'UTC')::date - 7)
+        order by h.github_project_id, h.recorded_on asc
+      )
+    `
+    : "";
+
+  const starGainSelect = hasStarHistory
+    ? `
+      case
+        when gp.stars is not null and sb.baseline_stars is not null and (sb.checked_on - sb.baseline_on) >= 7
+        then round(((gp.stars - sb.baseline_stars)::numeric * 30.0) / (sb.checked_on - sb.baseline_on))::int
+        else null
+      end as stars_gain_30d,
+    `
+    : `null::int as stars_gain_30d,`;
+
+  const starHistoryJoin = hasStarHistory
+    ? `left join star_baseline sb on sb.github_project_id = app.github_project_id`
+    : "";
+
   const result = await query<CatalogRow>(`
+    ${starHistoryCte}
     select
       app.slug,
       app.name,
@@ -121,6 +162,7 @@ export const getSelfHostAppCatalog = memo(async (): Promise<SelfHostCatalogSnaps
       app.source_code_url,
       app.source_code_host,
       coalesce(gp.stars, app.source_stars, app.github_stars) as stars,
+      ${starGainSelect}
       coalesce(gp.created_at, app.source_created_at, app.github_created_at) as repo_created_at,
       case
         when coalesce(gp.archived, app.source_archived, app.github_archived, false) then 'archived'
@@ -179,6 +221,7 @@ export const getSelfHostAppCatalog = memo(async (): Promise<SelfHostCatalogSnaps
       ) as latest_updated_at
     from public.self_host_apps app
     left join public.github_projects gp on gp.id = app.github_project_id
+    ${starHistoryJoin}
     left join public.self_host_app_resource_estimates re on re.app_id = app.id
     left join public.self_host_app_install_options io on io.app_id = app.id
     left join lateral (
@@ -226,7 +269,7 @@ export const getSelfHostAppCatalog = memo(async (): Promise<SelfHostCatalogSnaps
       sourceCodeUrl: normalizeSafeHttpUrl(row.source_code_url),
       sourceCodeHost: row.source_code_host,
       stars: toNumber(row.stars),
-      starsGain30d: null,
+      starsGain30d: toNumber(row.stars_gain_30d),
       repoCreatedAt: toIso(row.repo_created_at),
       maintenanceStatus: normalizeMaintenance(row.maintenance_status),
       lastCommitAt: toIso(row.last_commit_at),
