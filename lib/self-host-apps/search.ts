@@ -1,5 +1,5 @@
 import { softwareLicenses } from "../software-licenses/data.ts";
-import { getRecommendedPickRank } from "./picks.ts";
+import { getRecommendedPickInfo } from "./picks.ts";
 import {
   SELF_HOST_APPS_SORTS,
   SELF_HOST_MAINTENANCE_VALUES,
@@ -476,9 +476,10 @@ const HOMELAB_CATALOG_METHODS = new Set([
 /**
  * Score for the default "Recommended" sort:
  * - Archived projects always sink to the bottom (even if previously curated).
- * - Core curated staples (ranks 1..24) anchor Page 1 with balanced categories.
- * - Extended curated staples (ranks 25..70) lead category pages and blend cleanly
- *   with trending, active, well-packaged self-hosted apps.
+ * - Stale projects remain `stale` (not archived), taking only the normal recency
+ *   penalty so active peers naturally outrank them.
+ * - Curated staples, standout gems, and extended category picks use organic-scale
+ *   boosts so Page 1 blends well-known staples, lesser-known gems, and rising apps.
  * - Trending uses real 30-day star gain when available (Step 2a), falling back to
  *   rising star velocity on active repos created within the last 36 months.
  */
@@ -548,15 +549,71 @@ export function computeRecommendedScore(app: SelfHostAppRecord, referenceDate: s
           : 0;
   const completenessPts = (app.iconUrl ? 3 : 0) + (app.ramMinMb !== null ? 3 : 0);
 
-  // 6. Curated classic staples boost
-  const pickRank = getRecommendedPickRank(app.slug);
+  // 6. Curated tier boost (organic-scale so staples, standout gems, and rising apps blend)
+  const pick = getRecommendedPickInfo(app.slug);
   let pickPts = 0;
-  if (pickRank !== null) {
-    pickPts =
-      pickRank <= 24 ? 1000 - (pickRank - 1) * 8 : Math.max(25, 145 - (pickRank - 25) * 2.5);
+  if (pick) {
+    if (pick.tier === "staple") {
+      pickPts = Math.max(38, 48 - pick.tierIndex);
+    } else if (pick.tier === "gem") {
+      pickPts = Math.max(22, 36 - pick.tierIndex * 0.45);
+    } else {
+      pickPts = Math.max(8, 22 - pick.tierIndex * 0.28);
+    }
   }
 
   return pickPts + trendingPts + starsPts + recencyPts + installPts + sourcePts + completenessPts;
+}
+
+const RECOMMENDED_DIVERSITY_PAGES = 5;
+const RECOMMENDED_MAX_PER_CATEGORY_PER_PAGE = 2;
+
+/**
+ * Keep default unfiltered Recommended browsing varied across categories by capping
+ * any single primary category to 2 cards per page across the first 5 pages.
+ * Never promotes archived apps ahead of non-archived apps, preserves descending
+ * score order within each page, and emits every matched item exactly once.
+ */
+function diversifyRecommendedPages<T extends { app: SelfHostAppRecord }>(items: readonly T[]): T[] {
+  const used = new Uint8Array(items.length);
+  const result: T[] = [];
+
+  for (let page = 0; page < RECOMMENDED_DIVERSITY_PAGES && result.length < items.length; page++) {
+    const categoryCounts = new Map<string, number>();
+    const pageIndices: number[] = [];
+
+    for (let i = 0; i < items.length && pageIndices.length < SELF_HOST_APPS_PAGE_SIZE; i++) {
+      if (used[i] || items[i].app.maintenanceStatus === "archived") continue;
+      const primaryCategory = items[i].app.categories[0]?.slug ?? "__none__";
+      const count = categoryCounts.get(primaryCategory) ?? 0;
+      if (count < RECOMMENDED_MAX_PER_CATEGORY_PER_PAGE) {
+        categoryCounts.set(primaryCategory, count + 1);
+        pageIndices.push(i);
+        used[i] = 1;
+      }
+    }
+
+    if (
+      pageIndices.length < SELF_HOST_APPS_PAGE_SIZE &&
+      result.length + pageIndices.length < items.length
+    ) {
+      for (let i = 0; i < items.length && pageIndices.length < SELF_HOST_APPS_PAGE_SIZE; i++) {
+        if (used[i]) continue;
+        pageIndices.push(i);
+        used[i] = 1;
+      }
+    }
+
+    pageIndices.sort((a, b) => a - b);
+    for (const idx of pageIndices) {
+      result.push(items[idx]);
+    }
+  }
+
+  for (let i = 0; i < items.length; i++) {
+    if (!used[i]) result.push(items[i]);
+  }
+  return result;
 }
 
 /** Filter, sort, and paginate the self-host catalog cleanly. */
@@ -672,11 +729,19 @@ export function selectSelfHostApps(
     return starsDiff !== 0 ? starsDiff : a.app.name.localeCompare(b.app.name);
   });
 
-  const total = matched.length;
+  const ordered =
+    params.sort === "recommended" &&
+    words.length === 0 &&
+    params.category.length === 0 &&
+    matched.length > RECOMMENDED_MAX_PER_CATEGORY_PER_PAGE
+      ? diversifyRecommendedPages(matched)
+      : matched;
+
+  const total = ordered.length;
   const totalPages = Math.max(1, Math.ceil(total / SELF_HOST_APPS_PAGE_SIZE));
   const currentPage = Math.min(Math.max(1, params.page), totalPages);
   const offset = (currentPage - 1) * SELF_HOST_APPS_PAGE_SIZE;
-  const apps = matched.slice(offset, offset + SELF_HOST_APPS_PAGE_SIZE).map((item) => item.app);
+  const apps = ordered.slice(offset, offset + SELF_HOST_APPS_PAGE_SIZE).map((item) => item.app);
 
   return {
     apps,

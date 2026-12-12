@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { RECOMMENDED_SELF_HOST_PICKS } from "../../lib/self-host-apps/picks.ts";
+import {
+  CORE_STAPLE_PICKS,
+  EXTENDED_CATEGORY_PICKS,
+  getRecommendedPickInfo,
+  RECOMMENDED_SELF_HOST_PICKS,
+  STANDOUT_GEM_PICKS,
+} from "../../lib/self-host-apps/picks.ts";
 import {
   buildSelfHostSearchQuery,
   computeRecommendedScore,
@@ -239,10 +245,19 @@ test("parseSelfHostAppsSearchParams rejects invalid inputs and accepts legacy al
   assert.equal(buildSelfHostSearchQuery(legacyPopular), "");
 });
 
-test("computeRecommendedScore ranks curated picks first, demotes archived picks, and boosts trending apps", () => {
+test("computeRecommendedScore blends staples, standout gems, and trending apps while keeping stale separate from archived", () => {
   assert.equal(new Set(RECOMMENDED_SELF_HOST_PICKS).size, RECOMMENDED_SELF_HOST_PICKS.length);
+  assert.equal(
+    RECOMMENDED_SELF_HOST_PICKS.length,
+    CORE_STAPLE_PICKS.length + STANDOUT_GEM_PICKS.length + EXTENDED_CATEGORY_PICKS.length,
+  );
+  assert.equal(getRecommendedPickInfo("immich")?.tier, "staple");
+  assert.equal(getRecommendedPickInfo("beszel")?.tier, "gem");
+  assert.equal(getRecommendedPickInfo("forgejo")?.tier, "extended");
+  assert.equal(getRecommendedPickInfo("not-a-curated-pick"), null);
 
   const archivedPick = { ...FIXTURES[0], maintenanceStatus: "archived" };
+  const stalePick = { ...FIXTURES[0], maintenanceStatus: "stale" };
   const normalActive = {
     ...FIXTURES[1],
     slug: "custom-fresh-app",
@@ -251,11 +266,26 @@ test("computeRecommendedScore ranks curated picks first, demotes archived picks,
     starsGain30d: 0,
     repoCreatedAt: "2020-01-01T00:00:00.000Z",
   };
+  const gemActive = {
+    ...normalActive,
+    slug: "beszel",
+    name: "Beszel",
+    stars: 28000,
+    starsGain30d: null,
+    repoCreatedAt: "2025-07-01T00:00:00.000Z",
+  };
   const trendingApp = {
     ...normalActive,
     slug: "trending-app",
     name: "Trending App",
     starsGain30d: 1800,
+  };
+  const viralOrganic = {
+    ...normalActive,
+    slug: "viral-organic-app",
+    name: "Viral Organic App",
+    stars: 250000,
+    starsGain30d: 4000,
   };
   const velocityRising = {
     ...normalActive,
@@ -279,9 +309,35 @@ test("computeRecommendedScore ranks curated picks first, demotes archived picks,
   };
 
   assert.ok(computeRecommendedScore(archivedPick, REF_DATE) < 0);
+  // Stale stays stale (positive score, far above archived, still lower than active peer)
+  assert.ok(computeRecommendedScore(stalePick, REF_DATE) > 0);
   assert.ok(
-    computeRecommendedScore(FIXTURES[0], REF_DATE) > computeRecommendedScore(trendingApp, REF_DATE),
+    computeRecommendedScore(FIXTURES[0], REF_DATE) > computeRecommendedScore(stalePick, REF_DATE),
   );
+  assert.ok(
+    computeRecommendedScore(stalePick, REF_DATE) > computeRecommendedScore(archivedPick, REF_DATE),
+  );
+  assert.deepEqual(formatDevelopmentSummary(stalePick, REF_DATE), {
+    tone: "warning",
+    text: "Stale · 2d ago",
+  });
+  // hideArchived hides archived only, never stale
+  const hideArchivedRes = selectSelfHostApps(
+    [stalePick, archivedPick],
+    { ...defaultSelfHostAppsSearchParams(), hideArchived: true },
+    REF_DATE,
+  );
+  assert.deepEqual(
+    hideArchivedRes.apps.map((a) => a.slug),
+    ["immich"],
+  );
+
+  // Standout gems and viral organic apps compete in the same range as staples
+  assert.ok(computeRecommendedScore(gemActive, REF_DATE) > computeRecommendedScore(normalActive, REF_DATE));
+  assert.ok(
+    Math.abs(computeRecommendedScore(gemActive, REF_DATE) - computeRecommendedScore(FIXTURES[0], REF_DATE)) < 25,
+  );
+  assert.ok(computeRecommendedScore(viralOrganic, REF_DATE) > computeRecommendedScore(FIXTURES[2], REF_DATE));
   assert.ok(
     computeRecommendedScore(trendingApp, REF_DATE) > computeRecommendedScore(normalActive, REF_DATE),
   );
@@ -302,6 +358,79 @@ test("computeRecommendedScore ranks curated picks first, demotes archived picks,
     REF_DATE,
   );
   assert.equal(searchRes.apps[0]?.slug, "custom-fresh-app");
+});
+
+test("selectSelfHostApps caps dominant primary categories on unfiltered Recommended pages without dropping items", () => {
+  const catalog = [];
+  // 8 high-scoring AI apps that would otherwise fill the top of Page 1
+  for (let i = 1; i <= 8; i++) {
+    catalog.push({
+      ...FIXTURES[1],
+      slug: `ai-riser-${i}`,
+      name: `AI Riser ${i}`,
+      categories: [{ slug: "ai-ml", name: "AI & ML" }],
+      stars: 200000 - i * 1000,
+      starsGain30d: 3000 - i * 100,
+    });
+  }
+  // 44 active apps across 22 other categories (2 each) so Pages 1 and 2 can each diversify cleanly
+  for (let i = 1; i <= 44; i++) {
+    const catIdx = Math.ceil(i / 2);
+    catalog.push({
+      ...FIXTURES[1],
+      slug: `cat-${catIdx}-app-${i}`,
+      name: `Cat ${catIdx} App ${i}`,
+      categories: [{ slug: `cat-${catIdx}`, name: `Category ${catIdx}` }],
+      stars: 50000 - i * 500,
+      starsGain30d: 500,
+    });
+  }
+  // 1 archived app in its own unique category: must NEVER be promoted ahead of active apps
+  catalog.push({
+    ...FIXTURES[3],
+    slug: "archived-unique-cat",
+    name: "Archived Unique",
+    categories: [{ slug: "unique-archived-cat", name: "Unique Archived" }],
+  });
+
+  const page1 = selectSelfHostApps(catalog, { ...defaultSelfHostAppsSearchParams(), page: 1 }, REF_DATE);
+  const page2 = selectSelfHostApps(catalog, { ...defaultSelfHostAppsSearchParams(), page: 2 }, REF_DATE);
+  const page3 = selectSelfHostApps(catalog, { ...defaultSelfHostAppsSearchParams(), page: 3 }, REF_DATE);
+
+  assert.equal(page1.total, 53);
+  assert.equal(page1.apps.length, 24);
+  assert.equal(page2.apps.length, 24);
+  assert.equal(page3.apps.length, 5);
+
+  const page1AiCount = page1.apps.filter((a) => a.categories[0]?.slug === "ai-ml").length;
+  const page2AiCount = page2.apps.filter((a) => a.categories[0]?.slug === "ai-ml").length;
+  assert.equal(page1AiCount, 2);
+  assert.equal(page2AiCount, 2);
+
+  // Archived app stays dead last on page 3, never promoted onto page 1 or 2
+  assert.ok(!page1.apps.some((a) => a.slug === "archived-unique-cat"));
+  assert.ok(!page2.apps.some((a) => a.slug === "archived-unique-cat"));
+  assert.equal(page3.apps.at(-1)?.slug, "archived-unique-cat");
+
+  // Every slug appears exactly once across pages
+  const combined = [...page1.apps, ...page2.apps, ...page3.apps].map((a) => a.slug);
+  assert.equal(combined.length, 53);
+  assert.equal(new Set(combined).size, 53);
+
+  // Non-recommended sorts (e.g. stars) and category-filtered views keep strict order
+  const byStars = selectSelfHostApps(
+    catalog,
+    { ...defaultSelfHostAppsSearchParams(), sort: "stars", page: 1 },
+    REF_DATE,
+  );
+  assert.equal(byStars.apps.slice(0, 8).filter((a) => a.categories[0]?.slug === "ai-ml").length, 8);
+
+  const aiOnly = selectSelfHostApps(
+    catalog,
+    { ...defaultSelfHostAppsSearchParams(), category: ["ai-ml"], page: 1 },
+    REF_DATE,
+  );
+  assert.equal(aiOnly.apps.length, 8);
 });
 
 test("parseBrowserSearchParams drops unknown tracking params and enforces locked category", () => {

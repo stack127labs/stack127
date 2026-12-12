@@ -1,61 +1,87 @@
 /**
- * Curated everyday self-hosting staples for the default "Recommended" sort on
+ * Curated self-hosting picks for the default "Recommended" sort on
  * `/self-host-apps` and `/self-host-apps/categories/[category]`.
  *
- * Tiering:
- * - Ranks 1..24 anchor Page 1 with a balanced mix of core homelab categories
- *   (photos, smart home, media, passwords, uptime, cloud, analytics, DNS,
- *   automation, documents, git, finance, notes, proxy, containers, dashboard, AI).
- *   Within Page 1, rank weight blends lightly with stars, recency, and install readiness.
- * - Ranks 25..70 surface staple apps across the rest of the 42 categories and
- *   blend naturally with trending and high-signal active apps.
- * - Any pick whose repository becomes archived is automatically demoted in
- *   `computeRecommendedScore()`.
+ * Three organic-scale tiers keep Page 1 a balanced mix of recognizable staples,
+ * standout lesser-known homelab gems, and fast-rising organic apps:
+ * - `CORE_STAPLE_PICKS` (10): iconic anchors across core homelab categories.
+ * - `STANDOUT_GEM_PICKS` (30): high-craft, lesser-known community favorites
+ *   that mix directly alongside staples on Page 1 and Page 2.
+ * - `EXTENDED_CATEGORY_PICKS` (52): dependable picks spanning all 42 categories
+ *   so category pages open strong without crowding the main Page 1 mix.
+ *
+ * Any pick whose repository becomes archived is automatically sunk in
+ * `computeRecommendedScore()`. Stale repos remain `stale` (not archived).
  */
-export const RECOMMENDED_SELF_HOST_PICKS: readonly string[] = [
-  // Core page-1 classics (ranks 1..24)
+export const CORE_STAPLE_PICKS: readonly string[] = [
   "immich",
   "home-assistant",
   "jellyfin",
   "vaultwarden",
   "uptime-kuma",
+  "paperless-ngx",
   "nextcloud",
-  "umami",
   "pi-hole",
   "n8n",
-  "paperless-ngx",
-  "gitea",
-  "actual-budget",
+  "umami",
+];
+
+export const STANDOUT_GEM_PICKS: readonly string[] = [
+  "beszel",
+  "karakeep",
+  "glance",
+  "pangolin",
+  "pocket-id",
+  "arcane",
+  "convertx",
+  "dokploy",
+  "dawarich",
+  "rybbit",
+  "ntfy",
+  "docmost",
+  "romm",
+  "wallos",
   "memos",
+  "stirling-pdf",
+  "actual-budget",
+  "audiobookshelf",
+  "navidrome",
+  "mealie",
+  "changedetection-io",
+  "it-tools",
+  "pairdrop",
+  "kopia",
+  "opencloud",
+  "lubelogger",
+  "enclosed",
+  "adventurelog",
+  "linkwarden",
+  "yamtrack",
+];
+
+export const EXTENDED_CATEGORY_PICKS: readonly string[] = [
+  "forgejo",
+  "gitea",
+  "open-webui",
+  "ollama",
+  "firefly-iii",
+  "traefik",
+  "caddy",
   "nginxproxymanager",
   "portainer",
+  "dockge",
   "homepage",
-  "ollama",
-  "stirling-pdf",
   "syncthing",
   "adguard-home",
   "grafana",
   "authentik",
-  "mealie",
-  "navidrome",
-
-  // Extended homelab & category classics (ranks 25..70)
-  "audiobookshelf",
-  "karakeep",
-  "open-webui",
-  "firefly-iii",
-  "traefik",
-  "caddy",
   "wg-easy",
   "headscale",
   "plausible-analytics",
   "searxng",
   "freshrss",
-  "beszel",
   "outline",
   "excalidraw",
-  "dockge",
-  "forgejo",
   "radarr",
   "sonarr",
   "qbittorrent",
@@ -63,7 +89,6 @@ export const RECOMMENDED_SELF_HOST_PICKS: readonly string[] = [
   "zigbee2mqtt",
   "frigate",
   "node-red",
-  "ntfy",
   "triliumnext-notes",
   "photoprism",
   "invoice-ninja",
@@ -74,25 +99,56 @@ export const RECOMMENDED_SELF_HOST_PICKS: readonly string[] = [
   "listmonk",
   "jitsi-meet",
   "kimai",
-  "dawarich",
   "formbricks",
   "crowdsec",
   "mastodon",
   "radicale",
   "monica",
-  "romm",
   "pterodactyl",
   "anki-sync-server",
+  "coolify",
   "mariadb",
   "redis",
   "cockpit-ws",
+  "wger",
+  "go2rtc",
 ];
 
-const PICK_RANK_BY_SLUG = new Map<string, number>(
-  RECOMMENDED_SELF_HOST_PICKS.map((slug, index) => [slug, index + 1]),
-);
+export const RECOMMENDED_SELF_HOST_PICKS: readonly string[] = [
+  ...CORE_STAPLE_PICKS,
+  ...STANDOUT_GEM_PICKS,
+  ...EXTENDED_CATEGORY_PICKS,
+];
+
+export type RecommendedPickTier = "staple" | "gem" | "extended";
+
+export type RecommendedPickInfo = {
+  tier: RecommendedPickTier;
+  tierIndex: number;
+  overallRank: number;
+};
+
+const PICK_INFO_BY_SLUG = new Map<string, RecommendedPickInfo>();
+
+{
+  let overallRank = 1;
+  const register = (tier: RecommendedPickTier, slugs: readonly string[]) => {
+    slugs.forEach((slug, tierIndex) => {
+      PICK_INFO_BY_SLUG.set(slug, { tier, tierIndex, overallRank });
+      overallRank += 1;
+    });
+  };
+  register("staple", CORE_STAPLE_PICKS);
+  register("gem", STANDOUT_GEM_PICKS);
+  register("extended", EXTENDED_CATEGORY_PICKS);
+}
+
+/** Curated tier and position for a slug, or null if not in the curated list. */
+export function getRecommendedPickInfo(slug: string): RecommendedPickInfo | null {
+  return PICK_INFO_BY_SLUG.get(slug) ?? null;
+}
 
 /** 1-based curated rank for a slug, or null if not in the curated list. */
 export function getRecommendedPickRank(slug: string): number | null {
-  return PICK_RANK_BY_SLUG.get(slug) ?? null;
+  return PICK_INFO_BY_SLUG.get(slug)?.overallRank ?? null;
 }
