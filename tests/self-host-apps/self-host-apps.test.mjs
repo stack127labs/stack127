@@ -1,0 +1,350 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import {
+  buildSelfHostSearchQuery,
+  countActiveFilters,
+  defaultSelfHostAppsSearchParams,
+  formatCategoryInSentence,
+  formatCategoryName,
+  formatDatabaseSummary,
+  formatDevelopmentSummary,
+  formatInstallSummary,
+  formatLatestReleaseSummary,
+  formatLicenseFooter,
+  formatRamRange,
+  formatStars,
+  parseBrowserSearchParams,
+  parseSelfHostAppsSearchParams,
+  SelfHostAppsSearchInputError,
+  selectSelfHostApps,
+} from "../../lib/self-host-apps/search.ts";
+
+const REF_DATE = "2026-12-12T00:00:00.000Z";
+
+const FIXTURES = [
+  {
+    slug: "immich",
+    name: "Immich",
+    summary: "Self-hosted photo and video backup solution.",
+    iconUrl: "https://example.com/immich.png",
+    categories: [{ slug: "photos", name: "Photos & Media" }],
+    sourceCodeUrl: "https://github.com/immich-app/immich",
+    sourceCodeHost: "github",
+    stars: 121204,
+    maintenanceStatus: "active",
+    lastCommitAt: "2026-12-10T00:00:00.000Z",
+    releaseVersion: "v3.4.2",
+    releasePublishedAt: "2026-11-18T00:00:00.000Z",
+    ramMinMb: 6144,
+    ramMaxMb: 8192,
+    storageProfile: "high",
+    storageMinGb: 100,
+    storageMaxGb: 500,
+    requiresDatabase: true,
+    databaseTypes: ["postgresql"],
+    dockerSupport: "official",
+    composeSupport: true,
+    installMethods: ["docker", "compose", "unraid"],
+    licenseId: "agpl-3-0",
+    licenseLabel: "AGPL-3.0",
+    sourceModel: "open_source",
+    surfaces: ["web", "mobile"],
+    popularityScore: 99,
+    publisherName: "Immich",
+  },
+  {
+    slug: "vaultwarden",
+    name: "Vaultwarden",
+    summary: "Lightweight Rust Bitwarden server API.",
+    iconUrl: "https://example.com/vw.png",
+    categories: [{ slug: "passwords", name: "Passwords & Secrets" }],
+    sourceCodeUrl: "https://github.com/dani-garcia/vaultwarden",
+    sourceCodeHost: "github",
+    stars: 51200,
+    maintenanceStatus: "active",
+    lastCommitAt: "2026-12-07T00:00:00.000Z",
+    releaseVersion: "v1.34.1",
+    releasePublishedAt: "2026-10-29T00:00:00.000Z",
+    ramMinMb: 128,
+    ramMaxMb: 256,
+    storageProfile: "tiny",
+    storageMinGb: 0.2,
+    storageMaxGb: 1,
+    requiresDatabase: false,
+    databaseTypes: ["sqlite"],
+    dockerSupport: "official",
+    composeSupport: true,
+    installMethods: ["docker", "truenas_scale", "umbrel"],
+    licenseId: "gpl-3-0",
+    licenseLabel: "GPL-3.0",
+    sourceModel: "open_source",
+    surfaces: ["web", "mobile"],
+    popularityScore: 95,
+    publisherName: "Daniel Garcia",
+  },
+  {
+    slug: "n8n",
+    name: "n8n",
+    summary: "Workflow automation tool with 400+ integrations.",
+    iconUrl: null,
+    categories: [{ slug: "automation", name: "Automation" }],
+    sourceCodeUrl: "https://github.com/n8n-io/n8n",
+    sourceCodeHost: "github",
+    stars: 148000,
+    maintenanceStatus: "active",
+    lastCommitAt: "2026-12-11T00:00:00.000Z",
+    releaseVersion: "v1.91.2",
+    releasePublishedAt: "2026-12-08T00:00:00.000Z",
+    ramMinMb: 1024,
+    ramMaxMb: 2048,
+    storageProfile: "low",
+    storageMinGb: 2,
+    storageMaxGb: 10,
+    requiresDatabase: false,
+    databaseTypes: ["sqlite", "postgresql"],
+    dockerSupport: "official",
+    composeSupport: true,
+    installMethods: ["docker", "compose", "unraid"],
+    licenseId: "sustainable-use",
+    licenseLabel: "Sustainable Use License",
+    sourceModel: "source_available",
+    surfaces: ["web"],
+    popularityScore: 97,
+    publisherName: "n8n GmbH",
+  },
+  {
+    slug: "shaarli-legacy",
+    name: "Shaarli Legacy",
+    summary: "Minimal file-based bookmarking server.",
+    iconUrl: null,
+    categories: [{ slug: "bookmarks", name: "Bookmarks" }],
+    sourceCodeUrl: "https://github.com/example/shaarli-legacy",
+    sourceCodeHost: "github",
+    stars: 2400,
+    maintenanceStatus: "archived",
+    lastCommitAt: "2024-06-01T00:00:00.000Z",
+    releaseVersion: "v0.12.1",
+    releasePublishedAt: "2024-01-10T00:00:00.000Z",
+    ramMinMb: 128,
+    ramMaxMb: 256,
+    storageProfile: "tiny",
+    storageMinGb: 0.1,
+    storageMaxGb: 0.5,
+    requiresDatabase: false,
+    databaseTypes: [],
+    dockerSupport: "community",
+    composeSupport: false,
+    installMethods: ["docker", "yunohost"],
+    licenseId: "zlib",
+    licenseLabel: "Zlib",
+    sourceModel: "open_source",
+    surfaces: ["web"],
+    popularityScore: 40,
+    publisherName: null,
+  },
+];
+
+test("selectSelfHostApps filters by query, RAM ceiling, license, install, archived, and signals", () => {
+  const all = selectSelfHostApps(FIXTURES, defaultSelfHostAppsSearchParams(), REF_DATE);
+  assert.equal(all.total, 4);
+  assert.deepEqual(
+    all.apps.map((a) => a.slug),
+    ["immich", "n8n", "vaultwarden", "shaarli-legacy"],
+  );
+
+  const under512 = selectSelfHostApps(
+    FIXTURES,
+    { ...defaultSelfHostAppsSearchParams(), ram: "under-512mb", hideArchived: true },
+    REF_DATE,
+  );
+  assert.deepEqual(
+    under512.apps.map((a) => a.slug),
+    ["vaultwarden"],
+  );
+
+  const agpl = selectSelfHostApps(
+    FIXTURES,
+    { ...defaultSelfHostAppsSearchParams(), license: ["agpl-3-0"] },
+    REF_DATE,
+  );
+  assert.deepEqual(
+    agpl.apps.map((a) => a.slug),
+    ["immich"],
+  );
+
+  const unraid = selectSelfHostApps(
+    FIXTURES,
+    { ...defaultSelfHostAppsSearchParams(), install: ["unraid"], sort: "stars" },
+    REF_DATE,
+  );
+  assert.deepEqual(
+    unraid.apps.map((a) => a.slug),
+    ["n8n", "immich"],
+  );
+
+  const noDbMobile = selectSelfHostApps(
+    FIXTURES,
+    { ...defaultSelfHostAppsSearchParams(), signal: ["no-db", "mobile"] },
+    REF_DATE,
+  );
+  assert.deepEqual(
+    noDbMobile.apps.map((a) => a.slug),
+    ["vaultwarden"],
+  );
+
+  const lowestRam = selectSelfHostApps(
+    FIXTURES,
+    { ...defaultSelfHostAppsSearchParams(), sort: "lowest-ram" },
+    REF_DATE,
+  );
+  assert.equal(lowestRam.apps[0]?.slug, "vaultwarden");
+  assert.equal(lowestRam.apps[3]?.slug, "immich");
+
+  const updated = selectSelfHostApps(
+    FIXTURES,
+    { ...defaultSelfHostAppsSearchParams(), sort: "updated" },
+    REF_DATE,
+  );
+  assert.equal(updated.apps[0]?.slug, "n8n");
+});
+
+test("parseSelfHostAppsSearchParams rejects invalid inputs and accepts legacy aliases", () => {
+  assert.throws(
+    () => parseSelfHostAppsSearchParams(new URLSearchParams("unknown=1")),
+    SelfHostAppsSearchInputError,
+  );
+  assert.throws(
+    () => parseSelfHostAppsSearchParams(new URLSearchParams("page=0")),
+    SelfHostAppsSearchInputError,
+  );
+  assert.throws(
+    () => parseSelfHostAppsSearchParams(new URLSearchParams("sort=bogus")),
+    SelfHostAppsSearchInputError,
+  );
+
+  const legacy = parseSelfHostAppsSearchParams(
+    new URLSearchParams("ram=under+1gb&sort=healthy&license=agpl-3-0&hideArchived=1"),
+  );
+  assert.equal(legacy.ram, "under-1gb");
+  assert.equal(legacy.sort, "updated");
+  assert.deepEqual(legacy.license, ["agpl-3-0"]);
+  assert.equal(legacy.hideArchived, true);
+});
+
+test("parseBrowserSearchParams drops unknown tracking params and enforces locked category", () => {
+  const parsed = parseBrowserSearchParams(
+    new URLSearchParams("utm_source=x&category=automation&ram=1-2gb&page=2"),
+    "photos",
+  );
+  assert.deepEqual(parsed.category, ["photos"]);
+  assert.equal(parsed.ram, "1-2gb");
+  assert.equal(parsed.page, 2);
+  assert.equal(countActiveFilters(parsed, "photos"), 1);
+  assert.equal(
+    buildSelfHostSearchQuery(parsed, { lockedCategory: "photos", includeLockedCategory: false }),
+    "ram=1-2gb&page=2",
+  );
+  assert.equal(
+    buildSelfHostSearchQuery(parsed, { lockedCategory: "photos", includeLockedCategory: true }),
+    "category=photos&ram=1-2gb&page=2",
+  );
+  const dropped = parseBrowserSearchParams(
+    new URLSearchParams("category=stale-slug&category=photos&ram=1-2gb"),
+    undefined,
+    new Set(["photos", "automation"]),
+  );
+  assert.deepEqual(dropped.category, ["photos"]);
+  assert.equal(dropped.ram, "1-2gb");
+});
+
+test("display formatters produce concise labels without em-dashes or en-dashes", () => {
+  assert.equal(formatStars(1_000_000), "1M");
+  assert.equal(formatStars(121204), "121k");
+  assert.equal(formatStars(2400), "2.4k");
+  assert.equal(formatStars(840), "840");
+  assert.equal(formatStars(null), null);
+
+  assert.equal(formatRamRange(128, 256), "<256 MB RAM");
+  assert.equal(formatRamRange(6144, 8192), "6-8 GB RAM");
+  assert.equal(formatRamRange(512, 1024), "512 MB-1 GB RAM");
+
+  assert.equal(formatDatabaseSummary(false, ["sqlite"]), "Built-in SQLite");
+  assert.equal(formatDatabaseSummary(false, []), "None needed");
+  assert.equal(formatDatabaseSummary(true, ["postgresql"]), "PostgreSQL");
+
+  assert.equal(formatCategoryName("ai & ml"), "AI & ML");
+  assert.equal(formatCategoryName("home automation & iot"), "Home automation & IoT");
+  assert.equal(formatCategoryName("documents & pdfs"), "Documents & PDFs");
+  assert.equal(formatCategoryName("networking & dns"), "Networking & DNS");
+  assert.equal(formatCategoryInSentence("AI & ML"), "AI & ML");
+  assert.equal(formatCategoryInSentence("Automation"), "automation");
+
+  assert.equal(formatInstallSummary(["unraid", "compose", "docker"], "official", true), "Docker · Compose · Unraid");
+  assert.deepEqual(formatDevelopmentSummary(FIXTURES[0], REF_DATE), {
+    tone: "success",
+    text: "Active · 2d ago",
+  });
+  assert.deepEqual(formatDevelopmentSummary(FIXTURES[3], REF_DATE), {
+    tone: "danger",
+    text: "Archived · 2y ago",
+  });
+  assert.equal(formatLatestReleaseSummary(FIXTURES[0], REF_DATE), "v3.4.2 · Nov 18");
+  assert.equal(formatLatestReleaseSummary(FIXTURES[3], REF_DATE), "v0.12.1 · 2024");
+
+  assert.deepEqual(formatLicenseFooter("agpl-3-0", "AGPL-3.0", "open_source"), {
+    label: "AGPL-3.0",
+    note: null,
+    isWarning: false,
+  });
+  assert.deepEqual(
+    formatLicenseFooter("sustainable-use", "Sustainable Use License", "source_available"),
+    {
+      label: "Sustainable Use",
+      note: "Source-available",
+      isWarning: true,
+    },
+  );
+  assert.deepEqual(
+    formatLicenseFooter(
+      null,
+      "PolyForm Shield License 1.0.0 for autogpt_platform; MIT for other repository components",
+      "source_available",
+    ),
+    {
+      label: "PolyForm Shield",
+      note: "Source-available",
+      isWarning: true,
+    },
+  );
+  assert.deepEqual(
+    formatLicenseFooter(
+      null,
+      "Mixed licensing: most files outside backend are MIT",
+      "source_available",
+    ),
+    {
+      label: "Mixed",
+      note: "Source-available",
+      isWarning: true,
+    },
+  );
+});
+
+test("self-host apps UI and copy files contain zero em-dashes or en-dashes", () => {
+  const files = [
+    "lib/self-host-apps/search.ts",
+    "components/self-host-apps/app-card.tsx",
+    "components/self-host-apps/category-grid.tsx",
+    "components/self-host-apps/directory-browser.tsx",
+    "app/(directories)/self-host-apps/copy.ts",
+    "app/(directories)/self-host-apps/page.tsx",
+    "app/(directories)/self-host-apps/categories/[category]/page.tsx",
+  ];
+  for (const rel of files) {
+    const text = readFileSync(path.join(process.cwd(), rel), "utf8");
+    assert.ok(!text.includes("\u2014"), `${rel} must not contain em-dash (U+2014)`);
+    assert.ok(!text.includes("\u2013"), `${rel} must not contain en-dash (U+2013)`);
+  }
+});

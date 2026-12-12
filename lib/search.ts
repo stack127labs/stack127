@@ -578,6 +578,13 @@ export const searchIndex: SearchEntry[] = [
     keywords: "self-hosting full walkthrough memos checklist start to finish homelab",
   },
   {
+    title: "Self-Hosted Apps Directory",
+    href: "/self-host-apps",
+    kind: "Directory",
+    keywords:
+      "self-hosted apps homelab docker compose unraid truenas umbrel yunohost ram open source alternatives immich jellyfin vaultwarden",
+  },
+  {
     title: "Software Licenses for Self-Hosting",
     href: "/software-licenses-for-self-hosting",
     kind: "Directory",

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { MouseEvent } from "react";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { cx } from "./styles";
 
@@ -23,27 +24,42 @@ const item =
 /**
  * Page links for a long list. Real links (crawlable, work without JavaScript).
  * `href(page)` builds each page's address; page 1 should be the list's own address.
+ * Pass `onPageChange` for client-driven lists that still keep crawlable URLs.
  */
 export function Pagination({
   page,
   totalPages,
   href,
+  onPageChange,
   className,
 }: {
   page: number;
   totalPages: number;
   href: (page: number) => string;
+  onPageChange?: (page: number) => void;
   className?: string;
 }) {
   if (totalPages <= 1) return null;
   const prev = page > 1 ? page - 1 : null;
   const next = page < totalPages ? page + 1 : null;
+
+  const handleClick = (target: number) => (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!onPageChange) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    onPageChange(target);
+  };
+
   return (
     <nav aria-label="Pages" className={cx("flex items-center justify-between gap-2", className)}>
       {prev ? (
         <Link
           className={cx(item, "text-muted hover:bg-surface-2 hover:text-fg")}
           href={href(prev)}
+          onClick={onPageChange ? handleClick(prev) : undefined}
+          prefetch={false}
           rel="prev"
         >
           <ChevronLeft aria-hidden className="size-4" />
@@ -77,6 +93,8 @@ export function Pagination({
                     : "text-muted hover:bg-surface-2 hover:text-fg",
                 )}
                 href={href(p)}
+                onClick={onPageChange ? handleClick(p) : undefined}
+                prefetch={false}
               >
                 {p}
               </Link>
@@ -88,6 +106,8 @@ export function Pagination({
         <Link
           className={cx(item, "text-muted hover:bg-surface-2 hover:text-fg")}
           href={href(next)}
+          onClick={onPageChange ? handleClick(next) : undefined}
+          prefetch={false}
           rel="next"
         >
           <span className="max-sm:sr-only">Next</span>

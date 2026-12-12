@@ -159,7 +159,7 @@ export const mainNav: NavItem[] = [
     href: "/self-hosting-for-beginners",
     label: "Self-hosting",
     icon: GraduationCap,
-    also: ["/software-licenses-for-self-hosting"],
+    also: ["/self-host-apps", "/software-licenses-for-self-hosting"],
   },
   { href: "/labs", label: "Labs", icon: FlaskConical },
 ];

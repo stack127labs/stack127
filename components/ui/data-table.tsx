@@ -12,6 +12,7 @@ import { cx } from "./styles";
 export type NameCell = {
   name: string;
   href?: string;
+  prefetch?: boolean;
   icon?: ReactNode;
   summary?: string;
   badge?: ReactNode;
@@ -112,6 +113,7 @@ function Cell<Row>({ column, row, max }: { column: Column<Row>; row: Row; max: n
         <Link
           className="font-medium text-fg hover:underline hover:underline-offset-3"
           href={cell.href}
+          prefetch={cell.prefetch ?? false}
         >
           {cell.name}
         </Link>

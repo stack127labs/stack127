@@ -5,6 +5,7 @@ import { loadReportMetadata } from "@/lib/ad-networks/shared";
 import { SELF_HOSTING_REGISTRY_SLUGS } from "@/lib/courses/self-hosting";
 import { allNav, sitePages } from "@/lib/navigation";
 import { getSitemapPages, pathFromSlug } from "@/lib/pages/registry";
+import { getPublishedSelfHostCategories } from "@/lib/self-host-apps/data";
 import { absoluteUrl } from "@/lib/site";
 
 export const dynamic = "force-static";
@@ -14,7 +15,11 @@ const siteSlugs = ["", "about", "labs", "privacy", "terms"];
 
 /** stack127 pages moved over so far. Listed only while the registry has them published and indexable. */
 async function movedSlugs() {
-  const [networks, niches] = await Promise.all([listAdNetworks(), publishedNichePages()]);
+  const [networks, niches, selfHostCategories] = await Promise.all([
+    listAdNetworks(),
+    publishedNichePages(),
+    getPublishedSelfHostCategories(),
+  ]);
   return [
     ...siteSlugs,
     "ad-networks",
@@ -98,6 +103,8 @@ async function movedSlugs() {
     "kdp-backend-keywords-builder",
     "kdp-book-description-formatter",
     ...SELF_HOSTING_REGISTRY_SLUGS,
+    "self-host-apps",
+    ...selfHostCategories.map((cat) => `self-host-apps/categories/${cat.slug}`),
     "software-licenses-for-self-hosting",
   ];
 }
