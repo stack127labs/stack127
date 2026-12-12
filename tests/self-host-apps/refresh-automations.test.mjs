@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { refreshFailed } from "../../scripts/self-host-apps/lib/refresh-health.mjs";
 import { gitlabFacts, refreshSourceHost } from "../../scripts/self-host-apps/refresh-source-host.mjs";
-import { refreshGithub, writeFailureAttempt } from "../../scripts/self-host-apps/refresh-github.mjs";
+import { refreshGithub, writeFailureAttempt, writeRepositoryFacts } from "../../scripts/self-host-apps/refresh-github.mjs";
 import { fetchJson } from "../../scripts/self-host-apps/discover-app-catalogs.mjs";
 
 function env(t, key, value) {
@@ -125,6 +125,7 @@ test("one inaccessible GraphQL repository does not discard successful repository
   let schemaChecks = 0;
   const client = { async query(sql, values) {
     if (sql.includes("from pg_attribute")) { schemaChecks++; return { rows: [{ available: true }] }; }
+    if (sql.includes("to_regclass('public.github_project_star_history')")) return { rows: [{ available: true }] };
     if (sql.includes("with memberships as")) return { rows: ["available", "deleted"].map(slug => ({
       slug, source_code_url: `https://github.com/example/${slug}`,
     })) };
@@ -139,8 +140,88 @@ test("one inaccessible GraphQL repository does not discard successful repository
   "The successful alias must persist its stars, even when another repository fails");
   assert.ok(writes.some(({ sql, values }) => sql.includes("update public.self_host_apps app") && values[0].includes("available")),
     "The successful repository must also update its app link");
+  const history = writes.filter(({ sql }) => sql.includes("insert into public.github_project_star_history"));
+  assert.equal(history.length, 1, "Only the successful repository records star history");
+  assert.equal(history[0].values[0], "00000000-0000-0000-0000-000000000001");
+  assert.equal(history[0].values[2], 42);
+  assert.equal(report.starHistoryAvailable, true);
   assert.equal(schemaChecks, 1);
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+function starHistoryClient({ available = true, failHistoryFor } = {}) {
+  const queries = [];
+  return { queries, async query(sql, values) {
+    queries.push({ sql, values });
+    if (sql.includes("from pg_attribute")) return { rows: [{ available: true }] };
+    if (sql.includes("to_regclass('public.github_project_star_history')")) return { rows: [{ available }] };
+    if (sql.includes("with memberships as")) return { rows: ["first", "second"].map(slug => ({
+      slug, source_code_url: `https://github.com/example/${slug}`,
+    })) };
+    if (sql.includes("insert into public.github_projects")) return { rows: [{ id: `project-${values[1]}` }] };
+    if (sql.includes("insert into public.github_project_star_history") && values[0] === failHistoryFor) {
+      throw new Error("star history write failed");
+    }
+    return { rows: [], rowCount: 0 };
+  } };
+}
+
+const starPayload = { data: {
+  repo0: { nameWithOwner: "example/first", stargazerCount: 10 },
+  repo1: { nameWithOwner: "example/second", stargazerCount: 20 },
+} };
+
+test("a successful GitHub refresh records one star history row per repository in its transaction", async (t) => {
+  env(t, "GITHUB_TOKEN", "github-test-token");
+  t.mock.method(globalThis, "fetch", async () => Response.json(starPayload));
+  const client = starHistoryClient();
+  const report = await refreshGithub(client, {});
+  assert.equal(report.refreshed, 2);
+  assert.equal(report.starHistoryAvailable, true);
+  const history = client.queries.filter(({ sql }) => sql.includes("insert into public.github_project_star_history"));
+  assert.deepEqual(history.map(({ values }) => [values[0], values[2]]), [["project-first", 10], ["project-second", 20]]);
+  assert.ok(history.every(({ values }) => typeof values[1] === "string" && !Number.isNaN(Date.parse(values[1]))));
+  const order = client.queries.map(({ sql }) => sql.trim().split(/\s+/).slice(0, 3).join(" "));
+  const firstHistory = order.indexOf("insert into public.github_project_star_history");
+  assert.equal(order.lastIndexOf("begin", firstHistory), order.indexOf("begin"));
+  assert.ok(order.indexOf("commit") > firstHistory, "History must commit with the project facts");
+});
+
+test("star history is skipped on dry runs and when the table is not migrated yet", async (t) => {
+  env(t, "GITHUB_TOKEN", "github-test-token");
+  const warnings = [];
+  t.mock.method(console, "warn", message => warnings.push(message));
+  t.mock.method(globalThis, "fetch", async () => Response.json(starPayload));
+  const pending = starHistoryClient({ available: false });
+  const report = await refreshGithub(pending, {});
+  assert.equal(report.refreshed, 2);
+  assert.equal(report.starHistoryAvailable, false);
+  assert.ok(!pending.queries.some(({ sql }) => sql.includes("github_project_star_history (")));
+  assert.equal(warnings.filter(message => message.includes("star history")).length, 1);
+
+  await writeRepositoryFacts({ query() { assert.fail("Dry run attempted a database write"); } },
+    { slug: "first", github_owner: "example", github_repo: "first" },
+    { nameWithOwner: "example/first", stargazerCount: 10 }, "2026-12-12T00:00:00Z", true, true, true);
+
+  const missingStars = starHistoryClient();
+  await writeRepositoryFacts(missingStars, { slug: "first", github_owner: "example", github_repo: "first" },
+    { nameWithOwner: "example/first" }, "2026-12-12T00:00:00Z", false, true, true);
+  assert.ok(!missingStars.queries.some(({ sql }) => sql.includes("insert into public.github_project_star_history")),
+    "A missing star count must not write a history row");
+});
+
+test("a failed star history write rolls back only that repository", async (t) => {
+  env(t, "GITHUB_TOKEN", "github-test-token");
+  t.mock.method(console, "warn", () => {});
+  t.mock.method(globalThis, "fetch", async () => Response.json(starPayload));
+  const client = starHistoryClient({ failHistoryFor: "project-first" });
+  const report = await refreshGithub(client, {});
+  assert.equal(report.refreshed, 1);
+  assert.equal(report.failed, 1);
+  assert.equal(report.failures[0].slug, "first");
+  assert.match(report.failures[0].error, /star history write failed/);
+  assert.equal(client.queries.filter(({ sql }) => sql === "rollback").length, 1);
+  assert.equal(client.queries.filter(({ sql }) => sql === "commit").length, 1);
 });
 
 test("a dry-run failure does not write attempt metadata or link an app", async () => {
@@ -158,7 +239,7 @@ async function cliFixture(t) {
     registerHooks({ load(url, context, nextLoad) {
       if (url.endsWith('/scripts/self-host-apps/lib/db.mjs')) return {
         format: 'module', shortCircuit: true,
-        source: 'export async function withClient(callback) { return callback({query: async (sql) => ({ rows: sql.includes("from pg_attribute") ? [{available:true}] : sql.includes("count(*)") ? [{count:0}] : JSON.parse(process.env.TEST_ROWS) })}); }'
+        source: 'export async function withClient(callback) { return callback({query: async (sql) => ({ rows: sql.includes("from pg_attribute") || sql.includes("to_regclass") ? [{available:true}] : sql.includes("count(*)") ? [{count:0}] : JSON.parse(process.env.TEST_ROWS) })}); }'
       };
       return nextLoad(url, context);
     }});
@@ -234,6 +315,7 @@ test("a selected identity-less row stays in the failure summary while later repo
   const rows = [{ slug: "binhex-emby", source_code_url: null }, { slug: "valid", source_code_url: "https://github.com/example/valid" }];
   const client = { async query(sql) {
     if (sql.includes("from pg_attribute")) return { rows: [{ available: true }] };
+    if (sql.includes("to_regclass('public.github_project_star_history')")) return { rows: [{ available: true }] };
     if (sql.includes("with memberships as")) return { rows };
     return { rows: [{ id: "00000000-0000-0000-0000-000000000001" }] };
   } };

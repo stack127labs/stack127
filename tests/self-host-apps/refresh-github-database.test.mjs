@@ -3,7 +3,7 @@ import test from "node:test";
 import pg from "pg";
 import { resolveDatabaseUrl } from "../../scripts/stack127/tool-pages/lib.mjs";
 import {
-  hasRefreshAttemptColumns, rowsToRefresh, writeFailureAttempt, writeRepositoryFacts, refreshGithub,
+  hasRefreshAttemptColumns, hasStarHistoryTable, rowsToRefresh, writeFailureAttempt, writeRepositoryFacts, refreshGithub,
 } from "../../scripts/self-host-apps/refresh-github.mjs";
 
 // Opt in with SELF_HOST_APPS_TEST_ENVIRONMENT=development. Like the isolated
@@ -42,7 +42,10 @@ async function fixture(t, work) {
     const isolated = { query(sql, params) {
       if (/^(begin|commit|rollback)$/i.test(sql.trim())) return Promise.resolve({rows:[],rowCount:0});
       if (sql.includes("from pg_attribute")) schemaChecks++;
-      return client.query(sql.replaceAll("public.github_projects", "pg_temp.github_projects_fixture")
+      // The star history fixture starts absent; tests create it to model the migration.
+      return client.query(sql.replaceAll("public.github_project_star_history", "pg_temp.github_project_star_history_fixture")
+        .replaceAll("github_project_star_history.stars", "github_project_star_history_fixture.stars")
+        .replaceAll("public.github_projects", "pg_temp.github_projects_fixture")
         .replaceAll("public.self_host_apps", "pg_temp.self_host_apps_fixture")
         .replaceAll("public.terminal_apps", "pg_temp.terminal_apps")
         .replaceAll("github_projects.consecutive_failures", "github_projects_fixture.consecutive_failures"), params);
@@ -247,5 +250,132 @@ test("identity-less and malformed unlinked apps cannot consume the queue head", 
     assert.ok(!rows.some(row => row.self_host_slugs.some(slug => slug.startsWith("binhex-"))));
     assert.ok(rows.find(row=>row.github_repo==="failed").self_host_slugs.includes("linked-null-url"));
     assert.equal((await rowsToRefresh(isolated, {"published-only":true,limit:1}, false))[0].slug, "unlinked");
+  });
+});
+
+async function addRetryColumns(client) {
+  await client.query(`alter table github_projects_fixture add column last_attempt_at timestamptz,
+    add column consecutive_failures integer not null default 0 check (consecutive_failures >= 0)`);
+}
+
+async function addStarHistory(client) {
+  // Mirrors supabase/migrations/20261212160000_github_project_star_history.sql.
+  await client.query(`
+    create temporary table github_project_star_history_fixture (
+      github_project_id uuid not null references github_projects_fixture (id) on delete cascade,
+      recorded_on date not null,
+      stars integer not null check (stars >= 0),
+      recorded_at timestamptz not null default now(),
+      primary key (github_project_id, recorded_on)
+    ) on commit drop
+  `);
+}
+
+test("star history keeps one UTC-dated row per day, updates only on change, and waits for its migration", databaseTest, async (t) => {
+  await fixture(t, async (client, isolated) => {
+    await addRetryColumns(client);
+    await seed(client);
+    const row = (await rowsToRefresh(isolated, { slug: "failed" }))[0];
+    const history = async () => (await client.query(`select github_project_id, recorded_on::text, stars, recorded_at, xmin::text
+      from github_project_star_history_fixture order by recorded_on`)).rows;
+    const refresh = (stars, at, available = true) => writeRepositoryFacts(isolated, row,
+      { nameWithOwner: "example/failed", stargazerCount: stars }, at, false, true, available);
+
+    // Before the migration: facts still refresh and no history is attempted.
+    assert.equal(await hasStarHistoryTable(isolated), false);
+    await refresh(40, "2026-12-01T10:00:00.000Z", false);
+    assert.equal((await client.query("select stars from github_projects_fixture where repo='failed'")).rows[0].stars, 40);
+
+    await addStarHistory(client);
+    assert.equal(await hasStarHistoryTable(isolated), true);
+
+    // 23:30 in UTC+5:30 is still 18:00 UTC on 2026-12-01.
+    await refresh(41, "2026-12-01T23:30:00+05:30");
+    let rows = await history();
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].github_project_id, row.github_project_id);
+    assert.equal(rows[0].recorded_on, "2026-12-01");
+    assert.equal(rows[0].stars, 41);
+    assert.equal(rows[0].recorded_at.toISOString(), "2026-12-01T18:00:00.000Z");
+
+    // Same UTC day, new count: the row updates in place.
+    await refresh(45, "2026-12-01T23:00:00.000Z");
+    rows = await history();
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].stars, 45);
+    assert.equal(rows[0].recorded_at.toISOString(), "2026-12-01T23:00:00.000Z");
+
+    // Same UTC day, same count: no row version is written.
+    const unchanged = rows[0].xmin;
+    await refresh(45, "2026-12-01T23:59:00.000Z");
+    rows = await history();
+    assert.equal(rows[0].xmin, unchanged);
+    assert.equal(rows[0].recorded_at.toISOString(), "2026-12-01T23:00:00.000Z");
+
+    // The next UTC day adds a row.
+    await refresh(47, "2026-12-02T00:00:00.000Z");
+    assert.deepEqual((await history()).map(entry => [entry.recorded_on, entry.stars]), [["2026-12-01", 45], ["2026-12-02", 47]]);
+
+    // A real run detects the table once and records the refreshed repository.
+    const previousToken = process.env.GITHUB_TOKEN;
+    process.env.GITHUB_TOKEN = "github-test-token";
+    t.after(() => {
+      if (previousToken === undefined) delete process.env.GITHUB_TOKEN;
+      else process.env.GITHUB_TOKEN = previousToken;
+    });
+    t.mock.method(globalThis, "fetch", async () => Response.json({ data: { repo0: { nameWithOwner: "example/older", stargazerCount: 7 } } }));
+    const report = await refreshGithub(isolated, { slug: "older" });
+    assert.equal(report.starHistoryAvailable, true);
+    assert.equal(report.refreshed, 1);
+    assert.equal((await client.query(`select count(*)::int as count from github_project_star_history_fixture history
+      join github_projects_fixture project on project.id = history.github_project_id where project.repo = 'older' and history.stars = 7`)).rows[0].count, 1);
+  });
+});
+
+test("failing repositories back off daily, weekly, then monthly, behind overdue healthy work", databaseTest, async (t) => {
+  await fixture(t, async (client, isolated) => {
+    await addRetryColumns(client);
+    // Every repository was last checked 40 days ago; only the failure history differs.
+    const cases = [
+      ["healthy", 0, null],
+      ["fail1-recent", 1, "23 hours"], ["fail1-cooled", 1, "25 hours"],
+      ["fail3-recent", 3, "6 days"], ["fail3-cooled", 3, "9 days"],
+      ["fail5-recent", 5, "29 days"], ["fail5-cooled", 5, "33 days"],
+    ];
+    for (const [repo, failures, ago] of cases) {
+      await client.query(`
+        insert into github_projects_fixture (owner,repo,full_name,repository_url,checked_at,last_attempt_at,consecutive_failures)
+        values ('example',$1,'example/'||$1,'https://github.com/example/'||$1, now() - interval '40 days',
+          case when $3::text is null then null else now() - $3::interval end, $2)
+      `, [repo, failures, ago]);
+    }
+    await client.query(`insert into self_host_apps_fixture (slug,source_code_url,github_owner,github_repo,github_project_id)
+      select repo,repository_url,owner,repo,id from github_projects_fixture`);
+
+    const queue = async (args = {}) => (await rowsToRefresh(isolated, { all: true, ...args })).map(row => row.slug);
+    // Healthy work is 40 days overdue. Cooled-down failures became due 3 days,
+    // 2 days and 1 hour ago, so they follow in that order.
+    assert.deepEqual(await queue(), ["healthy", "fail5-cooled", "fail3-cooled", "fail1-cooled"]);
+    assert.deepEqual(await queue({ "max-age-hours": 12 }), ["healthy", "fail5-cooled", "fail3-cooled", "fail1-cooled"]);
+    assert.deepEqual((await rowsToRefresh(isolated, { limit: 1 })).map(row => row.slug), ["healthy"]);
+
+    // Named runs and --ignore-backoff skip the cooldown.
+    assert.deepEqual(await queue({ slug: "fail5-recent" }), ["fail5-recent"]);
+    assert.equal((await queue({ "ignore-backoff": true })).length, cases.length);
+    // Without retry metadata (pre-migration queue) there is no backoff.
+    assert.equal((await rowsToRefresh(isolated, { all: true }, false)).length, cases.length);
+
+    // A successful refresh resets the counter, so the repository rejoins the normal queue.
+    const [recent] = await rowsToRefresh(isolated, { slug: "fail1-recent" });
+    const { rows: [{ now }] } = await client.query("select now()");
+    await writeRepositoryFacts(isolated, recent, { nameWithOwner: "example/fail1-recent", stargazerCount: 3 }, now.toISOString(), false);
+    assert.equal((await client.query("select consecutive_failures from github_projects_fixture where repo='fail1-recent'")).rows[0].consecutive_failures, 0);
+    assert.ok((await queue()).includes("fail1-recent"));
+    assert.ok(!(await queue({ "max-age-hours": 12 })).includes("fail1-recent"), "A fresh success still respects --max-age-hours");
+
+    // Another failure on a cooled repository starts its next cooldown.
+    const [cooled] = await rowsToRefresh(isolated, { slug: "fail1-cooled" });
+    await writeFailureAttempt(isolated, cooled, now.toISOString(), false);
+    assert.ok(!(await queue()).includes("fail1-cooled"));
   });
 });
