@@ -4,11 +4,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup, Switch } from "@/components/ui/choices";
-import { type Column, DataTable, type NameCell } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FilterBar, type View } from "@/components/ui/filter-bar";
+import { FilterBar } from "@/components/ui/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
-import { StatusDot } from "@/components/ui/results";
 import { Select } from "@/components/ui/select";
 import { StatusMessage } from "@/components/ui/status-message";
 import { TextField } from "@/components/ui/text-field";
@@ -17,16 +15,10 @@ import {
   countActiveFilters,
   defaultSelfHostAppsSearchParams,
   formatCategoryInSentence,
-  formatDevelopmentSummary,
-  formatInstallSummary,
-  formatLicenseFooter,
-  formatResourcesCell,
-  formatStars,
   INSTALL_METHOD_CATALOG,
   parseBrowserSearchParams,
 } from "@/lib/self-host-apps/search";
 import type {
-  SelfHostAppRecord,
   SelfHostAppsSearchParams,
   SelfHostAppsSearchResponse,
   SelfHostAppsSort,
@@ -37,7 +29,7 @@ import type {
   SelfHostStorageTier,
 } from "@/lib/self-host-apps/types";
 import { softwareLicenses } from "@/lib/software-licenses/data";
-import { AppLogoTile, SelfHostAppCard } from "./app-card";
+import { SelfHostAppCard } from "./app-card";
 
 const numberFormat = new Intl.NumberFormat("en-US");
 
@@ -121,7 +113,6 @@ export function SelfHostDirectoryBrowser({
   );
   const [params, setParams] = useState<SelfHostAppsSearchParams>(defaultParams);
   const [data, setData] = useState<SelfHostAppsSearchResponse>(initial);
-  const [view, setView] = useState<View>("cards");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -435,79 +426,6 @@ export function SelfHostDirectoryBrowser({
           inlineCategory ? `${inlineCategory} ` : "self-hosted "
         }apps`;
 
-  const tableColumns: Column<SelfHostAppRecord>[] = useMemo(
-    () => [
-      {
-        key: "name",
-        label: "App",
-        type: "name",
-        value: (app): NameCell => ({
-          name: app.name,
-          summary: app.summary,
-          href: `/self-host-apps/${app.slug}`,
-          icon: <AppLogoTile name={app.name} size="sm" src={app.iconUrl} />,
-        }),
-      },
-      {
-        key: "activity",
-        label: "Activity",
-        hideBelow: "sm",
-        render: (app) => {
-          const dev = formatDevelopmentSummary(app, data.referenceDate);
-          return (
-            <StatusDot className="whitespace-nowrap" tone={dev.tone}>
-              {dev.text}
-            </StatusDot>
-          );
-        },
-      },
-      {
-        key: "resources",
-        label: "Resources",
-        hideBelow: "md",
-        render: (app) => (
-          <span className="tabular font-mono text-xs text-muted">{formatResourcesCell(app)}</span>
-        ),
-      },
-      {
-        key: "install",
-        label: "Install",
-        hideBelow: "lg",
-        render: (app) => (
-          <span className="text-xs text-muted">
-            {formatInstallSummary(app.installMethods, app.dockerSupport, app.composeSupport)}
-          </span>
-        ),
-      },
-      {
-        key: "license",
-        label: "License",
-        hideBelow: "md",
-        render: (app) => {
-          const lic = formatLicenseFooter(app.licenseId, app.licenseLabel, app.sourceModel);
-          return (
-            <span className="text-xs">
-              <span className={lic.note ? undefined : "font-mono"}>{lic.label}</span>
-              {lic.note ? (
-                <span className={lic.isWarning ? "ml-1 text-warning" : "ml-1 text-faint"}>
-                  ({lic.note})
-                </span>
-              ) : null}
-            </span>
-          );
-        },
-      },
-      {
-        key: "stars",
-        label: "Stars",
-        type: "number",
-        value: (app) => app.stars,
-        format: (value) => formatStars(value) ?? "",
-      },
-    ],
-    [data.referenceDate],
-  );
-
   return (
     <div className="flex flex-col gap-5 scroll-mt-20" ref={resultsTopRef}>
       <FilterBar
@@ -600,7 +518,6 @@ export function SelfHostDirectoryBrowser({
           </>
         }
         onClearFilters={clearFiltersOnly}
-        onViewChange={setView}
         search={
           <TextField
             autoComplete="off"
@@ -638,7 +555,6 @@ export function SelfHostDirectoryBrowser({
             value={params.sort}
           />
         }
-        view={view}
       />
 
       {activeChips.length > 0 ? (
@@ -671,22 +587,11 @@ export function SelfHostDirectoryBrowser({
 
       <div aria-busy={loading} className={loading ? "opacity-60 transition-opacity" : undefined}>
         {data.apps.length > 0 ? (
-          view === "table" ? (
-            <DataTable
-              columns={tableColumns}
-              label={
-                categoryName ? `${categoryName} self-hosted apps` : "Self-hosted apps directory"
-              }
-              rowKey={(app) => app.slug}
-              rows={data.apps}
-            />
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {data.apps.map((app) => (
-                <SelfHostAppCard app={app} key={app.slug} referenceDate={data.referenceDate} />
-              ))}
-            </div>
-          )
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {data.apps.map((app) => (
+              <SelfHostAppCard app={app} key={app.slug} referenceDate={data.referenceDate} />
+            ))}
+          </div>
         ) : (
           <EmptyState
             action={<Button onClick={resetAll}>Reset search and filters</Button>}
