@@ -3,73 +3,8 @@
 import { reportOutput } from "./lib/report-output.mjs";
 import { parseArgs, numberArg } from "./lib/args.mjs";
 import { withClient } from "./lib/db.mjs";
-import { validateSummary } from "./lib/summary-rules.mjs";
-import { isManagedMediaUrl } from "../stack127/media/storage.mjs";
-import { hasCompleteResourceEstimate } from "./lib/resource-review.mjs";
+import { rowBlockers } from "./lib/qa-rules.mjs";
 import { jobSummary } from "./lib/job-summary.mjs";
-
-const dockerHighRiskPattern =
-  /(^|\/)(\.github|\.ci|\.devcontainer|dev|vendor|test|tests|testing|ci|e2e(?:[-_][^/]*)?|fixtures?|examples?|docker-compose-examples|test-infrastructure|tests_integration)(\/|$)|devcontainer|dev-container|compose\.dev|docker-compose\.dev|docker-compose[-.]ci|compose[-.]ci|example|gitpod|\.ddev/i;
-function iconBlockers(row) {
-  return isManagedMediaUrl(row.icon_url, { directory: "self-host-apps", kind: "icons" })
-    ? []
-    : ["icon_not_managed"];
-}
-
-function summaryBlockers(row) {
-  const issues = [];
-  const text = String(row.summary ?? "").trim();
-  const result = validateSummary(text);
-
-  if (!text) issues.push("summary_missing");
-  if (result.errors.some((error) => error.includes("required"))) issues.push("summary_missing");
-  if (/^(and|or)\s/i.test(text)) issues.push("summary_bad_start");
-  if (/^the official (source code )?repository\b/i.test(text)) issues.push("summary_bad_start");
-  if (/^mirror of\b/i.test(text)) issues.push("summary_mirror_text");
-  if (/^[^A-Za-z0-9]+/.test(text)) issues.push("summary_broken_text");
-  if (/\bis an? (app|tool|platform|solution)\.?$/i.test(text)) issues.push("summary_generic_tail");
-
-  return issues;
-}
-
-function rowBlockers(row) {
-  const issues = [];
-  issues.push(...iconBlockers(row));
-  issues.push(...summaryBlockers(row));
-
-  if (!hasCompleteResourceEstimate(row, "ram")) issues.push("ram_estimate_missing");
-  if (!hasCompleteResourceEstimate(row, "storage")) issues.push("storage_estimate_missing");
-
-  if (
-    row.requires_database === false &&
-    row.database_types?.length > 0 &&
-    !(row.database_types.length === 1 && row.database_types[0] === "sqlite")
-  ) {
-    issues.push("database_contradiction");
-  }
-  if (row.requires_database === null && row.database_types?.length > 0) issues.push("database_types_without_requirement");
-  if (row.docker_url && dockerHighRiskPattern.test(row.docker_url)) issues.push("docker_high_risk_url");
-  if (
-    row.docker_support === "official" &&
-    !row.docker_image &&
-    !row.docker_url &&
-    !row.compose_url &&
-    !row.install_docs_url
-  ) {
-    issues.push("official_docker_without_image_or_docs");
-  }
-  if (row.source_model === "closed_source" && (!row.website_url || !row.publisher_name)) {
-    issues.push("closed_source_without_official_identity");
-  }
-  if (
-    ["open_source", "source_available"].includes(row.source_model) &&
-    (!row.source_code_url || !row.license || String(row.license).toLowerCase() === "unknown")
-  ) {
-    issues.push("source_project_without_code_or_license");
-  }
-
-  return [...new Set(issues)];
-}
 
 function groupCounts(rows) {
   const counts = {};

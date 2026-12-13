@@ -379,21 +379,24 @@ async function applyReview(client, review, dryRun = false) {
   return { candidate_id: candidate.id, decision, app_id: appId, slug: validation.record.slug };
 }
 
-export async function applyReviews(client, reviews, dryRun = false) {
+// manageTransaction: false means the caller already opened a transaction and
+// owns its commit or rollback (publish-reviewed-batch.mjs applies reviews and
+// estimates in one transaction).
+export async function applyReviews(client, reviews, dryRun = false, { manageTransaction = true } = {}) {
   const results = [];
   const ids = reviews.map((review) => review.candidate_id);
   if (new Set(ids).size !== ids.length) throw new Error("Repeated candidate_id in review batch.");
-  await client.query(dryRun ? "begin read only" : "begin");
+  if (manageTransaction) await client.query(dryRun ? "begin read only" : "begin");
   try {
     // Lock in ID order, the same order claims and dedupe use, so batches in any order can't deadlock with them.
     if (!dryRun) {
       await client.query("select id from public.self_host_app_candidates where id = any($1::uuid[]) order by id for no key update", [ids.filter(Boolean)]);
     }
     for (const review of reviews) results.push(await applyReview(client, review, dryRun));
-    await client.query(dryRun ? "rollback" : "commit");
+    if (manageTransaction) await client.query(dryRun ? "rollback" : "commit");
     return results;
   } catch (error) {
-    await client.query("rollback");
+    if (manageTransaction) await client.query("rollback");
     throw error;
   }
 }

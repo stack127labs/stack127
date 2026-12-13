@@ -25,6 +25,8 @@ Discovery stores raw evidence. It cannot publish or assign final categories, sum
 - `collect-github-evidence.mjs` collects official API evidence without editing apps.
 - `apply-candidate-review.mjs` validates reviewed decisions and writes them transactionally.
 - `release-candidate-batch.mjs` releases only abandoned enriching claims, through the shared environment and production confirmation gate.
+- `publish-reviewed-batch.mjs` runs the whole post-research chain in one command: validates reviews and RAM/storage estimates before any write, caches icons, applies reviews and estimates in one transaction, refreshes GitHub facts and runs a focused QA check. Preview by default; `--apply` writes.
+- `auto-enrich.mjs` is the daily homelab runner (`systemd/`): it collects evidence for queued candidates, asks the logged-in Haiku CLI for decisions, downgrades anything unverified to `needs_review`, and publishes the rest through `publish-reviewed-batch.mjs`.
 
 `apply-candidate-review.mjs` requires source links for published records. Unknown values stay `null` or `unknown`; checked-but-unpublished facts use `technical_fact_status`.
 

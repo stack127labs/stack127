@@ -135,6 +135,16 @@
     "purpose": "Validate and transactionally apply reviewed decisions; --dry-run uses a read-only transaction. Production requires --environment production --confirm stack127-production, including previews."
   },
   {
+    "name": "self-host-apps:publish-batch",
+    "command": "npm run self-host-apps:publish-batch -- --environment development --reviews <reviewed.json> --estimates <estimates.json>",
+    "purpose": "Validate reviews and paired RAM/storage estimates before any write, then with --apply cache icons, apply reviews and estimates (deadlock-retried), refresh GitHub facts and report QA blockers. Preview by default. Production requires --environment production --confirm stack127-production."
+  },
+  {
+    "name": "self-host-apps:auto-enrich",
+    "command": "npm run self-host-apps:auto-enrich -- --environment development",
+    "purpose": "Daily homelab runner. Preview reports queued and stale counts without model calls or writes; --apply claims micro-batches, collects evidence, asks the logged-in Haiku CLI, downgrades unverified decisions to needs_review and publishes through publish-batch."
+  },
+  {
     "name": "self-host-apps:reset-categories",
     "command": "npm run self-host-apps:reset-categories -- --dry-run",
     "purpose": "Retired safety entry point. Exits without database access and directs callers to source-reviewed category corrections."
