@@ -1,0 +1,25 @@
+[Unit]
+Description=Enrich queued production self-host app candidates with the logged-in Haiku CLI
+RequiresMountsFor=/srv/data
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/data/projects/stack127
+Environment=PATH=/home/teja/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=NODE_NO_WARNINGS=1
+# No EnvironmentFile on purpose: the unit environment holds no secret.
+# auto-enrich.mjs reads only the keys it needs: database and media credentials
+# from .env.database, GITHUB_ALERT_TOKEN from .env.deploy and GITHUB_TOKEN from
+# .env.repos. The model child gets an allowlisted environment with none of them.
+ExecStart=/usr/bin/node --experimental-strip-types scripts/self-host-apps/auto-enrich.mjs --environment production --confirm stack127-production --apply --limit 20 --claude /home/teja/.local/bin/claude
+UMask=0077
+# 75 means another run holds the advisory lock; that is not a failure.
+SuccessExitStatus=75
+TimeoutStartSec=45m
+TimeoutStopSec=120
+KillMode=control-group
+Nice=15
+CPUWeight=20
+MemoryMax=1G

@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily production self-host app enrichment on homelab
+
+[Timer]
+OnCalendar=*-*-* 10:30:00 UTC
+Persistent=true
+RandomizedDelaySec=120
+Unit=stack127-self-host-enrich.service
+
+[Install]
+WantedBy=timers.target

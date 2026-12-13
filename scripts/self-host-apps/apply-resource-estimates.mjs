@@ -33,7 +33,8 @@ function validateRecords(records) {
   });
 }
 
-export async function applyResourceEstimates(client, records, apply = false) {
+// manageTransaction: false means the caller owns the enclosing transaction.
+export async function applyResourceEstimates(client, records, apply = false, { manageTransaction = true } = {}) {
   const checkedAt = new Date().toISOString();
   const slugs = [...new Set(records.map((record) => record.slug))];
   const result = await client.query(
@@ -91,7 +92,7 @@ export async function applyResourceEstimates(client, records, apply = false) {
     const incomingFacts = facts.map((column, index) => column.endsWith('_urls')
       ? `case when cardinality(excluded.${column}) > 0 then excluded.${column} else ${currentFacts[index]} end`
       : `coalesce(excluded.${column}, ${currentFacts[index]})`);
-    await client.query("begin");
+    if (manageTransaction) await client.query("begin");
     try {
       await client.query(
         `
@@ -119,8 +120,9 @@ export async function applyResourceEstimates(client, records, apply = false) {
         `,
         [JSON.stringify(storedRows)],
       );
-      await client.query("commit");
+      if (manageTransaction) await client.query("commit");
     } catch (error) {
+      if (!manageTransaction) throw error;
       try {
         await client.query("rollback");
       } catch (rollbackError) {
