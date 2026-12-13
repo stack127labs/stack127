@@ -10,6 +10,7 @@ import {
   STANDOUT_GEM_PICKS,
 } from "../../lib/self-host-apps/picks.ts";
 import {
+  buildSelfHostCategoryDestination,
   buildSelfHostSearchQuery,
   computeRecommendedScore,
   countActiveFilters,
@@ -457,6 +458,64 @@ test("parseBrowserSearchParams drops unknown tracking params and enforces locked
   );
   assert.deepEqual(dropped.category, ["photos"]);
   assert.equal(dropped.ram, "1-2gb");
+});
+
+test("buildSelfHostCategoryDestination routes published categories to category pages and preserves active filters", () => {
+  const published = new Set(["ai-ml", "automation", "photos"]);
+  const filtered = {
+    ...defaultSelfHostAppsSearchParams(),
+    q: "docker",
+    sort: "stars",
+    ram: "under-1gb",
+    install: ["docker"],
+    page: 3,
+  };
+
+  // Picking a published category from /self-host-apps routes to its category page and resets page to 1
+  assert.equal(
+    buildSelfHostCategoryDestination("ai-ml", filtered, published),
+    "/self-host-apps/categories/ai-ml?q=docker&sort=stars&install=docker&ram=under-1gb",
+  );
+
+  // Canonicalizing an incoming /self-host-apps?category=ai-ml&page=3 link can preserve page
+  assert.equal(
+    buildSelfHostCategoryDestination("ai-ml", { ...filtered, category: ["ai-ml"] }, published, {
+      preservePage: true,
+    }),
+    "/self-host-apps/categories/ai-ml?q=docker&sort=stars&install=docker&ram=under-1gb&page=3",
+  );
+
+  // Switching from one category page to another replaces the path without duplicating ?category=
+  assert.equal(
+    buildSelfHostCategoryDestination(
+      "automation",
+      { ...filtered, category: ["ai-ml"] },
+      published,
+    ),
+    "/self-host-apps/categories/automation?q=docker&sort=stars&install=docker&ram=under-1gb",
+  );
+
+  // Selecting All categories returns to /self-host-apps with other filters preserved
+  assert.equal(
+    buildSelfHostCategoryDestination("", { ...filtered, category: ["ai-ml"] }, published),
+    "/self-host-apps?q=docker&sort=stars&install=docker&ram=under-1gb",
+  );
+  assert.equal(
+    buildSelfHostCategoryDestination("", defaultSelfHostAppsSearchParams("ai-ml"), published),
+    "/self-host-apps",
+  );
+
+  // Unpublished categories safely stay on /self-host-apps?category=... instead of 404ing
+  assert.equal(
+    buildSelfHostCategoryDestination("brand-new-unpublished", filtered, published),
+    "/self-host-apps?q=docker&sort=stars&category=brand-new-unpublished&install=docker&ram=under-1gb",
+  );
+
+  // Malformed category slugs fall back cleanly to /self-host-apps without injecting invalid params
+  assert.equal(
+    buildSelfHostCategoryDestination("../evil", defaultSelfHostAppsSearchParams(), published),
+    "/self-host-apps",
+  );
 });
 
 test("display formatters produce concise labels without em-dashes or en-dashes", () => {

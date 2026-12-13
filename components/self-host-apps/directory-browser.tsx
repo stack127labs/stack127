@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { Select } from "@/components/ui/select";
 import { StatusMessage } from "@/components/ui/status-message";
 import { TextField } from "@/components/ui/text-field";
 import {
+  buildSelfHostCategoryDestination,
   buildSelfHostSearchQuery,
   countActiveFilters,
   defaultSelfHostAppsSearchParams,
@@ -101,12 +103,15 @@ export function SelfHostDirectoryBrowser({
   route,
   lockedCategory,
   categoryName,
+  publishedCategories,
 }: {
   initial: SelfHostAppsSearchResponse;
   route: string;
   lockedCategory?: string;
   categoryName?: string;
+  publishedCategories?: readonly string[];
 }) {
+  const router = useRouter();
   const defaultParams = useMemo(
     () => defaultSelfHostAppsSearchParams(lockedCategory),
     [lockedCategory],
@@ -216,6 +221,10 @@ export function SelfHostDirectoryBrowser({
     () => new Set(initial.facets.categories.map((cat) => cat.value)),
     [initial.facets.categories],
   );
+  const publishedCategorySet = useMemo(
+    () => (publishedCategories ? new Set(publishedCategories) : null),
+    [publishedCategories],
+  );
 
   // Hydrate URL query parameters on mount (e.g. /self-host-apps?license=agpl-3-0) and on Back/Forward.
   useEffect(() => {
@@ -229,6 +238,22 @@ export function SelfHostDirectoryBrowser({
         lockedCategory,
         allowedCategories,
       );
+      if (
+        !lockedCategory &&
+        parsed.category.length === 1 &&
+        (!publishedCategorySet || publishedCategorySet.has(parsed.category[0]))
+      ) {
+        const canonical = buildSelfHostCategoryDestination(
+          parsed.category[0],
+          parsed,
+          publishedCategorySet,
+          { preservePage: true },
+        );
+        if (canonical.startsWith("/self-host-apps/categories/")) {
+          router.replace(canonical);
+          return;
+        }
+      }
       setParams(parsed);
       void runSearch(parsed);
     };
@@ -242,13 +267,42 @@ export function SelfHostDirectoryBrowser({
       abortRef.current?.abort();
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [allowedCategories, lockedCategory, runSearch]);
+  }, [allowedCategories, lockedCategory, publishedCategorySet, router, runSearch]);
 
   const updateFilter = useCallback(
     (patch: Partial<SelfHostAppsSearchParams>) => {
       applyParams({ ...params, ...patch, page: 1 });
     },
     [applyParams, params],
+  );
+
+  const navigateToCategory = useCallback(
+    (nextCategory: string) => {
+      const slug = nextCategory.trim();
+      const currentSingle =
+        lockedCategory ?? (params.category.length === 1 ? params.category[0] : "");
+      if (slug === currentSingle && (lockedCategory || params.category.length <= 1)) {
+        return;
+      }
+
+      const isPublishedSlug = Boolean(
+        slug && (!publishedCategorySet || publishedCategorySet.has(slug)),
+      );
+      const leavesCurrentRoute = Boolean(lockedCategory) || isPublishedSlug;
+
+      if (!leavesCurrentRoute) {
+        updateFilter({ category: slug ? [slug] : [] });
+        return;
+      }
+
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+      abortRef.current?.abort();
+      router.push(buildSelfHostCategoryDestination(slug, params, publishedCategorySet));
+    },
+    [lockedCategory, params, publishedCategorySet, router, updateFilter],
   );
 
   const clearFiltersOnly = useCallback(() => {
@@ -318,8 +372,17 @@ export function SelfHostDirectoryBrowser({
         chips.push({
           id: `cat-${slug}`,
           label: `Category: ${categoryLabelMap.get(slug) ?? slug}`,
-          onRemove: () =>
-            updateFilter({ category: params.category.filter((item) => item !== slug) }),
+          onRemove: () => {
+            const remaining = params.category.filter((item) => item !== slug);
+            if (
+              remaining.length === 1 &&
+              (!publishedCategorySet || publishedCategorySet.has(remaining[0]))
+            ) {
+              navigateToCategory(remaining[0]);
+              return;
+            }
+            updateFilter({ category: remaining });
+          },
         });
       }
     }
@@ -396,7 +459,15 @@ export function SelfHostDirectoryBrowser({
       });
     }
     return chips;
-  }, [categoryLabelMap, licenseLabelMap, lockedCategory, params, updateFilter]);
+  }, [
+    categoryLabelMap,
+    licenseLabelMap,
+    lockedCategory,
+    navigateToCategory,
+    params,
+    publishedCategorySet,
+    updateFilter,
+  ]);
 
   const toggleSignal = (sig: SelfHostSignal, enabled: boolean) => {
     const next = enabled
@@ -433,14 +504,12 @@ export function SelfHostDirectoryBrowser({
         count={countText}
         filters={
           <>
-            {!lockedCategory ? (
-              <Select
-                label="Category"
-                onChange={(value) => updateFilter({ category: value ? [value] : [] })}
-                options={categoryOptions}
-                value={params.category[0] ?? ""}
-              />
-            ) : null}
+            <Select
+              label="Category"
+              onChange={(value) => navigateToCategory(value ?? "")}
+              options={categoryOptions}
+              value={lockedCategory ?? (params.category.length === 1 ? params.category[0] : "")}
+            />
 
             <ChoiceGroup
               choices={RAM_CHOICES}

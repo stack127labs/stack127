@@ -52,6 +52,8 @@ export default async function SelfHostAppsPage() {
       : []),
   ];
 
+  const publishedCategorySlugs = publishedCategories.map((cat) => cat.slug);
+
   return (
     <Page width="full">
       <RegistryJsonLd data={structuredData} />
@@ -63,7 +65,12 @@ export default async function SelfHostAppsPage() {
         title={<MarkedTitle title={copy.h1} />}
       />
 
-      <SelfHostDirectoryBrowser initial={initial} route={selfHostAppsPath} />
+      <SelfHostDirectoryBrowser
+        initial={initial}
+        key="all"
+        publishedCategories={publishedCategorySlugs}
+        route={selfHostAppsPath}
+      />
 
       <SelfHostCategoryGrid categories={publishedCategories} totalApps={totalApps} />
 

@@ -63,6 +63,8 @@ export default async function SelfHostCategoryPage({ params }: Props) {
     crumbs: [selfHostAppsCrumb, { label: current.name, href: route }],
   });
 
+  const publishedCategorySlugs = publishedCategories.map((cat) => cat.slug);
+
   return (
     <Page width="full">
       <RegistryJsonLd data={structuredData} />
@@ -87,7 +89,9 @@ export default async function SelfHostCategoryPage({ params }: Props) {
       <SelfHostDirectoryBrowser
         categoryName={current.name}
         initial={initial}
+        key={category}
         lockedCategory={category}
+        publishedCategories={publishedCategorySlugs}
         route={route}
       />
 
