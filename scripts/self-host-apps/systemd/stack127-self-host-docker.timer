@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily production Docker and OCI registry refresh for self-host apps on homelab
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 UTC
+Persistent=true
+RandomizedDelaySec=180
+Unit=stack127-self-host-docker.service
+
+[Install]
+WantedBy=timers.target

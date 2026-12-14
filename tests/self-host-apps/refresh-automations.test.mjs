@@ -54,7 +54,7 @@ test("GitLab release list refreshes stars and the latest release without followi
     calls.push({ url, options });
     if (url.endsWith("?license=true")) return Response.json({ id: 1, star_count: 42 });
     if (url.endsWith("/languages")) return Response.json({ Python: 100 });
-    if (url.endsWith("/releases?per_page=1&order_by=released_at&sort=desc")) {
+    if (url.endsWith("/releases?per_page=10&order_by=released_at&sort=desc")) {
       return Response.json([{ tag_name: "v6.0.0", released_at: "2026-11-01T00:00:00Z" }]);
     }
     if (url.endsWith("/repository/commits?per_page=1")) return Response.json([]);

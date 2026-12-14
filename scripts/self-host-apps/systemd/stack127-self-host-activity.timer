@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily rolling GitHub activity and catalog signals refresh on homelab
+
+[Timer]
+OnCalendar=*-*-* 08:00:00 UTC
+Persistent=true
+RandomizedDelaySec=180
+Unit=stack127-self-host-activity.service
+
+[Install]
+WantedBy=timers.target

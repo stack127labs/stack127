@@ -11,16 +11,46 @@ import { refreshFailed } from "./lib/refresh-health.mjs";
 import { derivedPatch, starRecipientCtes, starRecipientColumn } from "./lib/popularity.mjs";
 import { refreshApps } from "./lib/app-refresh.mjs";
 
-const supportedHosts = new Set(["gitlab", "codeberg"]);
+const supportedHosts = new Set(["gitlab", "codeberg", "framagit", "gitea", "forgejo"]);
+
+function isGitlabFamily(host) {
+  return host === "gitlab" || host === "framagit";
+}
+
+function normalizeRecentReleases(items, kind) {
+  if (!Array.isArray(items)) return null;
+  if (kind === "gitlab") {
+    return items
+      .filter((item) => item && typeof item.tag_name === "string" && item.tag_name.trim())
+      .slice(0, 10)
+      .map((item) => ({
+        tag: item.tag_name.trim(),
+        name: typeof item.name === "string" && item.name.trim() ? item.name.trim() : item.tag_name.trim(),
+        published_at: item.released_at ?? item.created_at ?? null,
+        url: typeof item._links?.self === "string" && /^https?:\/\//i.test(item._links.self) ? item._links.self : null,
+        is_prerelease: Boolean(item.upcoming_release),
+      }));
+  }
+  return items
+    .filter((item) => item && !item.draft && typeof item.tag_name === "string" && item.tag_name.trim())
+    .slice(0, 10)
+    .map((item) => ({
+      tag: item.tag_name.trim(),
+      name: typeof item.name === "string" && item.name.trim() ? item.name.trim() : item.tag_name.trim(),
+      published_at: item.published_at ?? item.created_at ?? null,
+      url: typeof item.html_url === "string" && /^https?:\/\//i.test(item.html_url) ? item.html_url : null,
+      is_prerelease: Boolean(item.prerelease),
+    }));
+}
 
 function repositoryPath(value, host) {
   const url = new URL(value);
   if (url.protocol !== "https:" || url.username || url.password) throw new Error(`Invalid ${host} repository URL`);
   const parts = url.pathname.split("/").filter(Boolean).map((part) => part.replace(/\.git$/i, ""));
-  if (host === "gitlab") {
+  if (isGitlabFamily(host)) {
     const separator = parts.indexOf("-");
     const repositoryParts = separator >= 2 ? parts.slice(0, separator) : parts;
-    if (repositoryParts.length < 2) throw new Error("Invalid gitlab repository URL");
+    if (repositoryParts.length < 2) throw new Error(`Invalid ${host} repository URL`);
     return repositoryParts.join("/");
   }
   if (parts.length < 2) throw new Error(`Invalid ${host} repository URL`);
@@ -71,8 +101,8 @@ function normalizedLicense(value) {
   return license;
 }
 
-export async function gitlabFacts(row) {
-  const path = repositoryPath(row.source_code_url, "gitlab");
+export async function gitlabFacts(row, host = "gitlab") {
+  const path = repositoryPath(row.source_code_url, host);
   const id = encodeURIComponent(path);
   const origin = new URL(row.source_code_url).origin;
   const token = origin === "https://gitlab.com" ? process.env.GITLAB_TOKEN ?? "" : "";
@@ -82,10 +112,11 @@ export async function gitlabFacts(row) {
     optionalJson(`${base}/languages`, token),
     // The latest permalink redirects. Releases can also be disabled (403)
     // on a public project; neither should prevent refreshing its stars.
-    optionalJson(`${base}/releases?per_page=1&order_by=released_at&sort=desc`, token, [403, 404]),
+    optionalJson(`${base}/releases?per_page=10&order_by=released_at&sort=desc`, token, [403, 404]),
     optionalJson(`${base}/repository/commits?per_page=1`, token),
   ]);
   const release = releases?.[0] ?? null;
+  const recentReleases = normalizeRecentReleases(releases, "gitlab");
   const lastCommitAt = commits?.[0]?.committed_date ?? commits?.[0]?.created_at ?? null;
   const license = normalizedLicense(
     project.license?.key ?? project.license?.spdx_identifier ?? project.license?.name,
@@ -115,15 +146,17 @@ export async function gitlabFacts(row) {
     source_latest_release: release?.tag_name ?? null,
     source_latest_release_at: release?.released_at ?? null,
     source_last_commit_at: lastCommitAt,
+    source_recent_releases: recentReleases,
     license,
-    raw: { project, languages, release, latest_commit: commits?.[0] ?? null },
+    raw: { project, languages, release, releases, latest_commit: commits?.[0] ?? null },
   };
 }
 
-async function codebergFacts(row) {
-  const path = repositoryPath(row.source_code_url, "codeberg");
-  const token = process.env.CODEBERG_TOKEN ?? "";
-  const base = `https://codeberg.org/api/v1/repos/${path}`;
+export async function codebergFacts(row, host = "codeberg") {
+  const path = repositoryPath(row.source_code_url, host);
+  const origin = new URL(row.source_code_url).origin;
+  const token = origin === "https://codeberg.org" ? process.env.CODEBERG_TOKEN ?? "" : "";
+  const base = `${origin}/api/v1/repos/${path}`;
   const [project, languages, releases, commits] = await Promise.all([
     fetchJson(base, token),
     optionalJson(`${base}/languages`, token),
@@ -133,6 +166,7 @@ async function codebergFacts(row) {
   const release = releases?.find((item) => !item.draft && !item.prerelease)
     ?? releases?.find((item) => !item.draft)
     ?? null;
+  const recentReleases = normalizeRecentReleases(releases, "forgejo");
   const lastCommitAt = commits?.[0]?.commit?.committer?.date
     ?? commits?.[0]?.created
     ?? project.updated_at
@@ -161,8 +195,9 @@ async function codebergFacts(row) {
     source_latest_release: release?.tag_name ?? null,
     source_latest_release_at: release?.published_at ?? release?.created_at ?? null,
     source_last_commit_at: lastCommitAt,
+    source_recent_releases: recentReleases,
     license,
-    raw: { project, languages, latest_release: release, latest_commit: commits?.[0] ?? null },
+    raw: { project, languages, latest_release: release, releases, latest_commit: commits?.[0] ?? null },
   };
 }
 
@@ -200,29 +235,102 @@ export async function rowsToRefresh(client, host, args) {
   return result.rows;
 }
 
-export async function writeFacts(client, row, host, facts, checkedAt) {
+export async function detectSourceHostSchema(client) {
+  const result = await client.query(`
+    select
+      exists (
+        select 1 from pg_attribute
+        where attrelid = 'public.self_host_apps'::regclass
+          and attname = 'source_recent_releases'
+          and not attisdropped
+      ) as source_recent_releases_available,
+      to_regclass('public.self_host_app_daily_metrics') is not null as daily_metrics_available
+  `);
+  const row = result.rows[0] ?? {};
+  return {
+    sourceRecentReleasesAvailable: row.source_recent_releases_available === true,
+    dailyMetricsAvailable: row.daily_metrics_available === true,
+  };
+}
+
+export async function writeFacts(
+  client,
+  row,
+  host,
+  facts,
+  checkedAt,
+  { sourceRecentReleasesAvailable = false, dailyMetricsAvailable = false } = {},
+) {
   const licenseType = licenseTypeFromSpdx(facts.license);
-  await refreshApps(client, `with ${starRecipientCtes} select app.*, ${starRecipientColumn} from public.self_host_apps app where app.id = $1`, [row.id], app => {
-    const sourceFacts = Object.fromEntries(Object.entries(facts).filter(([key]) => key.startsWith('source_')));
-    // Preserve the check time when the facts are unchanged: it is part of the
-    // page-date trigger's comparison, so rewriting it would invalidate pages.
-    return {
-      ...sourceFacts,
-      maintenance_status: maintenanceStatus(facts.source_archived, facts.source_last_commit_at),
-      license: !app.license || app.license.toLowerCase() === 'unknown' ? facts.license ?? app.license : app.license,
-      license_spdx_id: app.license_spdx_id ?? facts.license,
-      license_type: app.license_type === 'unknown' && licenseType !== 'unknown' ? licenseType : app.license_type,
-      data_source_urls: [...new Set([...(app.data_source_urls ?? []), row.source_code_url])].sort(),
-      data_confidence: 'high',
-      ...derivedPatch(app, { stars: facts.source_stars, version: facts.source_latest_release, publishedAt: facts.source_latest_release_at }, checkedAt),
-    };
-  }, checkedAt);
+  const nonNegInt = (value) => (Number.isInteger(value) && value >= 0 ? value : null);
+  await client.query("begin");
+  try {
+    await refreshApps(
+      client,
+      `with ${starRecipientCtes} select app.*, ${starRecipientColumn} from public.self_host_apps app where app.id = $1`,
+      [row.id],
+      (app) => {
+        const sourceFacts = Object.fromEntries(
+          Object.entries(facts).filter(
+            ([key]) => key.startsWith("source_") && (sourceRecentReleasesAvailable || key !== "source_recent_releases"),
+          ),
+        );
+        // Preserve the check time when the facts are unchanged: it is part of the
+        // page-date trigger's comparison, so rewriting it would invalidate pages.
+        return {
+          ...sourceFacts,
+          maintenance_status: maintenanceStatus(facts.source_archived, facts.source_last_commit_at),
+          license: !app.license || app.license.toLowerCase() === "unknown" ? facts.license ?? app.license : app.license,
+          license_spdx_id: app.license_spdx_id ?? facts.license,
+          license_type: app.license_type === "unknown" && licenseType !== "unknown" ? licenseType : app.license_type,
+          data_source_urls: [...new Set([...(app.data_source_urls ?? []), row.source_code_url])].sort(),
+          data_confidence: "high",
+          ...derivedPatch(
+            app,
+            { stars: facts.source_stars, version: facts.source_latest_release, publishedAt: facts.source_latest_release_at },
+            checkedAt,
+          ),
+        };
+      },
+      checkedAt,
+      false,
+    );
+    const stars = nonNegInt(facts.source_stars);
+    const forks = nonNegInt(facts.source_forks);
+    const openIssues = nonNegInt(facts.source_open_issues);
+    if (dailyMetricsAvailable && (stars !== null || forks !== null || openIssues !== null)) {
+      await client.query(
+        `
+          insert into public.self_host_app_daily_metrics as metrics (
+            app_id, recorded_on, source_stars, source_forks, source_open_issues, recorded_at
+          )
+          values ($1, ($2::timestamptz at time zone 'UTC')::date, $3, $4, $5, $2::timestamptz)
+          on conflict (app_id, recorded_on) do update set
+            source_stars = coalesce(excluded.source_stars, metrics.source_stars),
+            source_forks = coalesce(excluded.source_forks, metrics.source_forks),
+            source_open_issues = coalesce(excluded.source_open_issues, metrics.source_open_issues),
+            recorded_at = excluded.recorded_at
+          where (excluded.source_stars is not null and metrics.source_stars is distinct from excluded.source_stars)
+             or (excluded.source_forks is not null and metrics.source_forks is distinct from excluded.source_forks)
+             or (excluded.source_open_issues is not null and metrics.source_open_issues is distinct from excluded.source_open_issues)
+        `,
+        [row.id, checkedAt, stars, forks, openIssues],
+      );
+    }
+    await client.query("commit");
+  } catch (error) {
+    await client.query("rollback").catch(() => {});
+    throw error;
+  }
 }
 
 export async function refreshSourceHost(client, args) {
   const host = args.host;
-  if (!supportedHosts.has(host)) throw new Error("--host must be gitlab or codeberg");
+  if (!supportedHosts.has(host)) throw new Error("--host must be gitlab, codeberg, framagit, gitea, or forgejo");
   const checkedAt = new Date().toISOString();
+  const schema = args["dry-run"]
+    ? { sourceRecentReleasesAvailable: false, dailyMetricsAvailable: false }
+    : await detectSourceHostSchema(client);
 
   const rows = await rowsToRefresh(client, host, args);
   let refreshed = 0;
@@ -230,8 +338,8 @@ export async function refreshSourceHost(client, args) {
 
   for (const row of rows) {
     try {
-      const facts = host === "gitlab" ? await gitlabFacts(row) : await codebergFacts(row);
-      if (!args["dry-run"]) await writeFacts(client, row, host, facts, checkedAt);
+      const facts = isGitlabFamily(host) ? await gitlabFacts(row, host) : await codebergFacts(row, host);
+      if (!args["dry-run"]) await writeFacts(client, row, host, facts, checkedAt, schema);
       refreshed += 1;
       console.log(`${args["dry-run"] ? "Checked" : "Refreshed"} ${host} facts: ${row.slug}`);
     } catch (error) {
@@ -240,7 +348,15 @@ export async function refreshSourceHost(client, args) {
     }
   }
 
-  const report = { host, dry_run: Boolean(args["dry-run"]), selected: rows.length, refreshed, failed: failures.length, failures };
+  const report = {
+    host,
+    dry_run: Boolean(args["dry-run"]),
+    selected: rows.length,
+    refreshed,
+    failed: failures.length,
+    failures,
+    ...schema,
+  };
   console.log(boundedSummary(report));
   jobSummary(`${host} facts`, { Selected: rows.length, Refreshed: refreshed, Failed: failures.length, "Allowed failure percentage": 20, "Dry run": Boolean(args["dry-run"]) }, failures);
   return report;

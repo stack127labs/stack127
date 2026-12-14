@@ -248,5 +248,25 @@
     "name": "self-host-apps:refresh-popularity",
     "command": "npm run self-host-apps:refresh-popularity -- --environment development --all",
     "purpose": "Preview published app popularity and missing releases from stored facts; --slug selects one app, --apply writes. Production requires --confirm stack127-production."
+  },
+  {
+    "name": "self-host-apps:refresh-docker-registry",
+    "command": "npm run self-host-apps:refresh-docker-registry -- --environment development --limit 100 --dry-run",
+    "purpose": "Refresh public Docker Hub pulls/stars and OCI CPU architectures and image sizes, and record daily pull snapshots; --apply writes. Production requires --confirm stack127-production."
+  },
+  {
+    "name": "self-host-apps:refresh-github-activity",
+    "command": "npm run self-host-apps:refresh-github-activity -- --environment development --limit 100 --dry-run",
+    "purpose": "Refresh 52-week GitHub commit activity and contributor counts on a rolling schedule; --apply writes. Production requires --confirm stack127-production."
+  },
+  {
+    "name": "self-host-apps:refresh-catalog-signals",
+    "command": "npm run self-host-apps:refresh-catalog-signals -- --environment development --dry-run",
+    "purpose": "Sync Unraid download counts (plus daily snapshots) and TrueNAS, YunoHost, Umbrel, and CasaOS packaged versions vs upstream; --apply writes. Production requires --confirm stack127-production."
+  },
+  {
+    "name": "self-host-apps:backfill-homelab-specs",
+    "command": "npm run self-host-apps:backfill-homelab-specs -- --environment development --dry-run",
+    "purpose": "Deterministically parse default_port, gpu_support, and auth_methods from catalog manifests and Compose files without overwriting manually reviewed values; --apply writes. Production requires --confirm stack127-production."
   }
 ]

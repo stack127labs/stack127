@@ -1,0 +1,23 @@
+[Unit]
+Description=Refresh public Docker and OCI registry facts for published self-host apps
+RequiresMountsFor=/srv/data
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/data/projects/stack127
+Environment=PATH=/home/teja/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=NODE_NO_WARNINGS=1
+# No EnvironmentFile on purpose: the script reads only database credentials
+# from .env.database via databaseOptions(). Registry APIs are public.
+ExecStart=/usr/bin/node scripts/self-host-apps/refresh-docker-registry.mjs --environment production --confirm stack127-production --apply --limit 1500 --max-age-hours 20 --concurrency 4 --max-runtime-minutes 35
+UMask=0077
+# 75 means another run holds the advisory lock; that is not a failure.
+SuccessExitStatus=75
+TimeoutStartSec=45m
+TimeoutStopSec=120
+KillMode=control-group
+Nice=19
+CPUWeight=15
+MemoryMax=512M

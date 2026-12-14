@@ -685,7 +685,8 @@ license (e.g. "MIT", "AGPL-3.0"), license_spdx_id, license_type (permissive|copy
 source_model (open_source|source_available|closed_source), publisher_name, publisher_type (company|foundation|community|individual|unknown), publisher_url,
 pricing_model (free|freemium|paid|subscription|usage_based|enterprise|unknown), self_hosting_status (self_hostable|not_self_hostable),
 docker_support (official|community|none|unknown), compose_support (true|false|null), deployment_methods (array of strings), surfaces (array, e.g. "web","desktop","mobile","cli"),
-requires_database (true|false|null), database_types (array, e.g. "postgresql","mysql","sqlite").
+requires_database (true|false|null), database_types (array, e.g. "postgresql","mysql","sqlite"),
+default_port (primary web/API port string like "8080" or null if not in INPUT), gpu_support (none|optional|required|unknown, or null if not stated), auth_methods (array of supported login/SSO methods from: "oidc","oauth2","ldap","saml","2fa","passkeys","builtin","proxy","none"; empty [] if not stated).
 
 Summary contract: exactly one plain sentence, 8 to 25 words, about what the app helps a person do. No em dash and no en dash characters. No URLs, markdown, semicolons or setup instructions. Do not start with "A" or "An" or the app name followed by a colon. Do not end with "is an app", "is a tool" or "is a platform". Avoid the words open source, self-hosted, platform, solution, powerful, seamless, robust, ultimate, all-in-one.
 
@@ -729,6 +730,7 @@ const appFields = [
   "docker_url", "docker_image", "compose_url", "icon_source_url", "license", "license_spdx_id", "license_type",
   "source_model", "publisher_name", "publisher_type", "publisher_url", "pricing_model", "self_hosting_status",
   "docker_support", "compose_support", "deployment_methods", "surfaces", "requires_database", "database_types",
+  "default_port", "gpu_support", "auth_methods",
 ];
 const urlFields = ["website_url", "source_code_url", "docs_url", "install_docs_url", "docker_url", "compose_url", "icon_source_url", "publisher_url"];
 
