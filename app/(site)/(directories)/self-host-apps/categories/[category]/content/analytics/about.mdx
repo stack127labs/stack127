@@ -1,0 +1,11 @@
+## How do you choose a self-hosted analytics app?
+
+Start with the kind of data you want to inspect:
+
+- **Web analytics** tools like Umami, Plausible, and Matomo focus on page views, referrers, and campaigns with low RAM footprints.
+- **Product analytics** suites like PostHog and OpenReplay add session replay, funnels, and feature flags, and need more memory and storage.
+- **Business intelligence** apps like Metabase, Superset, and Redash connect to your existing databases to run SQL queries and build shareable charts.
+
+## What should you plan for?
+
+Analytics databases grow steadily with traffic and event volume. Set a clear retention window early and check whether the tool needs ClickHouse or PostgreSQL before picking a small VPS.

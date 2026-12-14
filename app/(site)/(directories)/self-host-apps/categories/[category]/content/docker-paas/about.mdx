@@ -1,0 +1,11 @@
+## How do you choose a Docker or PaaS tool?
+
+Match the tool to how you deploy software:
+
+- **PaaS platforms** like Coolify, Dokploy, and Dokku build and deploy directly from Git repositories with automatic TLS certificates.
+- **Compose and container managers** like Portainer, Komodo, and Dockge give you visibility and lifecycle control over existing containers without locking in your files.
+- **App store panels** like CasaOS offer one-click installs aimed at beginners on a home server.
+
+## What should you plan for?
+
+Any tool with access to the Docker socket has effective root control over the host. Keep the panel behind a VPN or strong authentication, and back up your compose files and volumes separately.
