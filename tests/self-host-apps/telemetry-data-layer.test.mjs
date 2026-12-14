@@ -12,7 +12,7 @@ import { upsertApps } from "../../scripts/self-host-apps/sync-local-to-prod.mjs"
 import { readBoundedJson, readBoundedText } from "../../scripts/self-host-apps/lib/bounded-http.mjs";
 import {
   parsePortFromUnraidWebUi,
-  parsePortFromUmbrelManifest,
+  pickBestUnraidPort,
   parseComposeHomelabSpecs,
   extractAuthFromTextAndTopics,
   extractGpuFromTextAndTopics,
@@ -244,7 +244,11 @@ test("catalog signals version cleaning, lag comparison, and YunoHost catalog par
 
 test("homelab specs parsers and schema normalizers extract port, GPU, and auth safely", () => {
   assert.equal(parsePortFromUnraidWebUi("http://[IP]:[PORT:32400]/web/index.html"), "32400");
-  assert.equal(parsePortFromUmbrelManifest('id: forgejo\nport: 3000\n'), "3000");
+  assert.equal(pickBestUnraidPort(["http://[IP]:[PORT:80]/", "http://[IP]:[PORT:8096]", "http://[IP]:[PORT:8096]"]), "8096");
+  assert.equal(
+    parseComposeHomelabSpecs('ports:\n  - target: 8080\n    published: "3050"\n', { containerPortOnly: true }).default_port,
+    "8080",
+  );
 
   const compose = parseComposeHomelabSpecs(`
 services:
