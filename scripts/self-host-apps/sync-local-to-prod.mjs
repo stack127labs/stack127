@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { existsSync, readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import pg from "pg";
 import { syncRecords, changedColumns } from '../stack127/database/sync-records.mjs';
 import { parseArgs, numberArg } from "./lib/args.mjs";
@@ -50,6 +51,7 @@ async function fetchLocalState(client) {
     client.query("select * from public.github_projects order by owner, repo"),
   ]);
   return {
+    appColumns: columns,
     categories: categories.rows,
     apps: apps.rows,
     categoryLinks: links.rows,
@@ -70,11 +72,16 @@ async function upsertCategories(client, categories) {
   }
 }
 
-async function upsertApps(client,apps) {
+export async function upsertApps(client, apps, sourceColumns) {
   // Local GitHub IDs belong to another database. Preserve each target link.
-  const available = await resolveAppColumns(client);
-  const columns = available.filter(column=>column!=='github_project_id');
-  await syncRecords(client,{table:'self_host_apps',rows:apps,keys:['slug'],columns});
+  // Intersect source and target schemas so absent source columns preserve
+  // target values/defaults instead of writing NULL into NOT NULL columns.
+  const targetColumns = await resolveAppColumns(client);
+  const sourceSet = sourceColumns ? new Set(sourceColumns) : null;
+  const columns = targetColumns.filter(
+    (column) => column !== "github_project_id" && (!sourceSet || sourceSet.has(column)),
+  );
+  await syncRecords(client, { table: "self_host_apps", rows: apps, keys: ["slug"], columns });
 }
 
 async function appAndCategoryIds(client, state) {
@@ -153,7 +160,7 @@ async function main() {
     }
     await prodClient.query("begin");
     await upsertCategories(prodClient, state.categories);
-    await upsertApps(prodClient, state.apps);
+    await upsertApps(prodClient, state.apps, state.appColumns);
     const maps = await appAndCategoryIds(prodClient, state);
     await replaceCategoryLinks(prodClient, state, maps);
     await upsertGithubProjects(prodClient, state.githubProjects);
@@ -177,7 +184,9 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error.stack ?? error.message);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.error(error.stack ?? error.message);
+    process.exit(1);
+  });
+}

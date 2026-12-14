@@ -8,6 +8,7 @@ import { refreshDockerRegistry, dockerRefreshFailed, writeDockerFacts } from "..
 import { normalizeCommitActivity, parseContributorsCount, fetchRepoActivity, refreshGithubActivity } from "../../scripts/self-host-apps/refresh-github-activity.mjs";
 import { cleanVersion, isBehindUpstream, parseYunoHostCatalog, refreshCatalogSignals } from "../../scripts/self-host-apps/refresh-catalog-signals.mjs";
 import { upsertApp } from "../../scripts/self-host-apps/apply-candidate-review.mjs";
+import { upsertApps } from "../../scripts/self-host-apps/sync-local-to-prod.mjs";
 import { readBoundedJson, readBoundedText } from "../../scripts/self-host-apps/lib/bounded-http.mjs";
 import {
   parsePortFromUnraidWebUi,
@@ -340,6 +341,24 @@ test("Fix 1: upsertApp omits staged homelab spec columns before migration and in
   assert.ok(postSql.includes("auth_methods"));
 });
 
+test("Fix 1b: sync-local-to-prod intersects source and target columns so unmigrated source never writes NULL into NOT NULL auth_methods", async () => {
+  let syncSql = "";
+  const prodClient = {
+    async query(sql) {
+      if (sql.includes("from pg_attribute")) {
+        return { rows: [{ attname: "default_port" }, { attname: "gpu_support" }, { attname: "auth_methods" }] };
+      }
+      if (sql.includes('insert into public."self_host_apps"')) syncSql = sql;
+      return { rows: [], rowCount: 1 };
+    },
+  };
+  await upsertApps(prodClient, [{ slug: "legacy-app", name: "Legacy App" }], ["slug", "name"]);
+  assert.ok(syncSql.includes("slug"));
+  assert.ok(syncSql.includes("name"));
+  assert.ok(!syncSql.includes("auth_methods"), "absent source column must not be sent to migrated target");
+  assert.ok(!syncSql.includes("default_port"));
+});
+
 test("Fix 2: refreshGithubActivity stops before the next chunk after a 429 rate-limit response", async () => {
   const repos = Array.from({ length: 8 }, (_, i) => ({ id: `gp-${i}`, owner: "acme", repo: `app-${i}`, stars: 100 - i }));
   let requests = 0;
@@ -399,6 +418,18 @@ test("Fix 3: refreshCatalogSignals reads CasaOS payload.metadata.version from st
               truenas_scale_urls: [],
               yunohost_urls: [],
             },
+            {
+              id: "app-casa-both",
+              slug: "casa-both",
+              docker_image: null,
+              upstream_release: "v2.0.0",
+              unraid_downloads: null,
+              catalog_versions: null,
+              catalog_sources: [{ source: "casaos_apps", payload: { metadata: { version: "1.0.0" } } }],
+              docker_images: [],
+              truenas_scale_urls: [],
+              yunohost_urls: [],
+            },
           ],
         };
       }
@@ -421,6 +452,45 @@ test("Fix 3: refreshCatalogSignals reads CasaOS payload.metadata.version from st
   assert.equal(updatedVersions["app-casa"].casaos_apps.behind_upstream, true);
   assert.equal(updatedVersions["app-casa-src"].casaos_apps.version, "2.0.0");
   assert.equal(updatedVersions["app-casa-src"].casaos_apps.behind_upstream, false);
+});
+
+test("Fix 3b: newer staged CasaOS version overrides stale publish-time catalog_sources copy", async () => {
+  let updated = null;
+  const fakeClient = {
+    async query(sql, params) {
+      if (sql.includes("from pg_attribute")) return { rows: [{ app_columns: true, daily_metrics: true }] };
+      if (sql.includes("from public.self_host_app_candidates")) {
+        return { rows: [{ app_id: "app-casa-both", source: "casaos_apps", version: "2.0.0", updated_at: "2026-12-14T00:00:00Z" }] };
+      }
+      if (sql.includes("from public.self_host_apps app")) {
+        return {
+          rows: [{
+            id: "app-casa-both",
+            slug: "casa-both",
+            docker_image: null,
+            upstream_release: "v2.0.0",
+            unraid_downloads: null,
+            catalog_versions: null,
+            catalog_sources: [{ source: "casaos_apps", payload: { metadata: { version: "1.0.0" } } }],
+            docker_images: [],
+            truenas_scale_urls: [],
+            yunohost_urls: [],
+          }],
+        };
+      }
+      if (sql.includes("update public.self_host_apps")) updated = JSON.parse(params[2]);
+      return { rows: [], rowCount: 1 };
+    },
+  };
+  await refreshCatalogSignals(fakeClient, { apply: true }, {
+    fetchImpl: async (url) => {
+      if (String(url).includes("applicationFeed")) return Response.json({ applist: [] });
+      if (String(url).includes("truenas")) return Response.json({});
+      return Response.json({ apps: {} });
+    },
+  });
+  assert.equal(updated.casaos_apps.version, "2.0.0");
+  assert.equal(updated.casaos_apps.behind_upstream, false);
 });
 
 test("Fix 4: writeDockerFacts uses a 25-35d baseline window and clears stale 30d gain when absent", async () => {

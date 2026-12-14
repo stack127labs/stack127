@@ -229,6 +229,21 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
       let bestUnraidDownloads = null;
       const versions = {};
 
+      // For catalogs without a live remote fetch (Umbrel, CasaOS), prefer the
+      // fresher weekly-staged candidate version over the older publish-time copy.
+      const staged = stagedVersionsByApp.get(app.id);
+      if (staged) {
+        for (const [src, info] of staged.entries()) {
+          if (src === "umbrel_apps" || src === "casaos_apps") {
+            versions[src] = {
+              version: info.version,
+              updated_at: info.updated_at,
+              behind_upstream: isBehindUpstream(info.version, app.upstream_release),
+            };
+          }
+        }
+      }
+
       // 1. Match Unraid downloads from catalog_sources template URLs first, then Docker image repo.
       for (const source of sources) {
         if (source?.source === "unraid_apps") {
@@ -264,7 +279,7 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
             };
           }
         }
-        if (source?.source === "umbrel_apps" && source.payload?.version) {
+        if (source?.source === "umbrel_apps" && !versions.umbrel_apps && source.payload?.version) {
           const version = cleanVersion(source.payload.version);
           if (version) {
             versions.umbrel_apps = {
@@ -274,7 +289,7 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
             };
           }
         }
-        if (source?.source === "casaos_apps") {
+        if (source?.source === "casaos_apps" && !versions.casaos_apps) {
           const version = cleanVersion(source.payload?.metadata?.version ?? source.payload?.version);
           if (version) {
             versions.casaos_apps = {
@@ -330,8 +345,7 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
         }
       }
 
-      // Merge any staged candidate versions (Umbrel, CasaOS, etc.) not already found.
-      const staged = stagedVersionsByApp.get(app.id);
+      // Merge any remaining staged candidate versions (TrueNAS/YunoHost fallback) not already found.
       if (staged) {
         for (const [src, info] of staged.entries()) {
           if (!versions[src]) {
