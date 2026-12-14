@@ -1,0 +1,11 @@
+## How do you choose a self-hosted VPN or tunnel tool?
+
+Pick the topology that fits your network and ISP setup:
+
+- **Point-to-site WireGuard UIs** like wg-easy and WGDashboard are simple to run when you have a public IP or port forwarding.
+- **Mesh overlay networks** like Headscale, NetBird, and Firezone punch through CGNAT and connect multiple sites automatically.
+- **Reverse tunnels** like Pangolin, frp, and rathole expose specific web apps safely through a small public VPS without opening ports at home.
+
+## What should you plan for?
+
+Keep a fallback access path (like local console or SSH) whenever changing firewall or VPN rules, and keep tunnel software patched promptly because it sits at the edge of your network.

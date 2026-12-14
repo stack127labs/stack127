@@ -1,0 +1,11 @@
+## How do you choose media automation tools?
+
+Most home setups combine small, focused services that talk to each other:
+
+- **Library managers and indexers** like Sonarr, Radarr, Lidarr, Bazarr, and Prowlarr handle tracking, renaming, and subtitles.
+- **Request portals** like Seerr and Overseerr give household members a simple storefront without exposing admin tools.
+- **Downloaders and transcoders** like qBittorrent, SABnzbd, Pinchflat, and Tdarr fetch and normalize files before your media server scans them.
+
+## What should you plan for?
+
+Mount one shared parent storage volume across your download client and media managers so hardlinks work without duplicating disk space or hammering your drives.

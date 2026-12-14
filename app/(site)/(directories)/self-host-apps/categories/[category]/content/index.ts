@@ -41,6 +41,12 @@ import Intro38 from "./system-admin-hosting/intro.mdx";
 import Intro39 from "./time-tracking/intro.mdx";
 import Intro40 from "./video-conferencing/intro.mdx";
 import Intro41 from "./wikis/intro.mdx";
+import Intro42 from "./analytics/intro.mdx";
+import Intro43 from "./docker-paas/intro.mdx";
+import Intro44 from "./git-code-hosting/intro.mdx";
+import Intro45 from "./media-automation/intro.mdx";
+import Intro46 from "./rss-feeds/intro.mdx";
+import Intro47 from "./vpn-tunnels/intro.mdx";
 import About0 from "./ai-ml/about.mdx";
 import About1 from "./automation/about.mdx";
 import About2 from "./bookmarks-read-it-later/about.mdx";
@@ -83,10 +89,17 @@ import About38 from "./system-admin-hosting/about.mdx";
 import About39 from "./time-tracking/about.mdx";
 import About40 from "./video-conferencing/about.mdx";
 import About41 from "./wikis/about.mdx";
+import About42 from "./analytics/about.mdx";
+import About43 from "./docker-paas/about.mdx";
+import About44 from "./git-code-hosting/about.mdx";
+import About45 from "./media-automation/about.mdx";
+import About46 from "./rss-feeds/about.mdx";
+import About47 from "./vpn-tunnels/about.mdx";
 
 // One intro (above the apps) and one about section (below the apps) per category.
 export const categoryIntros: Record<string, ComponentType> = {
   "ai-ml": Intro0,
+  "analytics": Intro42,
   "automation": Intro1,
   "bookmarks-read-it-later": Intro2,
   "business-commerce": Intro3,
@@ -98,6 +111,7 @@ export const categoryIntros: Record<string, ComponentType> = {
   "databases": Intro9,
   "design-creative": Intro10,
   "developer-tools": Intro11,
+  "docker-paas": Intro43,
   "documents-pdfs": Intro12,
   "ebooks-libraries": Intro13,
   "email-newsletters": Intro14,
@@ -105,12 +119,14 @@ export const categoryIntros: Record<string, ComponentType> = {
   "finance-budgeting": Intro16,
   "forms-polls-events": Intro17,
   "games": Intro18,
+  "git-code-hosting": Intro44,
   "health-fitness": Intro19,
   "home-automation-iot": Intro20,
   "identity-access": Intro21,
   "knowledge-notes": Intro22,
   "learning-courses": Intro23,
   "maps-travel": Intro24,
+  "media-automation": Intro45,
   "media-device-control": Intro25,
   "media-servers": Intro26,
   "monitoring-status": Intro27,
@@ -121,17 +137,20 @@ export const categoryIntros: Record<string, ComponentType> = {
   "project-task-management": Intro32,
   "recipes-food": Intro33,
   "remote-access": Intro34,
+  "rss-feeds": Intro46,
   "search": Intro35,
   "security-privacy": Intro36,
   "storage-backup": Intro37,
   "system-admin-hosting": Intro38,
   "time-tracking": Intro39,
   "video-conferencing": Intro40,
+  "vpn-tunnels": Intro47,
   "wikis": Intro41,
 };
 
 export const categoryAbouts: Record<string, ComponentType> = {
   "ai-ml": About0,
+  "analytics": About42,
   "automation": About1,
   "bookmarks-read-it-later": About2,
   "business-commerce": About3,
@@ -143,6 +162,7 @@ export const categoryAbouts: Record<string, ComponentType> = {
   "databases": About9,
   "design-creative": About10,
   "developer-tools": About11,
+  "docker-paas": About43,
   "documents-pdfs": About12,
   "ebooks-libraries": About13,
   "email-newsletters": About14,
@@ -150,12 +170,14 @@ export const categoryAbouts: Record<string, ComponentType> = {
   "finance-budgeting": About16,
   "forms-polls-events": About17,
   "games": About18,
+  "git-code-hosting": About44,
   "health-fitness": About19,
   "home-automation-iot": About20,
   "identity-access": About21,
   "knowledge-notes": About22,
   "learning-courses": About23,
   "maps-travel": About24,
+  "media-automation": About45,
   "media-device-control": About25,
   "media-servers": About26,
   "monitoring-status": About27,
@@ -166,11 +188,13 @@ export const categoryAbouts: Record<string, ComponentType> = {
   "project-task-management": About32,
   "recipes-food": About33,
   "remote-access": About34,
+  "rss-feeds": About46,
   "search": About35,
   "security-privacy": About36,
   "storage-backup": About37,
   "system-admin-hosting": About38,
   "time-tracking": About39,
   "video-conferencing": About40,
+  "vpn-tunnels": About47,
   "wikis": About41,
 };
