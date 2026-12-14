@@ -4,12 +4,16 @@ import {
   getAdNetworkApiVerification,
 } from "@/lib/ad-networks/cache-verification";
 import { cacheAuthorized } from "@/lib/cache-auth";
+import { resolveApiRefreshExpected } from "@/lib/cache-refresh-api";
 import { getPool } from "@/lib/db";
 import {
   LAUNCH_DIRECTORY_REVISION_SQL,
   launchDirectoryRevisionMatches,
 } from "@/lib/launch-directories-data";
 import { getFeeGroup } from "@/lib/platform-fees/groups";
+import { loadSelfHostAppCatalog } from "@/lib/self-host-apps/data";
+import { defaultSelfHostAppsSearchParams, selectSelfHostApps } from "@/lib/self-host-apps/search";
+import { loadSelfHostedAppResourcePlannerEntry } from "@/lib/self-hosted-app-resource-planner/data";
 import { cacheBodyDigest } from "@/scripts/stack127/cache/refresh.mjs";
 import {
   inspectOriginIndexing,
@@ -75,10 +79,29 @@ export async function POST(request: Request) {
             let expected: unknown;
             if (adNetworkVerification) {
               expected = adNetworkVerification.expected;
+            } else {
+              expected = await resolveApiRefreshExpected(path, {
+                isPagePublished: async (slug) =>
+                  Boolean(
+                    (
+                      await getPool().query<{ is_published: boolean }>(
+                        "select is_published from public.stack127_pages where slug=$1",
+                        [slug],
+                      )
+                    ).rows[0]?.is_published,
+                  ),
+                loadSelfHostSearchDefault: async () => {
+                  const catalog = await loadSelfHostAppCatalog();
+                  const referenceDate = catalog.updatedAt ?? "1970-01-01T00:00:00.000Z";
+                  return selectSelfHostApps(
+                    catalog.apps,
+                    defaultSelfHostAppsSearchParams(),
+                    referenceDate,
+                  );
+                },
+                loadResourcePlannerApp: (slug) => loadSelfHostedAppResourcePlannerEntry(slug),
+              });
             }
-            // Directory-specific API verifiers (/api/self-host-apps/*, /api/cli-apps/index,
-            // /api/resource-planner-app/*, /api/app-directories/*) hook in here as those
-            // directory pages are added to stack127UI.
             if (expected === undefined) throw new Error("Unsupported API refresh");
             if (!expected) {
               if (response.status !== 404) {

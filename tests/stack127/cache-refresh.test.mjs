@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { resolveApiRefreshExpected } from "../../lib/cache-refresh-api.ts";
 import { refreshTargets, selectRevalidationBatch } from "../../scripts/stack127/cache/refresh.mjs";
 import { inspectOriginIndexing, verifyOriginContentRevision } from "../../scripts/stack127/cache/verify-origin-indexing.mjs";
 import { targetsForEvents } from "../../scripts/stack127/cache/targets.mjs";
@@ -122,4 +123,34 @@ test("origin content revision returns null without the meta tag and enforces an 
     () => verifyOriginContentRevision('<meta name="stack127-content-revision" content="2026-12-09T00:00:00.000Z">', "/ad-networks", updated),
     /rebuilt content is stale/,
   );
+});
+
+test("resolveApiRefreshExpected verifies active directory APIs, handles unmigrated routes as 404, and rejects unknown paths", async () => {
+  const sampleSearch = { apps: [], total: 0, catalogTotal: 0, currentPage: 1, totalPages: 1, pageSize: 24, facets: { categories: [], licenses: [], installMethods: [] }, referenceDate: "2026-12-14T00:00:00.000Z" };
+  const samplePlanner = { slug: "immich", name: "Immich", ram: null, storage: null };
+  const published = new Set(["self-host-apps", "self-hosted-app-resource-planner"]);
+  const deps = {
+    isPagePublished: async (slug) => published.has(slug),
+    loadSelfHostSearchDefault: async () => sampleSearch,
+    loadResourcePlannerApp: async (slug) => (slug === "immich" ? samplePlanner : null),
+  };
+
+  assert.deepEqual(await resolveApiRefreshExpected("/api/self-host-apps/search", deps), sampleSearch);
+  assert.deepEqual(await resolveApiRefreshExpected("/api/resource-planner-app/immich", deps), samplePlanner);
+  assert.equal(await resolveApiRefreshExpected("/api/resource-planner-app/missing", deps), null);
+  assert.equal(await resolveApiRefreshExpected(`/api/resource-planner-app/${"a".repeat(101)}`, deps), null);
+
+  // Unmigrated directory APIs expect 404 (null) so refresh jobs can acknowledge updates cleanly
+  assert.equal(await resolveApiRefreshExpected("/api/self-host-apps/immich", deps), null);
+  assert.equal(await resolveApiRefreshExpected("/api/cli-apps/index", deps), null);
+  assert.equal(await resolveApiRefreshExpected("/api/app-directories/indie-hacker-apps/index", deps), null);
+
+  // Unpublished parent pages expect 404 (null)
+  published.clear();
+  assert.equal(await resolveApiRefreshExpected("/api/self-host-apps/search", deps), null);
+  assert.equal(await resolveApiRefreshExpected("/api/resource-planner-app/immich", deps), null);
+
+  // Unknown or nested API paths remain unsupported (undefined)
+  assert.equal(await resolveApiRefreshExpected("/api/health", deps), undefined);
+  assert.equal(await resolveApiRefreshExpected("/api/self-host-apps/immich/extra", deps), undefined);
 });

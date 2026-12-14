@@ -112,7 +112,7 @@ function normalizeDocker(value: string | null): SelfHostDockerSupport {
  * Full published self-hostable catalog, cached per process and cleared automatically
  * whenever `/api/cache/revalidate` runs (`clearAllMemos`).
  */
-export const getSelfHostAppCatalog = memo(async (): Promise<SelfHostCatalogSnapshot> => {
+export async function loadSelfHostAppCatalog(): Promise<SelfHostCatalogSnapshot> {
   const historyCheck = await query<{ available: boolean }>(
     `select to_regclass('public.github_project_star_history') is not null as available`,
   );
@@ -300,7 +300,9 @@ export const getSelfHostAppCatalog = memo(async (): Promise<SelfHostCatalogSnaps
 
   const updatedAt = maxUpdatedMs > 0 ? new Date(maxUpdatedMs).toISOString() : null;
   return { apps, categories, updatedAt };
-});
+}
+
+export const getSelfHostAppCatalog = memo(loadSelfHostAppCatalog);
 
 /** Only categories that also have a published page in `stack127_pages`. */
 export const getPublishedSelfHostCategories = memo(async (): Promise<SelfHostCategory[]> => {

@@ -41,7 +41,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const referenceDate = catalog.updatedAt ?? new Date().toISOString();
+    const referenceDate = catalog.updatedAt ?? "1970-01-01T00:00:00.000Z";
     const response = selectSelfHostApps(catalog.apps, params, referenceDate);
 
     return NextResponse.json(response, {

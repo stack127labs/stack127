@@ -8,6 +8,7 @@ import { publishingArgs, resolveCopy, validatePlan, verifyPublication } from '..
 import { checkDatabaseRequirements, readinessSql, routeMatches } from '../../scripts/stack127/publishing/readiness.mjs';
 import { checkLiveRelease, inspectIndexingHtml, inspectPublishedHtml, verifyPublicPages } from '../../scripts/stack127/publishing/verify.mjs';
 import { publicationEvent, dispatchPublication, extractPublication } from '../../scripts/stack127/publishing/github.mjs';
+import { validateToolMarkdown } from '../../scripts/stack127/tool-pages/validate-markdown.mjs';
 
 const sha = 'a'.repeat(40);
 const state = {
@@ -356,4 +357,46 @@ test('publication authorization and current-main checks run before downloading t
     await assert.rejects(extractPublication(deploymentEvent(storage.deployment), '/unused.json', { github }), /writer|current main/);
     assert.ok(!storage.calls.some(call => call.includes('/git/blobs/')));
   }
+});
+
+test('validateToolMarkdown handles plain text without marker-art-registry.json and validates art/ specs', async (t) => {
+  const emptyRoot = await mkdtemp(path.join(os.tmpdir(), 'validate-md-empty-'));
+  t.after(() => rm(emptyRoot, { recursive: true, force: true }));
+
+  // Plain course markdown without marker-art:// does not require app/marker-art-registry.json
+  assert.doesNotThrow(() =>
+    validateToolMarkdown(
+      { body_markdown: '# Lesson 1\n\nPlain text with no marker art references.\n' },
+      { repositoryRoot: emptyRoot },
+    ),
+  );
+
+  // Valid marker-art:// reference resolves against art/*.spec.json in this repository
+  assert.doesNotThrow(() =>
+    validateToolMarkdown(
+      {
+        body_markdown:
+          '![Backup and restore verification loop](marker-art://backups-before-serious-apps/backup-restore-proof)',
+      },
+      { repositoryRoot: process.cwd() },
+    ),
+  );
+
+  // Unknown and malformed references still fail validation
+  assert.throws(
+    () =>
+      validateToolMarkdown(
+        { body_markdown: '![Missing figure](marker-art://missing/figure)' },
+        { repositoryRoot: process.cwd() },
+      ),
+    /unknown marker art reference/,
+  );
+  assert.throws(
+    () =>
+      validateToolMarkdown(
+        { body_markdown: '![Bad path](marker-art://../escape)' },
+        { repositoryRoot: process.cwd() },
+      ),
+    /malformed marker art reference/,
+  );
 });

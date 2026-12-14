@@ -24,10 +24,13 @@ dns.setDefaultResultOrder("ipv4first");
 
 const REGISTERED_TTL_SECONDS = 24 * 60 * 60;
 const NOT_REGISTERED_TTL_SECONDS = 60 * 60;
+export const RDAP_CACHE_RETRY_DELAY_MS = 60_000;
 
 const globalRdapDb = globalThis as typeof globalThis & { stack127RdapCachePool?: Pool };
 
 let cacheUsable: boolean | null = null;
+let cacheRetryAfter = 0;
+let probeInFlight: Promise<boolean> | null = null;
 
 function rdapConnectionString() {
   loadDatabaseEnv();
@@ -57,22 +60,35 @@ function ttlFor(status: RdapFetch["status"]) {
   return 0;
 }
 
-async function usable() {
-  if (cacheUsable !== null) return cacheUsable;
+async function usable(): Promise<boolean> {
+  if (cacheUsable === true) return true;
+  if (cacheUsable === false && Date.now() < cacheRetryAfter) return false;
   const pool = getRdapPool();
   if (!pool) {
     cacheUsable = false;
-    return cacheUsable;
+    cacheRetryAfter = Number.POSITIVE_INFINITY;
+    return false;
   }
-  try {
-    await pool.query("select 1 from public.rdap_cache limit 1");
-    cacheUsable = true;
-  } catch {
-    // Missing table or unreachable database. Work without the cache rather than
-    // failing the lookup; the throttle still protects the registries.
-    cacheUsable = false;
+  if (!probeInFlight) {
+    probeInFlight = pool
+      .query("select 1 from public.rdap_cache limit 1")
+      .then(() => {
+        cacheUsable = true;
+        cacheRetryAfter = 0;
+        return true;
+      })
+      .catch(() => {
+        // Missing table or temporarily unreachable database. Work without the cache
+        // for a short cooldown rather than failing the lookup or disabling it forever.
+        cacheUsable = false;
+        cacheRetryAfter = Date.now() + RDAP_CACHE_RETRY_DELAY_MS;
+        return false;
+      })
+      .finally(() => {
+        probeInFlight = null;
+      });
   }
-  return cacheUsable;
+  return probeInFlight;
 }
 
 export async function readCachedRdap(
@@ -144,4 +160,6 @@ export async function writeCachedRdap(url: string, value: RdapFetch) {
 
 export function resetCacheStateForTests() {
   cacheUsable = null;
+  cacheRetryAfter = 0;
+  probeInFlight = null;
 }
