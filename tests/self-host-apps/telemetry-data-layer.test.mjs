@@ -433,9 +433,11 @@ test("Fix 3: refreshCatalogSignals reads CasaOS payload.metadata.version from st
           ],
         };
       }
-      if (sql.includes("update public.self_host_apps")) {
+      if (sql.includes("update public.self_host_apps app")) {
         updatedVersions = updatedVersions ?? {};
-        updatedVersions[params[0]] = JSON.parse(params[2]);
+        for (const row of JSON.parse(params[0])) {
+          updatedVersions[row.id] = row.catalog_versions;
+        }
       }
       return { rows: [], rowCount: 1 };
     },
@@ -478,7 +480,10 @@ test("Fix 3b: newer staged CasaOS version overrides stale publish-time catalog_s
           }],
         };
       }
-      if (sql.includes("update public.self_host_apps")) updated = JSON.parse(params[2]);
+      if (sql.includes("update public.self_host_apps app")) {
+        const rows = JSON.parse(params[0]);
+        updated = rows[0]?.catalog_versions ?? null;
+      }
       return { rows: [], rowCount: 1 };
     },
   };
@@ -527,4 +532,43 @@ test("Fix 5: bounded HTTP readers reject responses exceeding byte limits", async
 
   const okResp = new Response(JSON.stringify({ ok: true }));
   assert.deepEqual(await readBoundedJson(okResp, 100), { ok: true });
+});
+
+test("Fix 6: GitHub 403 too-large-contributors does not trip rate-limit stop when quota remains", async () => {
+  const repos = [
+    { id: "gp-linux", owner: "torvalds", repo: "linux", stars: 200000 },
+    { id: "gp-immich", owner: "immich-app", repo: "immich", stars: 100000 },
+  ];
+  const fakeClient = {
+    async query(sql) {
+      if (sql.includes("from pg_attribute")) return { rows: [{ available: true }] };
+      if (sql.includes("from public.github_projects gp")) return { rows: repos };
+      return { rows: [], rowCount: 1 };
+    },
+  };
+  const report = await refreshGithubActivity(fakeClient, { concurrency: 1, apply: true }, {
+    token: "test-token",
+    fetchImpl: async (url) => {
+      const s = String(url);
+      if (s.includes("commit_activity")) {
+        return Response.json([{ week: 1700000000, total: 5, days: [1, 1, 1, 1, 1, 0, 0] }], {
+          status: 200,
+          headers: { "x-ratelimit-remaining": "3900" },
+        });
+      }
+      if (s.includes("torvalds/linux/contributors")) {
+        return Response.json(
+          { message: "The history or contributor list is too large to list contributors for this repository via the API." },
+          { status: 403, headers: { "x-ratelimit-remaining": "3899" } },
+        );
+      }
+      return Response.json([{}], {
+        status: 200,
+        headers: { link: '<https://api.github.com/repos/immich-app/immich/contributors?per_page=1&page=460>; rel="last"', "x-ratelimit-remaining": "3898" },
+      });
+    },
+  });
+  assert.equal(report.stopped_for_rate_limit, false);
+  assert.equal(report.refreshed, 2);
+  assert.equal(report.failed, 0);
 });

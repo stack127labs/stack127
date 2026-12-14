@@ -293,42 +293,56 @@ export async function backfillHomelabSpecs(client, args, { fetchImpl = fetch } =
     updates.push(...resolved);
   }
 
-  if (!dryRun) await client.query("begin");
-  try {
-    for (const item of updates) {
-      const nextPort = item.app.default_port ?? item.port;
-      const nextGpu = item.app.gpu_support ?? item.gpu;
-      const nextAuth = normalizeAuthMethods([...(item.app.auth_methods ?? []), ...item.auth]);
+  const pendingWrites = [];
+  for (const item of updates) {
+    const nextPort = item.app.default_port ?? item.port;
+    const nextGpu = item.app.gpu_support ?? item.gpu;
+    const nextAuth = normalizeAuthMethods([...(item.app.auth_methods ?? []), ...item.auth]);
 
-      const portChanged = nextPort && nextPort !== item.app.default_port;
-      const gpuChanged = nextGpu && nextGpu !== item.app.gpu_support;
-      const authChanged = nextAuth.length > (item.app.auth_methods?.length ?? 0);
+    const portChanged = nextPort && nextPort !== item.app.default_port;
+    const gpuChanged = nextGpu && nextGpu !== item.app.gpu_support;
+    const authChanged = nextAuth.length > (item.app.auth_methods?.length ?? 0);
 
-      if (portChanged) portsFilled += 1;
-      if (gpuChanged) gpuFilled += 1;
-      if (authChanged) authFilled += 1;
+    if (portChanged) portsFilled += 1;
+    if (gpuChanged) gpuFilled += 1;
+    if (authChanged) authFilled += 1;
 
-      if (portChanged || gpuChanged || authChanged) {
-        rowsUpdated += 1;
-        if (!dryRun) {
-          await client.query(
-            `
-              update public.self_host_apps
-              set
-                default_port = coalesce(default_port, $2),
-                gpu_support = coalesce(gpu_support, $3),
-                auth_methods = $4::text[]
-              where id = $1
-            `,
-            [item.app.id, nextPort, nextGpu, nextAuth],
-          );
-        }
+    if (portChanged || gpuChanged || authChanged) {
+      rowsUpdated += 1;
+      pendingWrites.push({
+        id: item.app.id,
+        default_port: nextPort,
+        gpu_support: nextGpu,
+        auth_methods: nextAuth,
+      });
+    }
+  }
+
+  // Commit in short 250-row bulk transactions so row locks stay brief and never time out.
+  const WRITE_CHUNK = 250;
+  if (!dryRun) {
+    for (let i = 0; i < pendingWrites.length; i += WRITE_CHUNK) {
+      const slice = pendingWrites.slice(i, i + WRITE_CHUNK);
+      await client.query("begin");
+      try {
+        await client.query(
+          `
+            update public.self_host_apps app
+            set
+              default_port = coalesce(app.default_port, v.default_port),
+              gpu_support = coalesce(app.gpu_support, v.gpu_support),
+              auth_methods = v.auth_methods
+            from jsonb_to_recordset($1::jsonb) as v(id uuid, default_port text, gpu_support text, auth_methods text[])
+            where app.id = v.id
+          `,
+          [JSON.stringify(slice)],
+        );
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback").catch(() => {});
+        throw error;
       }
     }
-    if (!dryRun) await client.query("commit");
-  } catch (error) {
-    if (!dryRun) await client.query("rollback").catch(() => {});
-    throw error;
   }
 
   const report = {
