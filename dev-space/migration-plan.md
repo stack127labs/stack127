@@ -48,15 +48,22 @@ No shared tool shells or batch building — design and build one page at a time:
 - Remaining tool-specific npm packages (`dns-packet`, `@namefi/dnssec-audit`, `pdf-lib`, `pdfjs-dist`, `@zxing/library`, `bwip-js`, `yaml`, etc.).
 - Directory/course image folders in `public/` (`launch-directories/`, `platform-fees/`, `indie-hacker-apps/`, `course-images/`).
 
+### Planned platform features (before cutover)
+- **User login system:** Add user authentication, accounts/sessions, and account settings UI (plan auth method, storage/Supabase schema, and what logged-in users unlock before building).
+- **User MCP connection:** Add a user-facing MCP connection flow (personal MCP tokens or OAuth + setup instructions in the user dashboard) building on the existing `/api/mcp` server (`lib/data-api/mcp.ts`) so logged-in users can connect their AI tools to Stack127 data/tools.
+
 ## Step 3 — Final cutover (only after all pages are built)
 
-1. **Handle removed/merged URLs before cutover:**
+1. **Switch static frontend builds to a frozen Postgres snapshot:**
+   - Update `scripts/stack127/frontend/build.mjs` (and the build-time data loaders) so the build takes one fast (~2s) read-only snapshot of all build data from Postgres before `next build` starts and renders the entire static export from that snapshot.
+   - Remove the mid-build abort check (`scripts/stack127/frontend/build.mjs:68`, `Content changed during the static build`) so background homelab/DB jobs never fail deploys. Every exported page stays consistent with that snapshot, and any DB writes that happen during the build stay queued for the next refresh.
+2. **Handle removed/merged URLs before cutover:**
    - Decide on the 219 removed `keyboard-shortcuts` URLs (`404` or redirect to `/shortcuts-cheatsheet-generator`) and unpublish their rows in `stack127_pages`.
    - Add 301 redirects in `next.config.ts` and unpublish the 6 merged tool rows in `stack127_pages`: `/arpu-arpa-calculator` → `/saas-metrics-calculator`, `/burn-multiple-calculator` → `/startup-runway-calculator`, `/kdp-book-title-analyzer` → `/kdp-metadata-checker`, `/kdp-minimum-list-price-calculator` & `/kdp-price-profit-calculator` → `/kdp-royalty-calculator`, `/revenue-churn-calculator` → `/customer-churn-calculator`.
-2. Confirm every published row in `stack127_pages` has a built page in `stack127UI` and restore strict `stack127-content-revision` enforcement in `app/api/cache/refresh/route.ts`.
-3. Set `SITE_INDEXING=true` for production in Infisical **and** pass `SITE_INDEXING: "true"` in `.github/workflows/stack127-frontend-refresh.yml`, `.github/workflows/stack127-release-e2e.yml`, and `Dockerfile` (or flip `siteIndexing` default to `true` at cutover — without it every page outputs `noindex`).
-4. Audit OVH and homelab timers/services for any references to retired npm scripts (`keyboard-shortcuts:sync`, `keyboard-shortcuts:check`, `quality`, `stack127:marker-art`, `stack127:icons`, `stack127:content:export`, `predev`) or the old dev port `3333` (new dev port is `3440`).
-5. Open a PR from `redesign` to `main` so CI runs the full plain-HTML build and isolated Cloudflare preview, and verify the preview.
-6. Merge to `main` (triggers migrations, Docker build, OVH Dokploy deploy, Cloudflare static deploy, cache purge, and IndexNow).
-7. Smoke-test live production: pages from each family, `/sitemap.xml`, `/robots.txt`, `/api/health`, `/api/v1/ad-networks/*` + `/api/mcp`, Umami + Pragnatics + opt-in GA receiving visits (GA4 Enhanced Measurement is already turned off for `G-ZJNG8SCGE1`), and the cache worker showing green on the automation dashboard.
-8. Clean up: remove the `com.ravitejaknts.stack127ui-dev` LaunchAgent on MacBook Pro and this `stack127UI` checkout once replaced, and ask Teja before updating any docs.
+3. Confirm every published row in `stack127_pages` has a built page in `stack127UI` and restore strict `stack127-content-revision` enforcement in `app/api/cache/refresh/route.ts`.
+4. Set `SITE_INDEXING=true` for production in Infisical **and** pass `SITE_INDEXING: "true"` in `.github/workflows/stack127-frontend-refresh.yml`, `.github/workflows/stack127-release-e2e.yml`, and `Dockerfile` (or flip `siteIndexing` default to `true` at cutover — without it every page outputs `noindex`).
+5. Audit OVH and homelab timers/services for any references to retired npm scripts (`keyboard-shortcuts:sync`, `keyboard-shortcuts:check`, `quality`, `stack127:marker-art`, `stack127:icons`, `stack127:content:export`, `predev`) or the old dev port `3333` (new dev port is `3440`).
+6. Open a PR from `redesign` to `main` so CI runs the full plain-HTML build and isolated Cloudflare preview, and verify the preview.
+7. Merge to `main` (triggers migrations, Docker build, OVH Dokploy deploy, Cloudflare static deploy, cache purge, and IndexNow).
+8. Smoke-test live production: pages from each family, `/sitemap.xml`, `/robots.txt`, `/api/health`, `/api/v1/ad-networks/*` + `/api/mcp`, user login + MCP connection, Umami + Pragnatics + opt-in GA receiving visits (GA4 Enhanced Measurement is already turned off for `G-ZJNG8SCGE1`), and the cache worker showing green on the automation dashboard.
+9. Clean up: remove the `com.ravitejaknts.stack127ui-dev` LaunchAgent on MacBook Pro and this `stack127UI` checkout once replaced, and ask Teja before updating any docs.
