@@ -572,3 +572,46 @@ test("Fix 6: GitHub 403 too-large-contributors does not trip rate-limit stop whe
   assert.equal(report.refreshed, 2);
   assert.equal(report.failed, 0);
 });
+
+test("Fix 7: refreshGithub halves a GraphQL batch on HTTP 502 HTML timeout instead of failing every repo", async (t) => {
+  const prev = process.env.GITHUB_TOKEN;
+  process.env.GITHUB_TOKEN = "test-token";
+  t.after(() => {
+    if (prev === undefined) delete process.env.GITHUB_TOKEN;
+    else process.env.GITHUB_TOKEN = prev;
+  });
+
+  let callCount = 0;
+  t.mock.method(globalThis, "fetch", async (_url, opts) => {
+    callCount += 1;
+    const body = JSON.parse(opts.body);
+    if (body.query.includes("repo1:")) {
+      return new Response("<html><body>502 Bad Gateway</body></html>", { status: 502 });
+    }
+    const match = body.query.match(/name:\s*"([^"]+)"/);
+    return Response.json({
+      data: { repo0: { nameWithOwner: `acme/${match[1]}`, stargazerCount: 42 } },
+    });
+  });
+
+  const client = {
+    async query(sql) {
+      if (sql.includes("from pg_attribute")) return { rows: [{ available: true, extended_telemetry: true, star_history_extra: true }] };
+      if (sql.includes("to_regclass('public.github_project_star_history')")) return { rows: [{ available: true }] };
+      if (sql.includes("with memberships as")) {
+        return {
+          rows: [
+            { slug: "one", source_code_url: "https://github.com/acme/one" },
+            { slug: "two", source_code_url: "https://github.com/acme/two" },
+          ],
+        };
+      }
+      return { rows: [{ id: "proj-1" }], rowCount: 1 };
+    },
+  };
+
+  const report = await refreshGithub(client, { "batch-size": 40 });
+  assert.equal(report.refreshed, 2);
+  assert.equal(report.failed, 0);
+  assert.ok(callCount >= 3, "should split the failed 2-repo batch into single-repo retries");
+});
