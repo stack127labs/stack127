@@ -1,0 +1,24 @@
+[Unit]
+Description=Refresh rolling GitHub 52-week commit activity, contributors, and catalog signals for self-host apps
+RequiresMountsFor=/srv/data
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/data/projects/stack127
+Environment=PATH=/home/teja/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=NODE_NO_WARNINGS=1
+# No EnvironmentFile on purpose: scripts read only database credentials from
+# .env.database and GITHUB_TOKEN from .env.repos.
+ExecStart=/usr/bin/node scripts/self-host-apps/refresh-github-activity.mjs --environment production --confirm stack127-production --apply --limit 850 --max-age-days 7 --concurrency 4 --max-runtime-minutes 25
+ExecStart=/usr/bin/node scripts/self-host-apps/refresh-catalog-signals.mjs --environment production --confirm stack127-production --apply
+UMask=0077
+# 75 means another run holds the advisory lock; that is not a failure.
+SuccessExitStatus=75
+TimeoutStartSec=40m
+TimeoutStopSec=120
+KillMode=control-group
+Nice=19
+CPUWeight=15
+MemoryMax=512M

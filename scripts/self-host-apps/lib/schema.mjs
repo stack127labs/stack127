@@ -19,6 +19,8 @@ export const enumValues = {
     "unknown",
   ],
   storage_profile: ["tiny", "low", "medium", "high", "depends", "unknown"],
+  gpu_support: ["none", "optional", "required", "unknown"],
+  auth_methods: ["oidc", "oauth2", "ldap", "saml", "2fa", "passkeys", "builtin", "proxy", "none"],
   confidence: ["high", "medium", "low", "unknown"],
 };
 
@@ -108,6 +110,9 @@ export const appColumnTypes = {
   storage_profile: "text",
   storage_min_gb: "numeric",
   persistent_storage: "boolean",
+  default_port: "text",
+  gpu_support: "text",
+  auth_methods: "text[]",
   resource_requirement_kind: "text",
   technical_facts_checked_at: "timestamptz",
   data_source_urls: "text[]",
@@ -128,6 +133,7 @@ export const appColumnTypes = {
 
 export const appColumns = Object.keys(appColumnTypes);
 export const appArrayColumns = new Set([
+  "auth_methods",
   "database_types",
   "deployment_methods",
   "github_topics",
@@ -188,6 +194,59 @@ export function sourceModelFromSpdx(value) {
     return "source_available";
   }
   return "open_source";
+}
+
+const validAuthMethods = new Set(enumValues.auth_methods);
+const validGpuSupport = new Set(enumValues.gpu_support);
+
+export function normalizeDefaultPort(value) {
+  if (value === null || value === undefined) return null;
+  const raw = String(value).trim();
+  if (!raw) return null;
+  const parts = raw
+    .split(/[\s,;/]+/)
+    .map((part) => part.replace(/^:+/, "").trim())
+    .filter((part) => /^\d{1,5}$/.test(part))
+    .map((part) => Number(part))
+    .filter((num) => Number.isInteger(num) && num >= 1 && num <= 65535);
+  const unique = [...new Set(parts)].slice(0, 3);
+  return unique.length ? unique.join(", ") : null;
+}
+
+export function normalizeGpuSupport(value) {
+  if (value === null || value === undefined) return null;
+  const normalized = String(value).trim().toLowerCase();
+  return validGpuSupport.has(normalized) ? normalized : null;
+}
+
+export function normalizeAuthMethods(values) {
+  const aliases = {
+    openid: "oidc",
+    "openid-connect": "oidc",
+    "openid connect": "oidc",
+    sso: "oidc",
+    oauth: "oauth2",
+    "oauth 2": "oauth2",
+    "oauth2.0": "oauth2",
+    ad: "ldap",
+    "active directory": "ldap",
+    mfa: "2fa",
+    totp: "2fa",
+    webauthn: "passkeys",
+    passkey: "passkeys",
+    "forward auth": "proxy",
+    "reverse proxy": "proxy",
+    "header auth": "proxy",
+    local: "builtin",
+    "built-in": "builtin",
+  };
+  const out = [];
+  for (const item of normalizeArray(values)) {
+    const key = String(item).trim().toLowerCase();
+    const mapped = aliases[key] ?? key;
+    if (validAuthMethods.has(mapped) && !out.includes(mapped)) out.push(mapped);
+  }
+  return out;
 }
 
 export function normalizeRecord(input) {
@@ -284,6 +343,9 @@ export function normalizeRecord(input) {
     storage_profile: input.storage_profile ?? "unknown",
     storage_min_gb: input.storage_min_gb ?? resources.storage_min_gb ?? null,
     persistent_storage: input.persistent_storage ?? resources.persistent_storage ?? null,
+    default_port: normalizeDefaultPort(input.default_port ?? deployment.default_port),
+    gpu_support: normalizeGpuSupport(input.gpu_support ?? deployment.gpu_support),
+    auth_methods: normalizeAuthMethods(input.auth_methods ?? deployment.auth_methods),
     resource_requirement_kind: input.resource_requirement_kind ?? resources.requirement_kind ?? "unknown",
     technical_facts_checked_at: input.technical_facts_checked_at ?? null,
     data_source_urls: normalizeArray(input.data_source_urls ?? input.source_urls ?? [sourceCodeUrl, input.website_url ?? links.website_url, input.docs_url ?? links.docs_url, input.install_docs_url ?? links.install_docs_url]),
@@ -359,6 +421,9 @@ export function validateRecord(input, { draft = false } = {}) {
   validateEnum(record.maintenance_status, "maintenance_status", enumValues.maintenance_status, errors);
   validateEnum(record.docker_support, "docker_support", enumValues.docker_support, errors);
   validateEnum(record.storage_profile, "storage_profile", enumValues.storage_profile, errors);
+  if (record.gpu_support !== null) {
+    validateEnum(record.gpu_support, "gpu_support", enumValues.gpu_support, errors);
+  }
   validateEnum(record.summary_confidence, "summary_confidence", enumValues.confidence, errors);
 
   for (const field of [

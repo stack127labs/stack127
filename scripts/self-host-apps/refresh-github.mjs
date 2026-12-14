@@ -45,6 +45,38 @@ function latestReleaseFrom(repository) {
   };
 }
 
+export function recentReleasesFrom(repository) {
+  const nodes = repository?.releases?.nodes;
+  if (!Array.isArray(nodes)) return null;
+  return nodes
+    .filter((node) => node && !node.isDraft && typeof node.tagName === "string" && node.tagName.trim())
+    .slice(0, 10)
+    .map((node) => ({
+      tag: node.tagName.trim(),
+      name: typeof node.name === "string" && node.name.trim() ? node.name.trim() : node.tagName.trim(),
+      published_at: node.publishedAt ?? node.createdAt ?? null,
+      url: typeof node.url === "string" && /^https?:\/\//i.test(node.url) ? node.url : null,
+      is_prerelease: Boolean(node.isPrerelease),
+    }));
+}
+
+export function fundingLinksFrom(repository) {
+  const links = repository?.fundingLinks;
+  if (!Array.isArray(links)) return null;
+  const seen = new Set();
+  const result = [];
+  for (const link of links) {
+    const url = typeof link?.url === "string" ? link.url.trim() : "";
+    if (!/^https?:\/\//i.test(url) || seen.has(url)) continue;
+    seen.add(url);
+    result.push({
+      platform: typeof link.platform === "string" && link.platform.trim() ? link.platform.trim().toLowerCase() : "custom",
+      url,
+    });
+  }
+  return result;
+}
+
 function lastCommitFrom(repository) {
   const target = repository?.defaultBranchRef?.target;
   return target?.committedDate ?? null;
@@ -90,6 +122,16 @@ function repositoryQuery(rows) {
           issues(states: OPEN) {
             totalCount
           }
+          issuesClosed: issues(states: CLOSED) {
+            totalCount
+          }
+          prsMerged: pullRequests(states: MERGED) {
+            totalCount
+          }
+          fundingLinks {
+            platform
+            url
+          }
           primaryLanguage {
             name
           }
@@ -122,6 +164,17 @@ function repositoryQuery(rows) {
           latestRelease {
             tagName
             publishedAt
+          }
+          releases(first: 10, orderBy: {field: CREATED_AT, direction: DESC}) {
+            nodes {
+              tagName
+              name
+              publishedAt
+              createdAt
+              url
+              isPrerelease
+              isDraft
+            }
           }
           defaultBranchRef {
             name
@@ -174,15 +227,36 @@ export async function githubGraphql(query) {
   }
 }
 
-export async function hasRefreshAttemptColumns(client) {
+export async function detectGithubSchema(client) {
   const result = await client.query(`
-    select count(*) = 2 as available
+    select
+      count(*) filter (
+        where attrelid = 'public.github_projects'::regclass
+          and attname in ('last_attempt_at', 'consecutive_failures')
+      ) = 2 as available,
+      count(*) filter (
+        where attrelid = 'public.github_projects'::regclass
+          and attname in ('recent_releases', 'closed_issues_count', 'merged_prs_count', 'funding_links')
+      ) = 4 as extended_telemetry,
+      count(*) filter (
+        where attrelid = to_regclass('public.github_project_star_history')
+          and attname in ('forks', 'open_issues', 'watchers')
+      ) = 3 as star_history_extra
     from pg_attribute
-    where attrelid = 'public.github_projects'::regclass
-      and attname in ('last_attempt_at', 'consecutive_failures')
+    where attrelid in ('public.github_projects'::regclass, to_regclass('public.github_project_star_history'))
       and not attisdropped
   `);
-  return result.rows[0].available;
+  const row = result.rows[0] ?? {};
+  return {
+    retryMetadataAvailable: row.available === true,
+    extendedTelemetryAvailable: row.extended_telemetry === true,
+    starHistoryExtraAvailable: row.star_history_extra === true,
+  };
+}
+
+export async function hasRefreshAttemptColumns(client) {
+  const schema = await detectGithubSchema(client);
+  return schema.retryMetadataAvailable;
 }
 
 export async function hasStarHistoryTable(client) {
@@ -275,7 +349,16 @@ export async function rowsToRefresh(client, args, retryMetadataAvailable = true)
   return result.rows;
 }
 
-export async function writeRepositoryFacts(client, row, repository, checkedAt, dryRun, retryMetadataAvailable = true, starHistoryAvailable = false) {
+export async function writeRepositoryFacts(
+  client,
+  row,
+  repository,
+  checkedAt,
+  dryRun,
+  retryMetadataAvailable = true,
+  starHistoryAvailable = false,
+  { extendedTelemetryAvailable = false, starHistoryExtraAvailable = false } = {},
+) {
   if (!repository) throw new Error("repository not found or inaccessible");
 
   const owner = String(row.github_owner ?? "").trim().toLowerCase();
@@ -283,6 +366,8 @@ export async function writeRepositoryFacts(client, row, repository, checkedAt, d
   if (!owner || !repo) throw new Error("GitHub owner and repository are required");
 
   const release = latestReleaseFrom(repository);
+  const recentReleases = recentReleasesFrom(repository);
+  const fundingLinks = fundingLinksFrom(repository);
   const lastCommitAt = lastCommitFrom(repository);
   const license =
     repository.licenseInfo?.spdxId && repository.licenseInfo.spdxId !== "NOASSERTION"
@@ -297,6 +382,7 @@ export async function writeRepositoryFacts(client, row, repository, checkedAt, d
     .map((node) => node?.topic?.name)
     .filter(Boolean);
 
+  const nonNegInt = (value) => (Number.isInteger(value) && value >= 0 ? value : null);
   const facts = {
     owner,
     repo,
@@ -308,6 +394,10 @@ export async function writeRepositoryFacts(client, row, repository, checkedAt, d
     forks: repository.forkCount ?? null,
     watchers: repository.watchers?.totalCount ?? null,
     open_issues: repository.issues?.totalCount ?? null,
+    closed_issues_count: nonNegInt(repository.issuesClosed?.totalCount),
+    merged_prs_count: nonNegInt(repository.prsMerged?.totalCount),
+    recent_releases: recentReleases,
+    funding_links: fundingLinks,
     primary_language: repository.primaryLanguage?.name ?? null,
     languages,
     topics,
@@ -345,18 +435,69 @@ export async function writeRepositoryFacts(client, row, repository, checkedAt, d
   if (!dryRun) {
     await client.query('begin');
     try {
+      const insertColumns = [
+        "owner", "repo", "full_name", "repository_url", "repo_id", "node_id", "owner_type",
+        "stars", "forks", "watchers", "open_issues", "primary_language", "languages", "topics",
+        "created_at", "updated_at", "pushed_at", "default_branch", "repo_size_kb", "archived",
+        "disabled", "is_fork", "is_template", "latest_release", "latest_release_at",
+        "last_commit_at", "license_spdx_id", "checked_at", "source_url",
+        ...(retryMetadataAvailable ? ["last_attempt_at", "consecutive_failures"] : []),
+        ...(extendedTelemetryAvailable ? ["recent_releases", "closed_issues_count", "merged_prs_count", "funding_links"] : []),
+      ];
+      const baseValues = [
+        facts.owner,
+        facts.repo,
+        facts.full_name,
+        facts.repository_url,
+        facts.repo_id,
+        facts.node_id,
+        facts.owner_type,
+        facts.stars,
+        facts.forks,
+        facts.watchers,
+        facts.open_issues,
+        facts.primary_language,
+        JSON.stringify(facts.languages),
+        facts.topics,
+        facts.created_at,
+        facts.updated_at,
+        facts.pushed_at,
+        facts.default_branch,
+        facts.repo_size_kb,
+        facts.archived,
+        facts.disabled,
+        facts.is_fork,
+        facts.is_template,
+        facts.latest_release,
+        facts.latest_release_at,
+        facts.last_commit_at,
+        facts.license,
+        facts.checked_at,
+        facts.repository_url,
+      ];
+      const valueExpressions = [
+        "$1", "$2", "$3", "$4", "$5", "$6", "$7", "$8", "$9", "$10", "$11", "$12", "$13::jsonb",
+        "$14::text[]", "$15", "$16", "$17", "$18", "$19", "$20", "$21", "$22", "$23", "$24",
+        "$25", "$26", "$27", "$28", "$29",
+        ...(retryMetadataAvailable ? ["$28", "0"] : []),
+      ];
+      const params = [...baseValues];
+      if (extendedTelemetryAvailable) {
+        const start = params.length + 1;
+        valueExpressions.push(`$${start}::jsonb`, `$${start + 1}`, `$${start + 2}`, `$${start + 3}::jsonb`);
+        params.push(
+          facts.recent_releases === null ? null : JSON.stringify(facts.recent_releases),
+          facts.closed_issues_count,
+          facts.merged_prs_count,
+          facts.funding_links === null ? null : JSON.stringify(facts.funding_links),
+        );
+      }
       const projectResult = await client.query(
         `
           insert into public.github_projects as stored (
-            owner, repo, full_name, repository_url, repo_id, node_id, owner_type,
-            stars, forks, watchers, open_issues, primary_language, languages, topics,
-            created_at, updated_at, pushed_at, default_branch, repo_size_kb, archived,
-            disabled, is_fork, is_template, latest_release, latest_release_at,
-            last_commit_at, license_spdx_id, checked_at, source_url${retryMetadataAvailable ? ", last_attempt_at, consecutive_failures" : ""}
+            ${insertColumns.join(", ")}
           ) values (
-            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb,
-            $14::text[], $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
-            $25, $26, $27, $28, $29${retryMetadataAvailable ? ", $28, 0" : ""}
+            ${valueExpressions.join(", ")}
           )
           on conflict (owner, repo) do update set
             full_name = excluded.full_name,
@@ -386,55 +527,59 @@ export async function writeRepositoryFacts(client, row, repository, checkedAt, d
             license_spdx_id = excluded.license_spdx_id,
             checked_at = case when ${repositoryChanged} then excluded.checked_at else stored.checked_at end,
             ${retryMetadataAvailable ? "last_attempt_at = excluded.last_attempt_at, consecutive_failures = 0," : ""}
+            ${extendedTelemetryAvailable ? `
+              recent_releases = coalesce(excluded.recent_releases, stored.recent_releases),
+              closed_issues_count = coalesce(excluded.closed_issues_count, stored.closed_issues_count),
+              merged_prs_count = coalesce(excluded.merged_prs_count, stored.merged_prs_count),
+              funding_links = coalesce(excluded.funding_links, stored.funding_links),` : ""}
             source_url = excluded.source_url,
             row_updated_at = now()
           returning id
         `,
-        [
-          facts.owner,
-          facts.repo,
-          facts.full_name,
-          facts.repository_url,
-          facts.repo_id,
-          facts.node_id,
-          facts.owner_type,
-          facts.stars,
-          facts.forks,
-          facts.watchers,
-          facts.open_issues,
-          facts.primary_language,
-          JSON.stringify(facts.languages),
-          facts.topics,
-          facts.created_at,
-          facts.updated_at,
-          facts.pushed_at,
-          facts.default_branch,
-          facts.repo_size_kb,
-          facts.archived,
-          facts.disabled,
-          facts.is_fork,
-          facts.is_template,
-          facts.latest_release,
-          facts.latest_release_at,
-          facts.last_commit_at,
-          facts.license,
-          facts.checked_at,
-          facts.repository_url,
-        ],
+        params,
       );
       // One row per project per UTC day; a later refresh that day keeps the latest count.
       if (starHistoryAvailable && Number.isInteger(facts.stars) && facts.stars >= 0) {
-        await client.query(
-          `
-            insert into public.github_project_star_history (github_project_id, recorded_on, stars, recorded_at)
-            values ($1, ($2::timestamptz at time zone 'UTC')::date, $3, $2::timestamptz)
-            on conflict (github_project_id, recorded_on) do update set
-              stars = excluded.stars,
-              recorded_at = excluded.recorded_at
-            where github_project_star_history.stars is distinct from excluded.stars
-          `,
-          [projectResult.rows[0].id, facts.checked_at, facts.stars],
-        );
+        if (starHistoryExtraAvailable) {
+          await client.query(
+            `
+              insert into public.github_project_star_history as hist (
+                github_project_id, recorded_on, stars, forks, open_issues, watchers, recorded_at
+              )
+              values ($1, ($2::timestamptz at time zone 'UTC')::date, $3, $4, $5, $6, $2::timestamptz)
+              on conflict (github_project_id, recorded_on) do update set
+                stars = excluded.stars,
+                forks = coalesce(excluded.forks, hist.forks),
+                open_issues = coalesce(excluded.open_issues, hist.open_issues),
+                watchers = coalesce(excluded.watchers, hist.watchers),
+                recorded_at = excluded.recorded_at
+              where hist.stars is distinct from excluded.stars
+                 or (excluded.forks is not null and hist.forks is distinct from excluded.forks)
+                 or (excluded.open_issues is not null and hist.open_issues is distinct from excluded.open_issues)
+                 or (excluded.watchers is not null and hist.watchers is distinct from excluded.watchers)
+            `,
+            [
+              projectResult.rows[0].id,
+              facts.checked_at,
+              facts.stars,
+              nonNegInt(facts.forks),
+              nonNegInt(facts.open_issues),
+              nonNegInt(facts.watchers),
+            ],
+          );
+        } else {
+          await client.query(
+            `
+              insert into public.github_project_star_history (github_project_id, recorded_on, stars, recorded_at)
+              values ($1, ($2::timestamptz at time zone 'UTC')::date, $3, $2::timestamptz)
+              on conflict (github_project_id, recorded_on) do update set
+                stars = excluded.stars,
+                recorded_at = excluded.recorded_at
+              where github_project_star_history.stars is distinct from excluded.stars
+            `,
+            [projectResult.rows[0].id, facts.checked_at, facts.stars],
+          );
+        }
       }
       await refreshApps(client, `with ${starRecipientCtes} select app.*, ${starRecipientColumn}, project.id as project_id
         from public.self_host_apps app join public.github_projects project
@@ -504,8 +649,8 @@ export async function refreshGithub(client, args) {
   const checkedAt = new Date().toISOString();
 
   // Actions can pick up main before the independently deployed migration lands.
-  // Detect once per run and keep the old writer/queue usable until both columns exist.
-  const retryMetadataAvailable = await hasRefreshAttemptColumns(client);
+  // Detect once per run and keep the old writer/queue usable until columns exist.
+  const { retryMetadataAvailable, extendedTelemetryAvailable, starHistoryExtraAvailable } = await detectGithubSchema(client);
   if (!retryMetadataAvailable) console.warn("GitHub retry metadata unavailable (migration pending); using checked_at ordering and skipping failed-attempt writes.");
   // Same staged-migration guard for the star history table.
   const starHistoryAvailable = await hasStarHistoryTable(client);
@@ -554,7 +699,16 @@ export async function refreshGithub(client, args) {
         const repository = payload.data[alias];
         const errors = payload.errors?.filter((error) => error.path?.[0] === alias);
         if (errors?.length) throw new Error(errors.map((error) => error.message).join("; "));
-        await writeRepositoryFacts(client, row, repository, checkedAt, Boolean(args["dry-run"]), retryMetadataAvailable, starHistoryAvailable);
+        await writeRepositoryFacts(
+          client,
+          row,
+          repository,
+          checkedAt,
+          Boolean(args["dry-run"]),
+          retryMetadataAvailable,
+          starHistoryAvailable,
+          { extendedTelemetryAvailable, starHistoryExtraAvailable },
+        );
         refreshed += 1;
         console.log(`Refreshed GitHub facts: ${row.slug}`);
       } catch (error) {
@@ -565,8 +719,27 @@ export async function refreshGithub(client, args) {
 
   if (args["dry-run"]) console.log("Dry run OK. No GitHub facts committed.");
   console.log(`GitHub refresh complete: ${refreshed} refreshed, ${failures.length} failed.`);
-  jobSummary("GitHub facts", { Selected: rows.length, Refreshed: refreshed, Failed: failures.length, "Allowed failure percentage": 20, "Dry run": Boolean(args["dry-run"]), "Retry metadata available": retryMetadataAvailable, "Star history available": starHistoryAvailable }, failures);
-  return { selected: rows.length, refreshed, failed: failures.length, failures, retryMetadataAvailable, starHistoryAvailable };
+  jobSummary("GitHub facts", {
+    Selected: rows.length,
+    Refreshed: refreshed,
+    Failed: failures.length,
+    "Allowed failure percentage": 20,
+    "Dry run": Boolean(args["dry-run"]),
+    "Retry metadata available": retryMetadataAvailable,
+    "Star history available": starHistoryAvailable,
+    "Extended telemetry available": extendedTelemetryAvailable,
+    "Star history extra columns": starHistoryExtraAvailable,
+  }, failures);
+  return {
+    selected: rows.length,
+    refreshed,
+    failed: failures.length,
+    failures,
+    retryMetadataAvailable,
+    starHistoryAvailable,
+    extendedTelemetryAvailable,
+    starHistoryExtraAvailable,
+  };
 }
 
 import { databaseOptions } from "./lib/environment.mjs";
