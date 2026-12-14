@@ -4,7 +4,7 @@ import { changedColumns } from '../stack127/database/sync-records.mjs';
 import { parseArgs } from "./lib/args.mjs";
 import { getSelfHostAppCategory } from "./lib/categories.mjs";
 import { withClient } from "./lib/db.mjs";
-import { normalizeRecord, appColumns, appSqlValue, readJson, validateRecord } from "./lib/schema.mjs";
+import { normalizeRecord, resolveAppColumns, appSqlValue, readJson, validateRecord } from "./lib/schema.mjs";
 
 const preserveOnNullColumns = new Set([
   "github_owner",
@@ -128,8 +128,9 @@ async function main() {
     await client.query("begin");
     await ensureCategories(client, record.categories);
 
-    const values = appColumns.map((column) => record[column]);
-    const updates = appColumns
+    const columns = await resolveAppColumns(client);
+    const values = columns.map((column) => record[column]);
+    const updates = columns
       .filter((column) => column !== "slug")
       .map((column) => {
         if (preserveOnNullColumns.has(column)) {
@@ -141,12 +142,12 @@ async function main() {
 
     const result = await client.query(
       `
-        insert into public.self_host_apps (${appColumns.join(", ")})
-        values (${appColumns.map(appSqlValue).join(", ")})
+        insert into public.self_host_apps (${columns.join(", ")})
+        values (${columns.map(appSqlValue).join(", ")})
         on conflict (slug) do update set
           ${updates},
           updated_at = now()
-        where ${changedColumns('self_host_apps',appColumns,{preserveOnNull:preserveOnNullColumns,exclude:['slug']})}
+        where ${changedColumns('self_host_apps',columns,{preserveOnNull:preserveOnNullColumns,exclude:['slug']})}
         returning id
       `,
       values,

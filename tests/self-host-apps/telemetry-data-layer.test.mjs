@@ -4,9 +4,11 @@ import { readFile } from "node:fs/promises";
 import { recentReleasesFrom, fundingLinksFrom, refreshGithub } from "../../scripts/self-host-apps/refresh-github.mjs";
 import { refreshSourceHost } from "../../scripts/self-host-apps/refresh-source-host.mjs";
 import { parseDockerTarget, sortArches, fetchDockerRegistryFacts } from "../../scripts/self-host-apps/lib/docker-registry.mjs";
-import { dockerRefreshFailed, writeDockerFacts } from "../../scripts/self-host-apps/refresh-docker-registry.mjs";
-import { normalizeCommitActivity, parseContributorsCount, fetchRepoActivity } from "../../scripts/self-host-apps/refresh-github-activity.mjs";
-import { cleanVersion, isBehindUpstream, parseYunoHostCatalog } from "../../scripts/self-host-apps/refresh-catalog-signals.mjs";
+import { refreshDockerRegistry, dockerRefreshFailed, writeDockerFacts } from "../../scripts/self-host-apps/refresh-docker-registry.mjs";
+import { normalizeCommitActivity, parseContributorsCount, fetchRepoActivity, refreshGithubActivity } from "../../scripts/self-host-apps/refresh-github-activity.mjs";
+import { cleanVersion, isBehindUpstream, parseYunoHostCatalog, refreshCatalogSignals } from "../../scripts/self-host-apps/refresh-catalog-signals.mjs";
+import { upsertApp } from "../../scripts/self-host-apps/apply-candidate-review.mjs";
+import { readBoundedJson, readBoundedText } from "../../scripts/self-host-apps/lib/bounded-http.mjs";
 import {
   parsePortFromUnraidWebUi,
   parsePortFromUmbrelManifest,
@@ -294,4 +296,165 @@ test("monitoring.json registers both new self-host telemetry homelab runners", a
   const keys = new Set(monitoring.automations.map((item) => item.key));
   assert.ok(keys.has("homelab/stack127-self-host-docker"));
   assert.ok(keys.has("homelab/stack127-self-host-activity"));
+});
+
+test("Fix 1: upsertApp omits staged homelab spec columns before migration and includes them after", async () => {
+  const baseRecord = validateRecord({
+    slug: "pre-mig-app",
+    name: "Pre Mig App",
+    summary: "Tracks personal invoices and recurring bills from one lightweight web interface.",
+    categories: ["finance-budgeting"],
+    source_model: "open_source",
+    self_hosting_status: "self_hostable",
+    default_port: "8080",
+    gpu_support: "none",
+    auth_methods: ["oidc"],
+  }).record;
+
+  let preSql = "";
+  const preClient = {
+    async query(sql) {
+      if (sql.includes("from pg_attribute")) return { rows: [] };
+      if (sql.includes("select id from public.self_host_apps")) return { rows: [] };
+      if (sql.includes("insert into public.self_host_apps")) { preSql = sql; return { rows: [{ id: "id-pre" }] }; }
+      return { rows: [] };
+    },
+  };
+  await upsertApp(preClient, baseRecord, null, false);
+  assert.ok(!preSql.includes("default_port"), "pre-migration INSERT must omit default_port");
+  assert.ok(!preSql.includes("gpu_support"), "pre-migration INSERT must omit gpu_support");
+  assert.ok(!preSql.includes("auth_methods"), "pre-migration INSERT must omit auth_methods");
+
+  let postSql = "";
+  const postClient = {
+    async query(sql) {
+      if (sql.includes("from pg_attribute")) return { rows: [{ attname: "default_port" }, { attname: "gpu_support" }, { attname: "auth_methods" }] };
+      if (sql.includes("select id from public.self_host_apps")) return { rows: [] };
+      if (sql.includes("insert into public.self_host_apps")) { postSql = sql; return { rows: [{ id: "id-post" }] }; }
+      return { rows: [] };
+    },
+  };
+  await upsertApp(postClient, baseRecord, null, false);
+  assert.ok(postSql.includes("default_port"));
+  assert.ok(postSql.includes("gpu_support"));
+  assert.ok(postSql.includes("auth_methods"));
+});
+
+test("Fix 2: refreshGithubActivity stops before the next chunk after a 429 rate-limit response", async () => {
+  const repos = Array.from({ length: 8 }, (_, i) => ({ id: `gp-${i}`, owner: "acme", repo: `app-${i}`, stars: 100 - i }));
+  let requests = 0;
+  const fakeClient = {
+    async query(sql) {
+      if (sql.includes("from pg_attribute")) return { rows: [{ available: true }] };
+      if (sql.includes("from public.github_projects gp")) return { rows: repos };
+      return { rows: [], rowCount: 1 };
+    },
+  };
+  const report = await refreshGithubActivity(fakeClient, { concurrency: 2, apply: true }, {
+    token: "test-token",
+    fetchImpl: async () => {
+      requests += 1;
+      return new Response("{}", { status: 429, headers: { "x-ratelimit-remaining": "0" } });
+    },
+  });
+  assert.equal(requests, 2, "must stop after the first concurrency-2 chunk on HTTP 429");
+  assert.equal(report.stopped_for_rate_limit, true);
+  assert.equal(report.rate_limit_remaining, 0);
+});
+
+test("Fix 3: refreshCatalogSignals reads CasaOS payload.metadata.version from staged candidates and catalog_sources", async () => {
+  let stagedSql = "";
+  let updatedVersions = null;
+  const fakeClient = {
+    async query(sql, params) {
+      if (sql.includes("from pg_attribute")) return { rows: [{ app_columns: true, daily_metrics: true }] };
+      if (sql.includes("from public.self_host_app_candidates")) {
+        stagedSql = sql;
+        return { rows: [{ app_id: "app-casa", source: "casaos_apps", version: "2.0.0", updated_at: "2026-12-10T00:00:00Z" }] };
+      }
+      if (sql.includes("from public.self_host_apps app")) {
+        return {
+          rows: [
+            {
+              id: "app-casa",
+              slug: "casa-sample",
+              docker_image: null,
+              upstream_release: "v2.1.0",
+              unraid_downloads: null,
+              catalog_versions: null,
+              catalog_sources: [],
+              docker_images: [],
+              truenas_scale_urls: [],
+              yunohost_urls: [],
+            },
+            {
+              id: "app-casa-src",
+              slug: "casa-source",
+              docker_image: null,
+              upstream_release: "v2.0.0",
+              unraid_downloads: null,
+              catalog_versions: null,
+              catalog_sources: [{ source: "casaos_apps", payload: { metadata: { version: "2.0.0" } } }],
+              docker_images: [],
+              truenas_scale_urls: [],
+              yunohost_urls: [],
+            },
+          ],
+        };
+      }
+      if (sql.includes("update public.self_host_apps")) {
+        updatedVersions = updatedVersions ?? {};
+        updatedVersions[params[0]] = JSON.parse(params[2]);
+      }
+      return { rows: [], rowCount: 1 };
+    },
+  };
+  await refreshCatalogSignals(fakeClient, { apply: true }, {
+    fetchImpl: async (url) => {
+      if (String(url).includes("applicationFeed")) return Response.json({ applist: [] });
+      if (String(url).includes("truenas")) return Response.json({});
+      return Response.json({ apps: {} });
+    },
+  });
+  assert.ok(stagedSql.includes("payload->'metadata'->>'version'"));
+  assert.equal(updatedVersions["app-casa"].casaos_apps.version, "2.0.0");
+  assert.equal(updatedVersions["app-casa"].casaos_apps.behind_upstream, true);
+  assert.equal(updatedVersions["app-casa-src"].casaos_apps.version, "2.0.0");
+  assert.equal(updatedVersions["app-casa-src"].casaos_apps.behind_upstream, false);
+});
+
+test("Fix 4: writeDockerFacts uses a 25-35d baseline window and clears stale 30d gain when absent", async () => {
+  let baselineSql = "";
+  let updateSql = "";
+  let updateParams = null;
+  const fakeClient = {
+    async query(sql, params) {
+      if (sql.includes("select docker_pulls")) { baselineSql = sql; return { rows: [] }; }
+      if (sql.includes("update public.self_host_apps")) { updateSql = sql; updateParams = params; }
+      return { rows: [], rowCount: 1 };
+    },
+  };
+  await writeDockerFacts(fakeClient, { id: "app-stale" }, {
+    docker_registry: "docker_hub",
+    docker_pull_count: 5000,
+    docker_star_count: 10,
+    docker_arches: ["amd64"],
+    docker_image_size_mb: 50,
+    docker_image_updated_at: null,
+  }, "2026-12-14T04:00:00Z", false);
+  assert.ok(baselineSql.includes("interval '35 days'"));
+  assert.ok(baselineSql.includes("interval '25 days'"));
+  assert.ok(updateSql.includes("case when $3 is not null then $4 else docker_pull_gain_30d end"));
+  assert.equal(updateParams[3], null);
+});
+
+test("Fix 5: bounded HTTP readers reject responses exceeding byte limits", async () => {
+  const bigHeaderResp = new Response("{}", { headers: { "content-length": "9999" } });
+  await assert.rejects(() => readBoundedJson(bigHeaderResp, 100), /exceeded limit/);
+
+  const streamResp = new Response("a".repeat(250));
+  await assert.rejects(() => readBoundedText(streamResp, 100), /exceeded limit/);
+
+  const okResp = new Response(JSON.stringify({ ok: true }));
+  assert.deepEqual(await readBoundedJson(okResp, 100), { ok: true });
 });

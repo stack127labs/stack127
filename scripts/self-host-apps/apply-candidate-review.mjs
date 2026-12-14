@@ -7,7 +7,7 @@ import { getSelfHostAppCategory } from "./lib/categories.mjs";
 import { withClient } from "./lib/db.mjs";
 import {
   normalizeRecord,
-  appColumns,
+  resolveAppColumns,
   appSqlValue,
   readJson,
   validateRecord,
@@ -113,8 +113,9 @@ export async function upsertApp(client, record, expectedAppId, dryRun = false) {
 
   if (dryRun) return existing.rows[0]?.id ?? null;
 
-  const values = appColumns.map((column) => record[column]);
-  const updates = appColumns
+  const columns = await resolveAppColumns(client);
+  const values = columns.map((column) => record[column]);
+  const updates = columns
     .filter((column) => column !== "slug")
     .map((column) => column === "github_project_id"
       ? `${column} = coalesce(excluded.${column}, self_host_apps.${column})`
@@ -122,12 +123,12 @@ export async function upsertApp(client, record, expectedAppId, dryRun = false) {
     .join(",\n          ");
   const result = await client.query(
     `
-      insert into public.self_host_apps (${appColumns.join(", ")})
-      values (${appColumns.map(appSqlValue).join(", ")})
+      insert into public.self_host_apps (${columns.join(", ")})
+      values (${columns.map(appSqlValue).join(", ")})
       on conflict (slug) do update set
         ${updates},
         updated_at = now()
-      where ${changedColumns('self_host_apps',appColumns,{preserveOnNull:new Set(['github_project_id']),exclude:['slug']})}
+      where ${changedColumns('self_host_apps',columns,{preserveOnNull:new Set(['github_project_id']),exclude:['slug']})}
       returning id
     `,
     values,

@@ -8,9 +8,12 @@ import { parseArgs } from "./lib/args.mjs";
 import { withClient } from "./lib/db.mjs";
 import { databaseOptions } from "./lib/environment.mjs";
 import { jobSummary } from "./lib/job-summary.mjs";
+import { readBoundedJson } from "./lib/bounded-http.mjs";
 
 const LOCK_KEY_A = 1272026;
 const LOCK_KEY_B = 4003;
+const MAX_FEED_BYTES = 64 * 1024 * 1024;
+const MAX_CATALOG_JSON_BYTES = 16 * 1024 * 1024;
 
 const UNRAID_FEED_URLS = [
   "https://ca.unraid.net/assets/feed/applicationFeed-small.json",
@@ -109,7 +112,7 @@ async function fetchUnraidFeed(fetchImpl) {
         signal: AbortSignal.timeout(45_000),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status} from ${url}`);
-      const json = await response.json();
+      const json = await readBoundedJson(response, MAX_FEED_BYTES);
       if (Array.isArray(json?.applist)) return json.applist;
     } catch (error) {
       lastError = error;
@@ -124,7 +127,7 @@ async function fetchTrueNasCatalog(fetchImpl) {
     signal: AbortSignal.timeout(45_000),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status} from TrueNAS catalog`);
-  return response.json();
+  return readBoundedJson(response, MAX_CATALOG_JSON_BYTES);
 }
 
 async function fetchYunoHostVersions(fetchImpl) {
@@ -133,7 +136,7 @@ async function fetchYunoHostVersions(fetchImpl) {
     signal: AbortSignal.timeout(45_000),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status} from YunoHost apps.json`);
-  return parseYunoHostCatalog(await response.json());
+  return parseYunoHostCatalog(await readBoundedJson(response, MAX_CATALOG_JSON_BYTES));
 }
 
 export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } = {}) {
@@ -178,12 +181,12 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
   // Also grab latest staged Umbrel/CasaOS versions from self_host_app_candidates if present.
   const stagedCand = await client.query(`
     select coalesce(enriched_app_id, duplicate_app_id) as app_id, source,
-      coalesce(payload->>'version', payload->'app'->>'version') as version,
+      coalesce(payload->>'version', payload->'app'->>'version', payload->'metadata'->>'version') as version,
       updated_at
     from public.self_host_app_candidates
     where coalesce(enriched_app_id, duplicate_app_id) is not null
       and source in ('umbrel_apps', 'casaos_apps', 'truenas_apps', 'yunohost_apps')
-      and coalesce(payload->>'version', payload->'app'->>'version') is not null
+      and coalesce(payload->>'version', payload->'app'->>'version', payload->'metadata'->>'version') is not null
     order by updated_at desc
   `);
   const stagedVersionsByApp = new Map();
@@ -265,6 +268,16 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
           const version = cleanVersion(source.payload.version);
           if (version) {
             versions.umbrel_apps = {
+              version,
+              updated_at: null,
+              behind_upstream: isBehindUpstream(version, app.upstream_release),
+            };
+          }
+        }
+        if (source?.source === "casaos_apps") {
+          const version = cleanVersion(source.payload?.metadata?.version ?? source.payload?.version);
+          if (version) {
+            versions.casaos_apps = {
               version,
               updated_at: null,
               behind_upstream: isBehindUpstream(version, app.upstream_release),

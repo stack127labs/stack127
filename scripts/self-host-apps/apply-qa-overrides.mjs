@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { parseArgs, numberArg } from "./lib/args.mjs";
 import { withClient } from "./lib/db.mjs";
 import { databaseOptions } from "./lib/environment.mjs";
-import { appColumns, appColumnTypes, validateRecord } from "./lib/schema.mjs";
+import { appColumns, appColumnTypes, resolveAppColumns, validateRecord } from "./lib/schema.mjs";
 import { guardPartialCorrection, guardInstallCorrection, mergeReviewedInstallOptions } from "./lib/reviewed-corrections.mjs";
 import { installMethods, installOptionsToRow } from "./lib/streamlined-storage.mjs";
 import { changedColumns } from '../stack127/database/sync-records.mjs';
@@ -84,7 +84,8 @@ async function recordDataSources(client, appId, record, currentRow, factsChanged
 async function applyRecord(client, record, dryRun) {
   if (!record.slug) throw new Error("record.slug is required");
 
-  let columns = editableColumns.filter((column) => Object.hasOwn(record, column));
+  const availableColumns = new Set(await resolveAppColumns(client));
+  let columns = editableColumns.filter((column) => Object.hasOwn(record, column) && availableColumns.has(column));
   if (columns.length === 0 && !(record.sources?.length || record.data_source_urls?.length)) {
     console.log(`Skipped ${record.slug}: no fields to update`);
     return;

@@ -118,15 +118,18 @@ export async function writeDockerFacts(client, row, facts, checkedAt, dryRun) {
         `,
         [row.id, checkedAt, facts.docker_pull_count, facts.docker_star_count],
       );
+      // True 30-day window: pick the daily snapshot closest to (today - 30 days)
+      // within [today - 35d, today - 25d]. Never substitute a 1-day delta or retain
+      // stale growth once a valid 30-day baseline is absent.
       const baseline = await client.query(
         `
           select docker_pulls
           from public.self_host_app_daily_metrics
           where app_id = $1
             and docker_pulls is not null
-            and recorded_on < ($2::timestamptz at time zone 'UTC')::date
-            and recorded_on >= (($2::timestamptz at time zone 'UTC')::date - interval '31 days')::date
-          order by recorded_on asc
+            and recorded_on between (($2::timestamptz at time zone 'UTC')::date - interval '35 days')::date
+                                and (($2::timestamptz at time zone 'UTC')::date - interval '25 days')::date
+          order by abs(recorded_on - (($2::timestamptz at time zone 'UTC')::date - 30)) asc, recorded_on desc
           limit 1
         `,
         [row.id, checkedAt],
@@ -143,7 +146,7 @@ export async function writeDockerFacts(client, row, facts, checkedAt, dryRun) {
         set
           docker_registry = $2,
           docker_pull_count = coalesce($3, docker_pull_count),
-          docker_pull_gain_30d = coalesce($4, docker_pull_gain_30d),
+          docker_pull_gain_30d = case when $3 is not null then $4 else docker_pull_gain_30d end,
           docker_star_count = coalesce($5, docker_star_count),
           docker_arches = case when array_length($6::text[], 1) > 0 then $6::text[] else docker_arches end,
           docker_image_size_mb = coalesce($7, docker_image_size_mb),

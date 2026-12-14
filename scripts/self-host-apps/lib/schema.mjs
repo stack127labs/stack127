@@ -132,6 +132,28 @@ export const appColumnTypes = {
 };
 
 export const appColumns = Object.keys(appColumnTypes);
+const stagedAppColumns = new Set(["default_port", "gpu_support", "auth_methods"]);
+const clientAppColumnsCache = new WeakMap();
+
+export async function resolveAppColumns(client) {
+  if (client && typeof client === "object" && clientAppColumnsCache.has(client)) {
+    return clientAppColumnsCache.get(client);
+  }
+  const result = await client.query(
+    `
+      select attname
+      from pg_attribute
+      where attrelid = 'public.self_host_apps'::regclass
+        and attname = any($1::text[])
+        and not attisdropped
+    `,
+    [[...stagedAppColumns]],
+  );
+  const present = new Set((result?.rows ?? []).map((row) => row.attname));
+  const resolved = appColumns.filter((column) => !stagedAppColumns.has(column) || present.has(column));
+  if (client && typeof client === "object") clientAppColumnsCache.set(client, resolved);
+  return resolved;
+}
 export const appArrayColumns = new Set([
   "auth_methods",
   "database_types",

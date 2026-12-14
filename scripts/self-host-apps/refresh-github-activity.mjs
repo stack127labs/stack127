@@ -10,11 +10,13 @@ import { parseArgs, numberArg } from "./lib/args.mjs";
 import { withClient } from "./lib/db.mjs";
 import { databaseOptions } from "./lib/environment.mjs";
 import { jobSummary } from "./lib/job-summary.mjs";
+import { readBoundedJson } from "./lib/bounded-http.mjs";
 
 const LOCK_KEY_A = 1272026;
 const LOCK_KEY_B = 4002;
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const MIN_RATE_LIMIT_REMAINING = 300;
+const MAX_GITHUB_REST_BYTES = 2 * 1024 * 1024;
 
 function envFileKey(file, key) {
   if (!existsSync(file)) return null;
@@ -130,7 +132,7 @@ export async function fetchRepoActivity(owner, repo, token, { fetchImpl = fetch,
     const { response, remaining: rem } = await githubRest(`${base}/stats/commit_activity`, token, fetchImpl);
     if (rem !== null) remaining = rem;
     if (response.status === 200) {
-      const body = await response.json();
+      const body = await readBoundedJson(response, MAX_GITHUB_REST_BYTES);
       commitActivity = normalizeCommitActivity(body);
       commitActivityReady = true;
       break;
@@ -148,13 +150,9 @@ export async function fetchRepoActivity(owner, repo, token, { fetchImpl = fetch,
       // Stats still warming; keep commitActivityReady=false so next pass retries it.
       break;
     }
-    if (response.status === 404 || response.status === 451 || response.status === 422) {
-      const error = new Error(`GitHub commit_activity HTTP ${response.status} for ${owner}/${repo}`);
-      error.status = response.status;
-      throw error;
-    }
     const error = new Error(`GitHub commit_activity HTTP ${response.status} for ${owner}/${repo}`);
     error.status = response.status;
+    error.remaining = remaining;
     throw error;
   }
 
@@ -163,13 +161,14 @@ export async function fetchRepoActivity(owner, repo, token, { fetchImpl = fetch,
   const contribRes = await githubRest(`${base}/contributors?per_page=1&anon=false`, token, fetchImpl);
   if (contribRes.remaining !== null) remaining = contribRes.remaining;
   if (contribRes.response.status === 200) {
-    const body = await contribRes.response.json();
+    const body = await readBoundedJson(contribRes.response, MAX_GITHUB_REST_BYTES);
     contributorsCount = parseContributorsCount(200, contribRes.response.headers.get("link"), body);
   } else if (contribRes.response.status === 204) {
     contributorsCount = 0;
   } else if (contribRes.response.status === 403 || contribRes.response.status === 429) {
     const error = new Error(`GitHub contributors rate limited (${contribRes.response.status})`);
     error.status = contribRes.response.status;
+    error.remaining = remaining;
     throw error;
   }
 
@@ -230,7 +229,7 @@ export async function refreshGithubActivity(client, args, { fetchImpl = fetch, t
       stoppedEarly = true;
       break;
     }
-    if (lastRemaining !== null && lastRemaining < MIN_RATE_LIMIT_REMAINING) {
+    if (stoppedForRateLimit || (lastRemaining !== null && lastRemaining < MIN_RATE_LIMIT_REMAINING)) {
       stoppedForRateLimit = true;
       break;
     }
@@ -247,8 +246,9 @@ export async function refreshGithubActivity(client, args, { fetchImpl = fetch, t
     );
 
     for (const item of fetched) {
-      if (item.data?.remaining !== null && item.data?.remaining !== undefined) {
-        lastRemaining = item.data.remaining;
+      const rem = item.data?.remaining ?? item.error?.remaining;
+      if (rem !== null && rem !== undefined) {
+        lastRemaining = rem;
       }
       if (item.error) {
         failures.push({ repo: `${item.row.owner}/${item.row.repo}`, error: item.error.message });

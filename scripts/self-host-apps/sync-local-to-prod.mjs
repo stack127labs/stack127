@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import pg from "pg";
 import { syncRecords, changedColumns } from '../stack127/database/sync-records.mjs';
 import { parseArgs, numberArg } from "./lib/args.mjs";
-import { appColumns } from "./lib/schema.mjs";
+import { resolveAppColumns } from "./lib/schema.mjs";
 import { selfHostRecordClassificationError } from "./lib/classification.mjs";
 
 const { Pool } = pg;
@@ -40,9 +40,10 @@ function chunks(rows, size) {
 }
 
 async function fetchLocalState(client) {
+  const columns = await resolveAppColumns(client);
   const [categories, apps, links, resources, installs, githubProjects] = await Promise.all([
     client.query("select slug, name, icon_key, sort_order from public.self_host_app_categories order by sort_order, slug"),
-    client.query(`select ${appColumns.join(", ")} from public.self_host_apps order by slug`),
+    client.query(`select ${columns.join(", ")} from public.self_host_apps order by slug`),
     client.query(`select app.slug app_slug, category.slug category_slug from public.self_host_app_category_links link join public.self_host_apps app on app.id = link.app_id join public.self_host_app_categories category on category.id = link.category_id order by app.slug, category.slug`),
     client.query(`select app.slug app_slug, resource.* from public.self_host_app_resource_estimates resource join public.self_host_apps app on app.id = resource.app_id order by app.slug`),
     client.query(`select app.slug app_slug, install.* from public.self_host_app_install_options install join public.self_host_apps app on app.id = install.app_id order by app.slug`),
@@ -71,7 +72,8 @@ async function upsertCategories(client, categories) {
 
 async function upsertApps(client,apps) {
   // Local GitHub IDs belong to another database. Preserve each target link.
-  const columns = appColumns.filter(column=>column!=='github_project_id');
+  const available = await resolveAppColumns(client);
+  const columns = available.filter(column=>column!=='github_project_id');
   await syncRecords(client,{table:'self_host_apps',rows:apps,keys:['slug'],columns});
 }
 

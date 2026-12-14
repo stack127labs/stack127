@@ -1,3 +1,7 @@
+import { readBoundedJson } from "./bounded-http.mjs";
+
+const MAX_REGISTRY_JSON_BYTES = 2 * 1024 * 1024;
+
 const OCI_INDEX_ACCEPT = [
   "application/vnd.oci.image.index.v1+json",
   "application/vnd.docker.distribution.manifest.list.v2+json",
@@ -200,7 +204,7 @@ async function fetchJsonWithRetry(url, { headers = {}, timeoutMs = 15_000, fetch
         error.status = response.status;
         throw error;
       }
-      return { status: response.status, data: await response.json(), headers: response.headers };
+      return { status: response.status, data: await readBoundedJson(response, MAX_REGISTRY_JSON_BYTES), headers: response.headers };
     } catch (error) {
       const retryable = !error.status || error.status === 408 || error.status === 429 || error.status >= 500;
       if (attempt === 2 || !retryable) throw error;
