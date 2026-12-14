@@ -10,7 +10,7 @@ import { parseArgs, numberArg } from "./lib/args.mjs";
 import { withClient } from "./lib/db.mjs";
 import { databaseOptions } from "./lib/environment.mjs";
 import { jobSummary } from "./lib/job-summary.mjs";
-import { readBoundedJson } from "./lib/bounded-http.mjs";
+import { readBoundedJson, readBoundedText } from "./lib/bounded-http.mjs";
 
 const LOCK_KEY_A = 1272026;
 const LOCK_KEY_B = 4002;
@@ -121,6 +121,14 @@ async function githubRest(url, token, fetchImpl) {
   return { response, remaining: Number.isFinite(remaining) ? remaining : null };
 }
 
+export function isGithubRateLimit(response, remaining, bodyText = "") {
+  if (response.status === 429) return true;
+  if (response.status !== 403) return false;
+  if (remaining === 0) return true;
+  if (response.headers?.get?.("retry-after")) return true;
+  return /rate limit|secondary rate|abuse detection/i.test(String(bodyText ?? ""));
+}
+
 export async function fetchRepoActivity(owner, repo, token, { fetchImpl = fetch, retry202DelayMs = 1500 } = {}) {
   const base = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   let remaining = null;
@@ -150,13 +158,17 @@ export async function fetchRepoActivity(owner, repo, token, { fetchImpl = fetch,
       // Stats still warming; keep commitActivityReady=false so next pass retries it.
       break;
     }
+    const errText = await readBoundedText(response, 16 * 1024).catch(() => "");
     const error = new Error(`GitHub commit_activity HTTP ${response.status} for ${owner}/${repo}`);
     error.status = response.status;
     error.remaining = remaining;
+    error.rateLimited = isGithubRateLimit(response, remaining, errText);
     throw error;
   }
 
   // 2. Contributors count (uses per_page=1 + Link rel="last" header).
+  // Note: GitHub returns HTTP 403 ("too large to list contributors") on massive
+  // repos like torvalds/linux even with quota left; only real rate limits abort.
   let contributorsCount = null;
   const contribRes = await githubRest(`${base}/contributors?per_page=1&anon=false`, token, fetchImpl);
   if (contribRes.remaining !== null) remaining = contribRes.remaining;
@@ -166,10 +178,14 @@ export async function fetchRepoActivity(owner, repo, token, { fetchImpl = fetch,
   } else if (contribRes.response.status === 204) {
     contributorsCount = 0;
   } else if (contribRes.response.status === 403 || contribRes.response.status === 429) {
-    const error = new Error(`GitHub contributors rate limited (${contribRes.response.status})`);
-    error.status = contribRes.response.status;
-    error.remaining = remaining;
-    throw error;
+    const errText = await readBoundedText(contribRes.response, 16 * 1024).catch(() => "");
+    if (isGithubRateLimit(contribRes.response, contribRes.remaining, errText)) {
+      const error = new Error(`GitHub contributors rate limited (${contribRes.response.status})`);
+      error.status = contribRes.response.status;
+      error.remaining = remaining;
+      error.rateLimited = true;
+      throw error;
+    }
   }
 
   return { commitActivity, commitActivityReady, contributorsCount, remaining };
@@ -252,9 +268,9 @@ export async function refreshGithubActivity(client, args, { fetchImpl = fetch, t
       }
       if (item.error) {
         failures.push({ repo: `${item.row.owner}/${item.row.repo}`, error: item.error.message });
-        if (item.error.status === 403 || item.error.status === 429) {
+        if (item.error.rateLimited || item.error.status === 429) {
           stoppedForRateLimit = true;
-        } else if (!dryRun && [404, 422, 451].includes(item.error.status)) {
+        } else if (!dryRun && [403, 404, 422, 451].includes(item.error.status)) {
           // Move permanently unavailable repos to the back of the 7-day rolling queue.
           await client.query(
             `update public.github_projects set commit_activity_checked_at = $2::timestamptz, row_updated_at = now() where id = $1`,

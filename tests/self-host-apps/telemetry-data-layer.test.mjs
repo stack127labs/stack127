@@ -12,7 +12,7 @@ import { upsertApps } from "../../scripts/self-host-apps/sync-local-to-prod.mjs"
 import { readBoundedJson, readBoundedText } from "../../scripts/self-host-apps/lib/bounded-http.mjs";
 import {
   parsePortFromUnraidWebUi,
-  parsePortFromUmbrelManifest,
+  pickBestUnraidPort,
   parseComposeHomelabSpecs,
   extractAuthFromTextAndTopics,
   extractGpuFromTextAndTopics,
@@ -244,7 +244,11 @@ test("catalog signals version cleaning, lag comparison, and YunoHost catalog par
 
 test("homelab specs parsers and schema normalizers extract port, GPU, and auth safely", () => {
   assert.equal(parsePortFromUnraidWebUi("http://[IP]:[PORT:32400]/web/index.html"), "32400");
-  assert.equal(parsePortFromUmbrelManifest('id: forgejo\nport: 3000\n'), "3000");
+  assert.equal(pickBestUnraidPort(["http://[IP]:[PORT:80]/", "http://[IP]:[PORT:8096]", "http://[IP]:[PORT:8096]"]), "8096");
+  assert.equal(
+    parseComposeHomelabSpecs('ports:\n  - target: 8080\n    published: "3050"\n', { containerPortOnly: true }).default_port,
+    "8080",
+  );
 
   const compose = parseComposeHomelabSpecs(`
 services:
@@ -433,9 +437,11 @@ test("Fix 3: refreshCatalogSignals reads CasaOS payload.metadata.version from st
           ],
         };
       }
-      if (sql.includes("update public.self_host_apps")) {
+      if (sql.includes("update public.self_host_apps app")) {
         updatedVersions = updatedVersions ?? {};
-        updatedVersions[params[0]] = JSON.parse(params[2]);
+        for (const row of JSON.parse(params[0])) {
+          updatedVersions[row.id] = row.catalog_versions;
+        }
       }
       return { rows: [], rowCount: 1 };
     },
@@ -478,7 +484,10 @@ test("Fix 3b: newer staged CasaOS version overrides stale publish-time catalog_s
           }],
         };
       }
-      if (sql.includes("update public.self_host_apps")) updated = JSON.parse(params[2]);
+      if (sql.includes("update public.self_host_apps app")) {
+        const rows = JSON.parse(params[0]);
+        updated = rows[0]?.catalog_versions ?? null;
+      }
       return { rows: [], rowCount: 1 };
     },
   };
@@ -527,4 +536,86 @@ test("Fix 5: bounded HTTP readers reject responses exceeding byte limits", async
 
   const okResp = new Response(JSON.stringify({ ok: true }));
   assert.deepEqual(await readBoundedJson(okResp, 100), { ok: true });
+});
+
+test("Fix 6: GitHub 403 too-large-contributors does not trip rate-limit stop when quota remains", async () => {
+  const repos = [
+    { id: "gp-linux", owner: "torvalds", repo: "linux", stars: 200000 },
+    { id: "gp-immich", owner: "immich-app", repo: "immich", stars: 100000 },
+  ];
+  const fakeClient = {
+    async query(sql) {
+      if (sql.includes("from pg_attribute")) return { rows: [{ available: true }] };
+      if (sql.includes("from public.github_projects gp")) return { rows: repos };
+      return { rows: [], rowCount: 1 };
+    },
+  };
+  const report = await refreshGithubActivity(fakeClient, { concurrency: 1, apply: true }, {
+    token: "test-token",
+    fetchImpl: async (url) => {
+      const s = String(url);
+      if (s.includes("commit_activity")) {
+        return Response.json([{ week: 1700000000, total: 5, days: [1, 1, 1, 1, 1, 0, 0] }], {
+          status: 200,
+          headers: { "x-ratelimit-remaining": "3900" },
+        });
+      }
+      if (s.includes("torvalds/linux/contributors")) {
+        return Response.json(
+          { message: "The history or contributor list is too large to list contributors for this repository via the API." },
+          { status: 403, headers: { "x-ratelimit-remaining": "3899" } },
+        );
+      }
+      return Response.json([{}], {
+        status: 200,
+        headers: { link: '<https://api.github.com/repos/immich-app/immich/contributors?per_page=1&page=460>; rel="last"', "x-ratelimit-remaining": "3898" },
+      });
+    },
+  });
+  assert.equal(report.stopped_for_rate_limit, false);
+  assert.equal(report.refreshed, 2);
+  assert.equal(report.failed, 0);
+});
+
+test("Fix 7: refreshGithub halves a GraphQL batch on HTTP 502 HTML timeout instead of failing every repo", async (t) => {
+  const prev = process.env.GITHUB_TOKEN;
+  process.env.GITHUB_TOKEN = "test-token";
+  t.after(() => {
+    if (prev === undefined) delete process.env.GITHUB_TOKEN;
+    else process.env.GITHUB_TOKEN = prev;
+  });
+
+  let callCount = 0;
+  t.mock.method(globalThis, "fetch", async (_url, opts) => {
+    callCount += 1;
+    const body = JSON.parse(opts.body);
+    if (body.query.includes("repo1:")) {
+      return new Response("<html><body>502 Bad Gateway</body></html>", { status: 502 });
+    }
+    const match = body.query.match(/name:\s*"([^"]+)"/);
+    return Response.json({
+      data: { repo0: { nameWithOwner: `acme/${match[1]}`, stargazerCount: 42 } },
+    });
+  });
+
+  const client = {
+    async query(sql) {
+      if (sql.includes("from pg_attribute")) return { rows: [{ available: true, extended_telemetry: true, star_history_extra: true }] };
+      if (sql.includes("to_regclass('public.github_project_star_history')")) return { rows: [{ available: true }] };
+      if (sql.includes("with memberships as")) {
+        return {
+          rows: [
+            { slug: "one", source_code_url: "https://github.com/acme/one" },
+            { slug: "two", source_code_url: "https://github.com/acme/two" },
+          ],
+        };
+      }
+      return { rows: [{ id: "proj-1" }], rowCount: 1 };
+    },
+  };
+
+  const report = await refreshGithub(client, { "batch-size": 40 });
+  assert.equal(report.refreshed, 2);
+  assert.equal(report.failed, 0);
+  assert.ok(callCount >= 3, "should split the failed 2-repo batch into single-repo retries");
 });

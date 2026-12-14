@@ -18,29 +18,43 @@ export function parsePortFromUnraidWebUi(webUi) {
   return null;
 }
 
-export function parsePortFromUmbrelManifest(manifest) {
-  if (!manifest || typeof manifest !== "string") return null;
-  const match = manifest.match(/^\s*port:\s*["']?(\d{1,5})["']?\s*$/m);
-  return match ? normalizeDefaultPort(match[1]) : null;
+export function pickBestUnraidPort(webUis) {
+  const counts = new Map();
+  for (const webUi of webUis ?? []) {
+    const port = parsePortFromUnraidWebUi(webUi);
+    if (!port) continue;
+    const num = Number(port);
+    if (INFRA_PORTS.has(num)) continue;
+    counts.set(port, (counts.get(port) ?? 0) + 1);
+  }
+  if (!counts.size) return null;
+  const ranked = [...counts.entries()].sort((a, b) => {
+    // Prefer dedicated app ports over generic 80/443 if both appear in templates.
+    const aGeneric = a[0] === "80" || a[0] === "443" ? 1 : 0;
+    const bGeneric = b[0] === "80" || b[0] === "443" ? 1 : 0;
+    return aGeneric - bGeneric || b[1] - a[1] || Number(a[0]) - Number(b[0]);
+  });
+  return ranked[0][0];
 }
 
-export function parseComposeHomelabSpecs(composeText) {
+export function parseComposeHomelabSpecs(composeText, { containerPortOnly = false } = {}) {
   if (!composeText || typeof composeText !== "string") {
     return { default_port: null, gpu_support: null, auth_methods: [] };
   }
   const text = composeText;
   let port = null;
 
-  // 1. Long-syntax compose ports: published: "3000" / target: 8080
-  const publishedMatch = text.match(/^\s*(?:-\s*)?published:\s*["']?(\d{1,5})["']?\s*$/m);
-  if (publishedMatch) {
-    const num = Number(publishedMatch[1]);
+  // 1. Long-syntax compose ports: prefer container `target:` (upstream listening port)
+  // over host `published:` (appliance catalogs like CasaOS remap host ports).
+  const targetMatch = text.match(/^\s*(?:-\s*)?target:\s*["']?(\d{1,5})["']?\s*$/m);
+  if (targetMatch) {
+    const num = Number(targetMatch[1]);
     if (!INFRA_PORTS.has(num)) port = normalizeDefaultPort(num);
   }
-  if (!port) {
-    const targetMatch = text.match(/^\s*(?:-\s*)?target:\s*["']?(\d{1,5})["']?\s*$/m);
-    if (targetMatch) {
-      const num = Number(targetMatch[1]);
+  if (!port && !containerPortOnly) {
+    const publishedMatch = text.match(/^\s*(?:-\s*)?published:\s*["']?(\d{1,5})["']?\s*$/m);
+    if (publishedMatch) {
+      const num = Number(publishedMatch[1]);
       if (!INFRA_PORTS.has(num)) port = normalizeDefaultPort(num);
     }
   }
@@ -52,7 +66,7 @@ export function parseComposeHomelabSpecs(composeText) {
       const hostPort = Number(match[1]);
       const containerPort = Number(match[2]);
       if (INFRA_PORTS.has(hostPort) || INFRA_PORTS.has(containerPort)) continue;
-      port = normalizeDefaultPort(hostPort);
+      port = normalizeDefaultPort(containerPortOnly ? containerPort : hostPort);
       if (port) break;
     }
   }
@@ -61,8 +75,10 @@ export function parseComposeHomelabSpecs(composeText) {
   if (!port) {
     const envPort = text.match(/^\s*-\s*["']?\$\{[A-Z0-9_]+:-(\d{1,5})\}:(\d{1,5})/m);
     if (envPort) {
-      const num = Number(envPort[1]);
-      if (!INFRA_PORTS.has(num)) port = normalizeDefaultPort(num);
+      const hostNum = Number(envPort[1]);
+      const containerNum = Number(envPort[2]);
+      const chosen = containerPortOnly ? containerNum : hostNum;
+      if (!INFRA_PORTS.has(chosen)) port = normalizeDefaultPort(chosen);
     }
   }
 
@@ -187,6 +203,10 @@ export async function assertHomelabSpecsSchema(client) {
   }
 }
 
+function isApplianceCatalogComposeUrl(url) {
+  return /getumbrel\/umbrel-apps|IceWhaleTech\/CasaOS-AppStore/i.test(String(url ?? ""));
+}
+
 export async function backfillHomelabSpecs(client, args, { fetchImpl = fetch } = {}) {
   await assertHomelabSpecsSchema(client);
   const dryRun = Boolean(args["dry-run"]) || !args.apply;
@@ -246,13 +266,15 @@ export async function backfillHomelabSpecs(client, args, { fetchImpl = fetch } =
 
     const extraParams = [];
     const texts = [app.summary];
+    const unraidWebUis = [];
+    let casaosTargetPort = null;
 
     for (const c of cands) {
-      if (c.unraid_webui && !port) port = parsePortFromUnraidWebUi(c.unraid_webui);
-      if (c.umbrel_manifest && !port) port = parsePortFromUmbrelManifest(c.umbrel_manifest);
+      if (c.unraid_webui) unraidWebUis.push(c.unraid_webui);
       if (c.casaos_compose) {
-        const parsed = parseComposeHomelabSpecs(c.casaos_compose);
-        if (!port && parsed.default_port) port = parsed.default_port;
+        // Appliance catalogs remap host ports; only trust the container's `target:` port.
+        const parsed = parseComposeHomelabSpecs(c.casaos_compose, { containerPortOnly: true });
+        if (!casaosTargetPort && parsed.default_port) casaosTargetPort = parsed.default_port;
         if (!gpu && parsed.gpu_support) gpu = parsed.gpu_support;
         for (const a of parsed.auth_methods) authSet.add(a);
       }
@@ -262,15 +284,20 @@ export async function backfillHomelabSpecs(client, args, { fetchImpl = fetch } =
       if (c.truenas_readme) texts.push(c.truenas_readme);
     }
 
+    // Priority: Unraid container WebUI port > official upstream Compose > CasaOS container target port.
+    // Never use Umbrel's `port:` field (UmbrelOS assigns random collision-free host ports).
+    if (!port) port = pickBestUnraidPort(unraidWebUis);
+
     const topics = [...(app.github_topics ?? []), ...(app.source_topics ?? [])];
     if (!gpu) gpu = extractGpuFromTextAndTopics({ topics, texts, extraParams });
     for (const a of extractAuthFromTextAndTopics({ topics, texts })) authSet.add(a);
 
-    const composeUrl = app.compose_url ?? (Array.isArray(app.compose_urls) ? app.compose_urls[0] : null);
+    const allComposeUrls = [app.compose_url, ...(Array.isArray(app.compose_urls) ? app.compose_urls : [])].filter(Boolean);
+    const composeUrl = allComposeUrls.find((u) => !isApplianceCatalogComposeUrl(u)) ?? allComposeUrls[0] ?? null;
     if (fetchCompose && composeUrl && (!port || !gpu || authSet.size === 0)) {
-      needComposeFetch.push({ app, port, gpu, authSet, composeUrl });
+      needComposeFetch.push({ app, port, casaosTargetPort, gpu, authSet, composeUrl });
     } else {
-      updates.push({ app, port, gpu, auth: [...authSet] });
+      updates.push({ app, port: port ?? casaosTargetPort, gpu, auth: [...authSet] });
     }
   }
 
@@ -282,53 +309,68 @@ export async function backfillHomelabSpecs(client, args, { fetchImpl = fetch } =
         const composeText = await fetchComposeText(item.composeUrl, fetchImpl);
         if (composeText) {
           composeFetched += 1;
-          const parsed = parseComposeHomelabSpecs(composeText);
+          const appliance = isApplianceCatalogComposeUrl(item.composeUrl);
+          const parsed = parseComposeHomelabSpecs(composeText, { containerPortOnly: appliance });
           if (!item.port && parsed.default_port) item.port = parsed.default_port;
           if (!item.gpu && parsed.gpu_support) item.gpu = parsed.gpu_support;
           for (const a of parsed.auth_methods) item.authSet.add(a);
         }
-        return { app: item.app, port: item.port, gpu: item.gpu, auth: [...item.authSet] };
+        return { app: item.app, port: item.port ?? item.casaosTargetPort, gpu: item.gpu, auth: [...item.authSet] };
       }),
     );
     updates.push(...resolved);
   }
 
-  if (!dryRun) await client.query("begin");
-  try {
-    for (const item of updates) {
-      const nextPort = item.app.default_port ?? item.port;
-      const nextGpu = item.app.gpu_support ?? item.gpu;
-      const nextAuth = normalizeAuthMethods([...(item.app.auth_methods ?? []), ...item.auth]);
+  const pendingWrites = [];
+  for (const item of updates) {
+    const nextPort = item.app.default_port ?? item.port;
+    const nextGpu = item.app.gpu_support ?? item.gpu;
+    const nextAuth = normalizeAuthMethods([...(item.app.auth_methods ?? []), ...item.auth]);
 
-      const portChanged = nextPort && nextPort !== item.app.default_port;
-      const gpuChanged = nextGpu && nextGpu !== item.app.gpu_support;
-      const authChanged = nextAuth.length > (item.app.auth_methods?.length ?? 0);
+    const portChanged = nextPort && nextPort !== item.app.default_port;
+    const gpuChanged = nextGpu && nextGpu !== item.app.gpu_support;
+    const authChanged = nextAuth.length > (item.app.auth_methods?.length ?? 0);
 
-      if (portChanged) portsFilled += 1;
-      if (gpuChanged) gpuFilled += 1;
-      if (authChanged) authFilled += 1;
+    if (portChanged) portsFilled += 1;
+    if (gpuChanged) gpuFilled += 1;
+    if (authChanged) authFilled += 1;
 
-      if (portChanged || gpuChanged || authChanged) {
-        rowsUpdated += 1;
-        if (!dryRun) {
-          await client.query(
-            `
-              update public.self_host_apps
-              set
-                default_port = coalesce(default_port, $2),
-                gpu_support = coalesce(gpu_support, $3),
-                auth_methods = $4::text[]
-              where id = $1
-            `,
-            [item.app.id, nextPort, nextGpu, nextAuth],
-          );
-        }
+    if (portChanged || gpuChanged || authChanged) {
+      rowsUpdated += 1;
+      pendingWrites.push({
+        id: item.app.id,
+        default_port: nextPort,
+        gpu_support: nextGpu,
+        auth_methods: nextAuth,
+      });
+    }
+  }
+
+  // Commit in short 250-row bulk transactions so row locks stay brief and never time out.
+  const WRITE_CHUNK = 250;
+  if (!dryRun) {
+    for (let i = 0; i < pendingWrites.length; i += WRITE_CHUNK) {
+      const slice = pendingWrites.slice(i, i + WRITE_CHUNK);
+      await client.query("begin");
+      try {
+        await client.query(
+          `
+            update public.self_host_apps app
+            set
+              default_port = coalesce(app.default_port, v.default_port),
+              gpu_support = coalesce(app.gpu_support, v.gpu_support),
+              auth_methods = v.auth_methods
+            from jsonb_to_recordset($1::jsonb) as v(id uuid, default_port text, gpu_support text, auth_methods text[])
+            where app.id = v.id
+          `,
+          [JSON.stringify(slice)],
+        );
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback").catch(() => {});
+        throw error;
       }
     }
-    if (!dryRun) await client.query("commit");
-  } catch (error) {
-    if (!dryRun) await client.query("rollback").catch(() => {});
-    throw error;
   }
 
   const report = {

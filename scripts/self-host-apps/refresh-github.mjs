@@ -210,11 +210,24 @@ export async function githubGraphql(query) {
         signal: AbortSignal.timeout(30_000),
       });
 
-      const payload = await response.json();
-      if (!response.ok || !payload.data || payload.errors?.some((error) => !error.path?.length)) {
-        const message = payload.errors?.map((error) => error.message).join("; ") ?? `GitHub ${response.status}`;
+      const bodyText = await response.text();
+      let payload = null;
+      try {
+        payload = bodyText ? JSON.parse(bodyText) : null;
+      } catch {
+        const error = new Error(`GitHub GraphQL returned non-JSON HTTP ${response.status}`);
+        error.status = response.status;
+        error.retryable = response.status === 429 || response.status >= 500 || response.status === 200;
+        error.splittable = true;
+        throw error;
+      }
+      if (!response.ok || !payload?.data || payload.errors?.some((error) => !error.path?.length)) {
+        const message = payload?.errors?.map((error) => error.message).join("; ") ?? `GitHub ${response.status}`;
         const error = new Error(message);
+        error.status = response.status;
         error.retryable = response.status === 429 || response.status >= 500;
+        error.splittable = response.status === 502 || response.status === 503 || response.status === 504
+          || /something went wrong while executing your query|timeout/i.test(message);
         throw error;
       }
 
@@ -645,7 +658,9 @@ export async function writeFailureAttempt(client, row, attemptedAt, dryRun, retr
 }
 
 export async function refreshGithub(client, args) {
-  const batchSize = Math.max(1, Math.min(numberArg(args, "batch-size", 40), 80));
+  // Extended GraphQL fields (releases + closed issues + merged PRs) keep query
+  // latency well under GitHub's 10s timeout at <=20 repositories per batch.
+  const batchSize = Math.max(1, Math.min(numberArg(args, "batch-size", 20), 20));
   const checkedAt = new Date().toISOString();
 
   // Actions can pick up main before the independently deployed migration lands.
@@ -681,40 +696,51 @@ export async function refreshGithub(client, args) {
     }
 
     if (batch.length === 0) continue;
-    let payload;
 
-    try {
-      payload = await githubGraphql(repositoryQuery(batch));
-    } catch (error) {
-      console.warn(`warning batch ${index / batchSize + 1}: ${error.message}`);
-      for (const row of batch) {
-        await failed(row, error);
-      }
-      continue;
-    }
-
-    for (const [batchIndex, row] of batch.entries()) {
+    async function runBatch(chunk, label) {
+      let payload;
       try {
-        const alias = `repo${batchIndex}`;
-        const repository = payload.data[alias];
-        const errors = payload.errors?.filter((error) => error.path?.[0] === alias);
-        if (errors?.length) throw new Error(errors.map((error) => error.message).join("; "));
-        await writeRepositoryFacts(
-          client,
-          row,
-          repository,
-          checkedAt,
-          Boolean(args["dry-run"]),
-          retryMetadataAvailable,
-          starHistoryAvailable,
-          { extendedTelemetryAvailable, starHistoryExtraAvailable },
-        );
-        refreshed += 1;
-        console.log(`Refreshed GitHub facts: ${row.slug}`);
+        payload = await githubGraphql(repositoryQuery(chunk));
       } catch (error) {
-        await failed(row, error);
+        if (chunk.length > 1 && (error.splittable || error.status >= 500)) {
+          const mid = Math.ceil(chunk.length / 2);
+          console.warn(`warning batch ${label} (${chunk.length} repos): ${error.message}; splitting into ${mid} + ${chunk.length - mid}`);
+          await runBatch(chunk.slice(0, mid), `${label}a`);
+          await runBatch(chunk.slice(mid), `${label}b`);
+          return;
+        }
+        console.warn(`warning batch ${label}: ${error.message}`);
+        for (const row of chunk) {
+          await failed(row, error);
+        }
+        return;
+      }
+
+      for (const [batchIndex, row] of chunk.entries()) {
+        try {
+          const alias = `repo${batchIndex}`;
+          const repository = payload.data[alias];
+          const errors = payload.errors?.filter((error) => error.path?.[0] === alias);
+          if (errors?.length) throw new Error(errors.map((error) => error.message).join("; "));
+          await writeRepositoryFacts(
+            client,
+            row,
+            repository,
+            checkedAt,
+            Boolean(args["dry-run"]),
+            retryMetadataAvailable,
+            starHistoryAvailable,
+            { extendedTelemetryAvailable, starHistoryExtraAvailable },
+          );
+          refreshed += 1;
+          console.log(`Refreshed GitHub facts: ${row.slug}`);
+        } catch (error) {
+          await failed(row, error);
+        }
       }
     }
+
+    await runBatch(batch, String(index / batchSize + 1));
   }
 
   if (args["dry-run"]) console.log("Dry run OK. No GitHub facts committed.");

@@ -221,121 +221,106 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
   let unraidUpdated = 0;
   let catalogVersionsUpdated = 0;
   let behindUpstreamApps = 0;
+  const appUpdates = [];
+  const dailyMetricRows = [];
 
-  if (!dryRun) await client.query("begin");
-  try {
-    for (const app of appsResult.rows) {
-      const sources = Array.isArray(app.catalog_sources) ? app.catalog_sources : [];
-      let bestUnraidDownloads = null;
-      const versions = {};
+  for (const app of appsResult.rows) {
+    const sources = Array.isArray(app.catalog_sources) ? app.catalog_sources : [];
+    let bestUnraidDownloads = null;
+    const versions = {};
 
-      // For catalogs without a live remote fetch (Umbrel, CasaOS), prefer the
-      // fresher weekly-staged candidate version over the older publish-time copy.
-      const staged = stagedVersionsByApp.get(app.id);
-      if (staged) {
-        for (const [src, info] of staged.entries()) {
-          if (src === "umbrel_apps" || src === "casaos_apps") {
-            versions[src] = {
-              version: info.version,
-              updated_at: info.updated_at,
-              behind_upstream: isBehindUpstream(info.version, app.upstream_release),
-            };
-          }
+    // For catalogs without a live remote fetch (Umbrel, CasaOS), prefer the
+    // fresher weekly-staged candidate version over the older publish-time copy.
+    const staged = stagedVersionsByApp.get(app.id);
+    if (staged) {
+      for (const [src, info] of staged.entries()) {
+        if (src === "umbrel_apps" || src === "casaos_apps") {
+          versions[src] = {
+            version: info.version,
+            updated_at: info.updated_at,
+            behind_upstream: isBehindUpstream(info.version, app.upstream_release),
+          };
         }
       }
+    }
 
-      // 1. Match Unraid downloads from catalog_sources template URLs first, then Docker image repo.
-      for (const source of sources) {
-        if (source?.source === "unraid_apps") {
-          const tpl = source.payload?.template_url ?? source.source_url;
-          const byTpl = tpl ? unraidByTemplate.get(String(tpl).trim()) : undefined;
-          if (byTpl !== undefined) bestUnraidDownloads = Math.max(bestUnraidDownloads ?? -1, byTpl);
-          const byImg = cleanRepoKey(source.payload?.image);
-          if (byImg && unraidByRepo.has(byImg)) {
-            bestUnraidDownloads = Math.max(bestUnraidDownloads ?? -1, unraidByRepo.get(byImg));
-          }
+    // 1. Match Unraid downloads from catalog_sources template URLs first, then Docker image repo.
+    for (const source of sources) {
+      if (source?.source === "unraid_apps") {
+        const tpl = source.payload?.template_url ?? source.source_url;
+        const byTpl = tpl ? unraidByTemplate.get(String(tpl).trim()) : undefined;
+        if (byTpl !== undefined) bestUnraidDownloads = Math.max(bestUnraidDownloads ?? -1, byTpl);
+        const byImg = cleanRepoKey(source.payload?.image);
+        if (byImg && unraidByRepo.has(byImg)) {
+          bestUnraidDownloads = Math.max(bestUnraidDownloads ?? -1, unraidByRepo.get(byImg));
         }
-        if (source?.source === "truenas_apps") {
-          const train = source.payload?.train;
-          const key = source.payload?.key;
-          const info = (train && key ? trueNasByTrainKey.get(`${train}/${key}`.toLowerCase()) : null)
-            ?? (key ? trueNasByKey.get(String(key).toLowerCase()) : null);
+      }
+      if (source?.source === "truenas_apps") {
+        const train = source.payload?.train;
+        const key = source.payload?.key;
+        const info = (train && key ? trueNasByTrainKey.get(`${train}/${key}`.toLowerCase()) : null)
+          ?? (key ? trueNasByKey.get(String(key).toLowerCase()) : null);
+        if (info) {
+          versions.truenas_apps = {
+            version: info.version,
+            updated_at: info.updated_at,
+            behind_upstream: isBehindUpstream(info.version, app.upstream_release),
+          };
+        }
+      }
+      if (source?.source === "yunohost_apps") {
+        const appId = String(source.payload?.app_id ?? "").toLowerCase();
+        const info = appId ? yunoHostVersions.get(appId) : null;
+        if (info) {
+          versions.yunohost_apps = {
+            version: info.version,
+            updated_at: info.updated_at,
+            behind_upstream: isBehindUpstream(info.version, app.upstream_release),
+          };
+        }
+      }
+      if (source?.source === "umbrel_apps" && !versions.umbrel_apps && source.payload?.version) {
+        const version = cleanVersion(source.payload.version);
+        if (version) {
+          versions.umbrel_apps = {
+            version,
+            updated_at: null,
+            behind_upstream: isBehindUpstream(version, app.upstream_release),
+          };
+        }
+      }
+      if (source?.source === "casaos_apps" && !versions.casaos_apps) {
+        const version = cleanVersion(source.payload?.metadata?.version ?? source.payload?.version);
+        if (version) {
+          versions.casaos_apps = {
+            version,
+            updated_at: null,
+            behind_upstream: isBehindUpstream(version, app.upstream_release),
+          };
+        }
+      }
+    }
+
+    // Fallback Unraid match via primary docker_image if not already matched.
+    if (bestUnraidDownloads === null) {
+      const repoKeys = [app.docker_image, ...(Array.isArray(app.docker_images) ? app.docker_images : [])]
+        .map(cleanRepoKey)
+        .filter(Boolean);
+      for (const key of repoKeys) {
+        if (unraidByRepo.has(key)) {
+          bestUnraidDownloads = Math.max(bestUnraidDownloads ?? -1, unraidByRepo.get(key));
+        }
+      }
+    }
+
+    // Fallback TrueNAS/YunoHost URL parsing when catalog_sources didn't carry keys.
+    if (!versions.truenas_apps && Array.isArray(app.truenas_scale_urls)) {
+      for (const url of app.truenas_scale_urls) {
+        const match = String(url).match(/apps\.truenas\.com\/catalog\/([a-z0-9-]+)_(stable|community|enterprise)/i);
+        if (match) {
+          const info = trueNasByTrainKey.get(`${match[2]}/${match[1]}`.toLowerCase()) ?? trueNasByKey.get(match[1].toLowerCase());
           if (info) {
             versions.truenas_apps = {
-              version: info.version,
-              updated_at: info.updated_at,
-              behind_upstream: isBehindUpstream(info.version, app.upstream_release),
-            };
-          }
-        }
-        if (source?.source === "yunohost_apps") {
-          const appId = String(source.payload?.app_id ?? "").toLowerCase();
-          const info = appId ? yunoHostVersions.get(appId) : null;
-          if (info) {
-            versions.yunohost_apps = {
-              version: info.version,
-              updated_at: info.updated_at,
-              behind_upstream: isBehindUpstream(info.version, app.upstream_release),
-            };
-          }
-        }
-        if (source?.source === "umbrel_apps" && !versions.umbrel_apps && source.payload?.version) {
-          const version = cleanVersion(source.payload.version);
-          if (version) {
-            versions.umbrel_apps = {
-              version,
-              updated_at: null,
-              behind_upstream: isBehindUpstream(version, app.upstream_release),
-            };
-          }
-        }
-        if (source?.source === "casaos_apps" && !versions.casaos_apps) {
-          const version = cleanVersion(source.payload?.metadata?.version ?? source.payload?.version);
-          if (version) {
-            versions.casaos_apps = {
-              version,
-              updated_at: null,
-              behind_upstream: isBehindUpstream(version, app.upstream_release),
-            };
-          }
-        }
-      }
-
-      // Fallback Unraid match via primary docker_image if not already matched.
-      if (bestUnraidDownloads === null) {
-        const repoKeys = [app.docker_image, ...(Array.isArray(app.docker_images) ? app.docker_images : [])]
-          .map(cleanRepoKey)
-          .filter(Boolean);
-        for (const key of repoKeys) {
-          if (unraidByRepo.has(key)) {
-            bestUnraidDownloads = Math.max(bestUnraidDownloads ?? -1, unraidByRepo.get(key));
-          }
-        }
-      }
-
-      // Fallback TrueNAS/YunoHost URL parsing when catalog_sources didn't carry keys.
-      if (!versions.truenas_apps && Array.isArray(app.truenas_scale_urls)) {
-        for (const url of app.truenas_scale_urls) {
-          const match = String(url).match(/apps\.truenas\.com\/catalog\/([a-z0-9-]+)_(stable|community|enterprise)/i);
-          if (match) {
-            const info = trueNasByTrainKey.get(`${match[2]}/${match[1]}`.toLowerCase()) ?? trueNasByKey.get(match[1].toLowerCase());
-            if (info) {
-              versions.truenas_apps = {
-                version: info.version,
-                updated_at: info.updated_at,
-                behind_upstream: isBehindUpstream(info.version, app.upstream_release),
-              };
-              break;
-            }
-          }
-        }
-      }
-      if (!versions.yunohost_apps && Array.isArray(app.yunohost_urls)) {
-        for (const url of app.yunohost_urls) {
-          const match = String(url).match(/apps\.yunohost\.org\/app\/([a-z0-9_.-]+)/i);
-          if (match && yunoHostVersions.has(match[1].toLowerCase())) {
-            const info = yunoHostVersions.get(match[1].toLowerCase());
-            versions.yunohost_apps = {
               version: info.version,
               updated_at: info.updated_at,
               behind_upstream: isBehindUpstream(info.version, app.upstream_release),
@@ -344,66 +329,108 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
           }
         }
       }
-
-      // Merge any remaining staged candidate versions (TrueNAS/YunoHost fallback) not already found.
-      if (staged) {
-        for (const [src, info] of staged.entries()) {
-          if (!versions[src]) {
-            versions[src] = {
-              version: info.version,
-              updated_at: info.updated_at,
-              behind_upstream: isBehindUpstream(info.version, app.upstream_release),
-            };
-          }
+    }
+    if (!versions.yunohost_apps && Array.isArray(app.yunohost_urls)) {
+      for (const url of app.yunohost_urls) {
+        const match = String(url).match(/apps\.yunohost\.org\/app\/([a-z0-9_.-]+)/i);
+        if (match && yunoHostVersions.has(match[1].toLowerCase())) {
+          const info = yunoHostVersions.get(match[1].toLowerCase());
+          versions.yunohost_apps = {
+            version: info.version,
+            updated_at: info.updated_at,
+            behind_upstream: isBehindUpstream(info.version, app.upstream_release),
+          };
+          break;
         }
       }
+    }
 
-      const hasVersions = Object.keys(versions).length > 0;
-      if (hasVersions && Object.values(versions).some((entry) => entry.behind_upstream === true)) {
-        behindUpstreamApps += 1;
+    // Merge any remaining staged candidate versions (TrueNAS/YunoHost fallback) not already found.
+    if (staged) {
+      for (const [src, info] of staged.entries()) {
+        if (!versions[src]) {
+          versions[src] = {
+            version: info.version,
+            updated_at: info.updated_at,
+            behind_upstream: isBehindUpstream(info.version, app.upstream_release),
+          };
+        }
       }
+    }
 
-      const unraidChanged = bestUnraidDownloads !== null && Number(app.unraid_downloads ?? -1) !== bestUnraidDownloads;
-      const versionsJson = hasVersions ? JSON.stringify(versions) : null;
-      const versionsChanged = hasVersions && JSON.stringify(app.catalog_versions ?? null) !== versionsJson;
+    const hasVersions = Object.keys(versions).length > 0;
+    if (hasVersions && Object.values(versions).some((entry) => entry.behind_upstream === true)) {
+      behindUpstreamApps += 1;
+    }
 
-      if (bestUnraidDownloads !== null) unraidUpdated += 1;
-      if (hasVersions) catalogVersionsUpdated += 1;
+    const unraidChanged = bestUnraidDownloads !== null && Number(app.unraid_downloads ?? -1) !== bestUnraidDownloads;
+    const versionsJson = hasVersions ? JSON.stringify(versions) : null;
+    const versionsChanged = hasVersions && JSON.stringify(app.catalog_versions ?? null) !== versionsJson;
 
-      if (!dryRun && (unraidChanged || versionsChanged)) {
+    if (bestUnraidDownloads !== null) unraidUpdated += 1;
+    if (hasVersions) catalogVersionsUpdated += 1;
+
+    if (unraidChanged || versionsChanged) {
+      appUpdates.push({
+        id: app.id,
+        unraid_downloads: bestUnraidDownloads,
+        catalog_versions: hasVersions ? versions : null,
+      });
+    }
+    if (bestUnraidDownloads !== null) {
+      dailyMetricRows.push({ app_id: app.id, unraid_downloads: bestUnraidDownloads });
+    }
+  }
+
+  // Commit in short 250-row bulk transactions so row locks stay brief and never contend.
+  const WRITE_CHUNK = 250;
+  if (!dryRun) {
+    for (let i = 0; i < appUpdates.length; i += WRITE_CHUNK) {
+      const slice = appUpdates.slice(i, i + WRITE_CHUNK);
+      await client.query("begin");
+      try {
         await client.query(
           `
-            update public.self_host_apps
+            update public.self_host_apps app
             set
-              unraid_downloads = coalesce($2, unraid_downloads),
-              catalog_versions = coalesce($3::jsonb, catalog_versions)
-            where id = $1
+              unraid_downloads = coalesce(v.unraid_downloads, app.unraid_downloads),
+              catalog_versions = coalesce(v.catalog_versions, app.catalog_versions)
+            from jsonb_to_recordset($1::jsonb) as v(id uuid, unraid_downloads bigint, catalog_versions jsonb)
+            where app.id = v.id
           `,
-          [app.id, bestUnraidDownloads, versionsJson],
+          [JSON.stringify(slice)],
         );
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback").catch(() => {});
+        throw error;
       }
-
-      if (!dryRun && bestUnraidDownloads !== null) {
+    }
+    for (let i = 0; i < dailyMetricRows.length; i += WRITE_CHUNK) {
+      const slice = dailyMetricRows.slice(i, i + WRITE_CHUNK);
+      await client.query("begin");
+      try {
         await client.query(
           `
             insert into public.self_host_app_daily_metrics as metrics (
               app_id, recorded_on, unraid_downloads, recorded_at
             )
-            values ($1, ($2::timestamptz at time zone 'UTC')::date, $3, $2::timestamptz)
+            select v.app_id, ($2::timestamptz at time zone 'UTC')::date, v.unraid_downloads, $2::timestamptz
+            from jsonb_to_recordset($1::jsonb) as v(app_id uuid, unraid_downloads bigint)
             on conflict (app_id, recorded_on) do update set
               unraid_downloads = coalesce(excluded.unraid_downloads, metrics.unraid_downloads),
               recorded_at = excluded.recorded_at
             where excluded.unraid_downloads is not null
               and metrics.unraid_downloads is distinct from excluded.unraid_downloads
           `,
-          [app.id, checkedAt, bestUnraidDownloads],
+          [JSON.stringify(slice), checkedAt],
         );
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback").catch(() => {});
+        throw error;
       }
     }
-    if (!dryRun) await client.query("commit");
-  } catch (error) {
-    if (!dryRun) await client.query("rollback").catch(() => {});
-    throw error;
   }
 
   const report = {
