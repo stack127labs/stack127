@@ -8,17 +8,17 @@ import { ChoiceGroup, Switch } from "@/components/ui/choices";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
-import { Select } from "@/components/ui/select";
+import { MultiSelect, Select } from "@/components/ui/select";
 import { StatusMessage } from "@/components/ui/status-message";
 import { TextField } from "@/components/ui/text-field";
 import {
-  buildSelfHostCategoryDestination,
   buildSelfHostSearchQuery,
   countActiveFilters,
   defaultSelfHostAppsSearchParams,
   formatCategoryInSentence,
   INSTALL_METHOD_CATALOG,
   parseBrowserSearchParams,
+  resolveSelfHostFilterTarget,
 } from "@/lib/self-host-apps/search";
 import type {
   SelfHostAppsSearchParams,
@@ -98,6 +98,28 @@ type ActiveChip = {
   onRemove: () => void;
 };
 
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sortedA = [...a].sort();
+  const sortedB = [...b].sort();
+  return sortedA.every((item, idx) => item === sortedB[idx]);
+}
+
+function sameDrawerFilters(a: SelfHostAppsSearchParams, b: SelfHostAppsSearchParams): boolean {
+  return (
+    sameList(a.category, b.category) &&
+    sameList(a.license, b.license) &&
+    sameList(a.source, b.source) &&
+    sameList(a.docker, b.docker) &&
+    sameList(a.install, b.install) &&
+    a.ram === b.ram &&
+    a.storage === b.storage &&
+    sameList(a.maintenance, b.maintenance) &&
+    a.hideArchived === b.hideArchived &&
+    sameList(a.signal, b.signal)
+  );
+}
+
 export function SelfHostDirectoryBrowser({
   initial,
   route,
@@ -117,6 +139,7 @@ export function SelfHostDirectoryBrowser({
     [lockedCategory],
   );
   const [params, setParams] = useState<SelfHostAppsSearchParams>(defaultParams);
+  const [draftParams, setDraftParams] = useState<SelfHostAppsSearchParams>(defaultParams);
   const [data, setData] = useState<SelfHostAppsSearchResponse>(initial);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -229,6 +252,7 @@ export function SelfHostDirectoryBrowser({
   // Hydrate URL query parameters on mount (e.g. /self-host-apps?license=agpl-3-0) and on Back/Forward.
   useEffect(() => {
     const syncFromWindow = () => {
+      if (window.location.pathname !== route) return;
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
         debounceRef.current = null;
@@ -238,19 +262,12 @@ export function SelfHostDirectoryBrowser({
         lockedCategory,
         allowedCategories,
       );
-      if (
-        !lockedCategory &&
-        parsed.category.length === 1 &&
-        (!publishedCategorySet || publishedCategorySet.has(parsed.category[0]))
-      ) {
-        const canonical = buildSelfHostCategoryDestination(
-          parsed.category[0],
-          parsed,
-          publishedCategorySet,
-          { preservePage: true },
-        );
-        if (canonical.startsWith("/self-host-apps/categories/")) {
-          router.replace(canonical);
+      if (!lockedCategory) {
+        const target = resolveSelfHostFilterTarget(parsed, publishedCategorySet, {
+          preservePage: true,
+        });
+        if (target.targetLockedCategory) {
+          router.replace(target.url);
           return;
         }
       }
@@ -267,7 +284,7 @@ export function SelfHostDirectoryBrowser({
       abortRef.current?.abort();
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [allowedCategories, lockedCategory, publishedCategorySet, router, runSearch]);
+  }, [allowedCategories, lockedCategory, publishedCategorySet, route, router, runSearch]);
 
   const updateFilter = useCallback(
     (patch: Partial<SelfHostAppsSearchParams>) => {
@@ -276,34 +293,55 @@ export function SelfHostDirectoryBrowser({
     [applyParams, params],
   );
 
-  const navigateToCategory = useCallback(
-    (nextCategory: string) => {
-      const slug = nextCategory.trim();
-      const currentSingle =
-        lockedCategory ?? (params.category.length === 1 ? params.category[0] : "");
-      if (slug === currentSingle && (lockedCategory || params.category.length <= 1)) {
+  const updateDraft = useCallback((patch: Partial<SelfHostAppsSearchParams>) => {
+    setDraftParams((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleDrawerOpenChange = useCallback(
+    (open: boolean) => {
+      if (open) setDraftParams(params);
+    },
+    [params],
+  );
+
+  const clearDraftFilters = useCallback(() => {
+    setDraftParams({
+      ...defaultParams,
+      q: params.q,
+      sort: params.sort,
+      page: 1,
+    });
+  }, [defaultParams, params.q, params.sort]);
+
+  const navigateOrApply = useCallback(
+    (next: SelfHostAppsSearchParams) => {
+      const target = resolveSelfHostFilterTarget(next, publishedCategorySet);
+      if (target.targetLockedCategory === lockedCategory) {
+        applyParams({
+          ...next,
+          category: lockedCategory ? [lockedCategory] : next.category,
+        });
         return;
       }
-
-      const isPublishedSlug = Boolean(
-        slug && (!publishedCategorySet || publishedCategorySet.has(slug)),
-      );
-      const leavesCurrentRoute = Boolean(lockedCategory) || isPublishedSlug;
-
-      if (!leavesCurrentRoute) {
-        updateFilter({ category: slug ? [slug] : [] });
-        return;
-      }
-
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
         debounceRef.current = null;
       }
       abortRef.current?.abort();
-      router.push(buildSelfHostCategoryDestination(slug, params, publishedCategorySet));
+      router.push(target.url);
     },
-    [lockedCategory, params, publishedCategorySet, router, updateFilter],
+    [applyParams, lockedCategory, publishedCategorySet, router],
   );
+
+  const applyDraftFilters = useCallback(() => {
+    if (sameDrawerFilters(draftParams, params)) return;
+    navigateOrApply({
+      ...draftParams,
+      q: params.q,
+      sort: params.sort,
+      page: 1,
+    });
+  }, [draftParams, navigateOrApply, params]);
 
   const clearFiltersOnly = useCallback(() => {
     applyParams({
@@ -320,17 +358,16 @@ export function SelfHostDirectoryBrowser({
   }, [applyParams, defaultParams, searchInputId]);
 
   const activeFilters = countActiveFilters(params, lockedCategory);
+  const draftClearDisabled = sameDrawerFilters(draftParams, defaultParams);
 
   // Keep full initial option lists so selecting a filter does not shrink drawer choices.
   const categoryOptions = useMemo(
-    () => [
-      { value: "", label: `All categories (${numberFormat.format(initial.catalogTotal)})` },
-      ...initial.facets.categories.map((cat) => ({
+    () =>
+      initial.facets.categories.map((cat) => ({
         value: cat.value,
         label: `${cat.label} (${numberFormat.format(cat.count)})`,
       })),
-    ],
-    [initial.catalogTotal, initial.facets.categories],
+    [initial.facets.categories],
   );
 
   const licenseOptions = useMemo(
@@ -374,14 +411,7 @@ export function SelfHostDirectoryBrowser({
           label: `Category: ${categoryLabelMap.get(slug) ?? slug}`,
           onRemove: () => {
             const remaining = params.category.filter((item) => item !== slug);
-            if (
-              remaining.length === 1 &&
-              (!publishedCategorySet || publishedCategorySet.has(remaining[0]))
-            ) {
-              navigateToCategory(remaining[0]);
-              return;
-            }
-            updateFilter({ category: remaining });
+            navigateOrApply({ ...params, category: remaining, page: 1 });
           },
         });
       }
@@ -459,21 +489,15 @@ export function SelfHostDirectoryBrowser({
       });
     }
     return chips;
-  }, [
-    categoryLabelMap,
-    licenseLabelMap,
-    lockedCategory,
-    navigateToCategory,
-    params,
-    publishedCategorySet,
-    updateFilter,
-  ]);
+  }, [categoryLabelMap, licenseLabelMap, lockedCategory, navigateOrApply, params, updateFilter]);
 
-  const toggleSignal = (sig: SelfHostSignal, enabled: boolean) => {
-    const next = enabled
-      ? [...new Set([...params.signal, sig])]
-      : params.signal.filter((item) => item !== sig);
-    updateFilter({ signal: next });
+  const toggleDraftSignal = (sig: SelfHostSignal, enabled: boolean) => {
+    setDraftParams((prev) => ({
+      ...prev,
+      signal: enabled
+        ? [...new Set([...prev.signal, sig])]
+        : prev.signal.filter((item) => item !== sig),
+    }));
   };
 
   const pageHref = (page: number) => {
@@ -501,22 +525,46 @@ export function SelfHostDirectoryBrowser({
     <div className="flex flex-col gap-5 scroll-mt-20" ref={resultsTopRef}>
       <FilterBar
         activeFilters={activeFilters}
+        clearDisabled={draftClearDisabled}
         count={countText}
         filters={
           <>
-            <Select
-              label="Category"
-              onChange={(value) => navigateToCategory(value ?? "")}
-              options={categoryOptions}
-              value={lockedCategory ?? (params.category.length === 1 ? params.category[0] : "")}
-            />
+            <div className="flex flex-col gap-2">
+              <MultiSelect
+                label="Categories"
+                onChange={(value) => updateDraft({ category: value })}
+                options={categoryOptions}
+                placeholder={`All categories (${numberFormat.format(initial.catalogTotal)})`}
+                value={draftParams.category}
+              />
+              {draftParams.category.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {draftParams.category.map((slug) => (
+                    <button
+                      aria-label={`Remove ${categoryLabelMap.get(slug) ?? slug}`}
+                      className="inline-flex h-7 items-center gap-1.5 rounded-full border border-accent-text bg-surface-2 px-2.5 text-xs font-medium text-fg transition-colors hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+                      key={slug}
+                      onClick={() =>
+                        updateDraft({
+                          category: draftParams.category.filter((item) => item !== slug),
+                        })
+                      }
+                      type="button"
+                    >
+                      <span>{categoryLabelMap.get(slug) ?? slug}</span>
+                      <X aria-hidden className="size-3.5 text-muted" />
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
 
             <ChoiceGroup
               choices={RAM_CHOICES}
               label="RAM ceiling"
               look="chips"
-              onChange={(value) => updateFilter({ ram: (value as SelfHostRamTier | "") ?? "" })}
-              value={params.ram}
+              onChange={(value) => updateDraft({ ram: (value as SelfHostRamTier | "") ?? "" })}
+              value={draftParams.ram}
             />
 
             {installChoices.length > 0 ? (
@@ -525,8 +573,8 @@ export function SelfHostDirectoryBrowser({
                 label="Install method"
                 look="chips"
                 multiple
-                onChange={(value) => updateFilter({ install: value as string[] })}
-                value={params.install}
+                onChange={(value) => updateDraft({ install: value as string[] })}
+                value={draftParams.install}
               />
             ) : null}
 
@@ -536,9 +584,9 @@ export function SelfHostDirectoryBrowser({
               look="chips"
               multiple
               onChange={(value) =>
-                updateFilter({ maintenance: value as SelfHostMaintenanceStatus[] })
+                updateDraft({ maintenance: value as SelfHostMaintenanceStatus[] })
               }
-              value={params.maintenance}
+              value={draftParams.maintenance}
             />
 
             <ChoiceGroup
@@ -546,15 +594,15 @@ export function SelfHostDirectoryBrowser({
               label="Source model"
               look="chips"
               multiple
-              onChange={(value) => updateFilter({ source: value as SelfHostSourceModel[] })}
-              value={params.source}
+              onChange={(value) => updateDraft({ source: value as SelfHostSourceModel[] })}
+              value={draftParams.source}
             />
 
             <Select
               label="Exact license"
-              onChange={(value) => updateFilter({ license: value ? [value] : [] })}
+              onChange={(value) => updateDraft({ license: value ? [value] : [] })}
               options={licenseOptions}
-              value={params.license[0] ?? ""}
+              value={draftParams.license[0] ?? ""}
             />
 
             <ChoiceGroup
@@ -562,31 +610,33 @@ export function SelfHostDirectoryBrowser({
               label="Storage footprint"
               look="chips"
               onChange={(value) =>
-                updateFilter({ storage: (value as SelfHostStorageTier | "") ?? "" })
+                updateDraft({ storage: (value as SelfHostStorageTier | "") ?? "" })
               }
-              value={params.storage}
+              value={draftParams.storage}
             />
 
             <div className="flex flex-col gap-3 border-t border-line pt-4">
               <Switch
-                checked={params.hideArchived}
+                checked={draftParams.hideArchived}
                 label="Hide archived projects"
-                onChange={(event) => updateFilter({ hideArchived: event.target.checked })}
+                onChange={(event) => updateDraft({ hideArchived: event.target.checked })}
               />
               <Switch
-                checked={params.signal.includes("mobile")}
+                checked={draftParams.signal.includes("mobile")}
                 label="Has mobile app"
-                onChange={(event) => toggleSignal("mobile", event.target.checked)}
+                onChange={(event) => toggleDraftSignal("mobile", event.target.checked)}
               />
               <Switch
-                checked={params.signal.includes("no-db")}
+                checked={draftParams.signal.includes("no-db")}
                 label="No external database needed"
-                onChange={(event) => toggleSignal("no-db", event.target.checked)}
+                onChange={(event) => toggleDraftSignal("no-db", event.target.checked)}
               />
             </div>
           </>
         }
-        onClearFilters={clearFiltersOnly}
+        onApplyFilters={applyDraftFilters}
+        onClearFilters={clearDraftFilters}
+        onFiltersOpenChange={handleDrawerOpenChange}
         search={
           <TextField
             autoComplete="off"

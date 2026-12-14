@@ -26,6 +26,7 @@ import {
   formatStars,
   parseBrowserSearchParams,
   parseSelfHostAppsSearchParams,
+  resolveSelfHostFilterTarget,
   SelfHostAppsSearchInputError,
   selectSelfHostApps,
 } from "../../lib/self-host-apps/search.ts";
@@ -515,6 +516,66 @@ test("buildSelfHostCategoryDestination routes published categories to category p
   assert.equal(
     buildSelfHostCategoryDestination("../evil", defaultSelfHostAppsSearchParams(), published),
     "/self-host-apps",
+  );
+});
+
+test("resolveSelfHostFilterTarget routes single published category to category page and multiple categories to /self-host-apps", () => {
+  const published = new Set(["ai-ml", "automation", "photos"]);
+  const base = {
+    ...defaultSelfHostAppsSearchParams(),
+    ram: "under-1gb",
+    install: ["docker"],
+    page: 2,
+  };
+
+  // 1 published category + extra filters -> category page with extra filters and page reset to 1
+  assert.deepEqual(
+    resolveSelfHostFilterTarget({ ...base, category: ["ai-ml"] }, published),
+    {
+      pathname: "/self-host-apps/categories/ai-ml",
+      url: "/self-host-apps/categories/ai-ml?install=docker&ram=under-1gb",
+      targetLockedCategory: "ai-ml",
+    },
+  );
+
+  // 2+ categories + extra filters -> main /self-host-apps route with multi-category query
+  assert.deepEqual(
+    resolveSelfHostFilterTarget({ ...base, category: ["automation", "ai-ml"] }, published),
+    {
+      pathname: "/self-host-apps",
+      url: "/self-host-apps?category=ai-ml&category=automation&install=docker&ram=under-1gb",
+      targetLockedCategory: undefined,
+    },
+  );
+
+  // 0 categories + extra filters -> main /self-host-apps route
+  assert.deepEqual(
+    resolveSelfHostFilterTarget({ ...base, category: [] }, published),
+    {
+      pathname: "/self-host-apps",
+      url: "/self-host-apps?install=docker&ram=under-1gb",
+      targetLockedCategory: undefined,
+    },
+  );
+
+  // Duplicate entries of the same published category deduplicate to 1 -> category page
+  assert.deepEqual(
+    resolveSelfHostFilterTarget({ ...base, category: ["ai-ml", "ai-ml"] }, published),
+    {
+      pathname: "/self-host-apps/categories/ai-ml",
+      url: "/self-host-apps/categories/ai-ml?install=docker&ram=under-1gb",
+      targetLockedCategory: "ai-ml",
+    },
+  );
+
+  // Single unpublished category stays on /self-host-apps without 404ing
+  assert.deepEqual(
+    resolveSelfHostFilterTarget({ ...base, category: ["unpub"] }, published),
+    {
+      pathname: "/self-host-apps",
+      url: "/self-host-apps?category=unpub&install=docker&ram=under-1gb",
+      targetLockedCategory: undefined,
+    },
   );
 });
 

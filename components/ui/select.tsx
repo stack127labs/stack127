@@ -195,3 +195,78 @@ export function Select({
     </AriaSelect>
   );
 }
+
+/** A multi-choice dropdown (for filters where visitors can pick one or several items). */
+export function MultiSelect({
+  label,
+  hideLabel,
+  options,
+  value,
+  onChange,
+  placeholder = "Choose...",
+  hint,
+  error,
+  disabled,
+  name,
+  className,
+}: {
+  label: ReactNode;
+  hideLabel?: boolean;
+  options: SelectOption[];
+  value: readonly string[];
+  onChange?: (value: string[]) => void;
+  placeholder?: string;
+  hint?: ReactNode;
+  error?: ReactNode;
+  disabled?: boolean;
+  name?: string;
+  className?: string;
+}) {
+  const wrapper = cx("flex min-w-0 flex-col gap-1.5", className);
+  const portal = useDialogPortal() ?? undefined;
+  const labelEl = <Label className={cx(labelText, hideLabel && "sr-only")}>{label}</Label>;
+
+  return (
+    <AriaSelect
+      className={wrapper}
+      isDisabled={disabled}
+      isInvalid={Boolean(error)}
+      name={name}
+      onChange={(keys) => onChange?.(keys.map(String))}
+      placeholder={placeholder}
+      selectionMode="multiple"
+      validationBehavior="aria"
+      value={value}
+    >
+      {labelEl}
+      <AriaButton
+        className={cx(
+          controlBox,
+          controlSize,
+          "flex items-center justify-between gap-2 text-left outline-none",
+          "data-focus-visible:border-accent-text data-focus-visible:ring-2 data-focus-visible:ring-accent-text/25",
+        )}
+      >
+        <SelectValue className="truncate data-placeholder:text-faint">
+          {({ selectedText, selectedItems, defaultChildren, isPlaceholder }) =>
+            isPlaceholder || selectedItems.length === 0
+              ? defaultChildren
+              : selectedItems.length === 1
+                ? selectedText
+                : `${selectedItems.length} selected`
+          }
+        </SelectValue>
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-faint" />
+      </AriaButton>
+      <Messages error={error} hint={hint} />
+      <Popover
+        UNSTABLE_portalContainer={portal}
+        className={popover}
+        offset={4}
+        placement="bottom start"
+      >
+        <Options items={options} />
+      </Popover>
+    </AriaSelect>
+  );
+}

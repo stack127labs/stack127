@@ -315,6 +315,61 @@ export function buildSelfHostSearchQuery(
 
 const VALID_CATEGORY_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+export type SelfHostFilterTarget = {
+  pathname: string;
+  url: string;
+  targetLockedCategory: string | undefined;
+};
+
+/**
+ * Resolve the canonical route and query string for a self-host filter state:
+ * - Exactly 1 valid published category routes to `/self-host-apps/categories/<slug>`
+ * - 0 categories, 2+ categories, or an unpublished category stays on `/self-host-apps`
+ */
+export function resolveSelfHostFilterTarget(
+  nextParams: SelfHostAppsSearchParams,
+  publishedCategories?: ReadonlySet<string> | readonly string[] | null,
+  options: { preservePage?: boolean } = {},
+): SelfHostFilterTarget {
+  const page = options.preservePage ? nextParams.page : 1;
+  const cleanCategories = [
+    ...new Set(
+      nextParams.category
+        .map((value) => value.trim())
+        .filter((slug) => Boolean(slug) && VALID_CATEGORY_SLUG_RE.test(slug) && slug.length <= 120),
+    ),
+  ];
+
+  const publishedSet =
+    publishedCategories instanceof Set
+      ? publishedCategories
+      : publishedCategories
+        ? new Set(publishedCategories)
+        : null;
+
+  if (cleanCategories.length === 1 && (!publishedSet || publishedSet.has(cleanCategories[0]))) {
+    const slug = cleanCategories[0];
+    const pathname = `/self-host-apps/categories/${encodeURIComponent(slug)}`;
+    const query = buildSelfHostSearchQuery(
+      { ...nextParams, category: [slug], page },
+      { lockedCategory: slug, includeLockedCategory: false },
+    );
+    return {
+      pathname,
+      url: query ? `${pathname}?${query}` : pathname,
+      targetLockedCategory: slug,
+    };
+  }
+
+  const pathname = "/self-host-apps";
+  const query = buildSelfHostSearchQuery({ ...nextParams, category: cleanCategories, page });
+  return {
+    pathname,
+    url: query ? `${pathname}?${query}` : pathname,
+    targetLockedCategory: undefined,
+  };
+}
+
 /**
  * Build the canonical route and query string for switching the category filter.
  * Published categories route to `/self-host-apps/categories/<slug>` while keeping
@@ -327,32 +382,11 @@ export function buildSelfHostCategoryDestination(
   options: { preservePage?: boolean } = {},
 ): string {
   const slug = (nextCategory ?? "").trim();
-  const page = options.preservePage ? currentParams.page : 1;
-
-  if (!slug || !VALID_CATEGORY_SLUG_RE.test(slug) || slug.length > 120) {
-    const query = buildSelfHostSearchQuery({ ...currentParams, category: [], page });
-    return query ? `/self-host-apps?${query}` : "/self-host-apps";
-  }
-
-  const publishedSet =
-    publishedCategories instanceof Set
-      ? publishedCategories
-      : publishedCategories
-        ? new Set(publishedCategories)
-        : null;
-
-  if (!publishedSet || publishedSet.has(slug)) {
-    const query = buildSelfHostSearchQuery(
-      { ...currentParams, category: [slug], page },
-      { lockedCategory: slug, includeLockedCategory: false },
-    );
-    const pathname = `/self-host-apps/categories/${encodeURIComponent(slug)}`;
-    return query ? `${pathname}?${query}` : pathname;
-  }
-
-  // Fallback for an unpublished category slug: keep filtering on the main directory route.
-  const query = buildSelfHostSearchQuery({ ...currentParams, category: [slug], page });
-  return query ? `/self-host-apps?${query}` : "/self-host-apps";
+  return resolveSelfHostFilterTarget(
+    { ...currentParams, category: slug ? [slug] : [] },
+    publishedCategories,
+    options,
+  ).url;
 }
 
 export function countActiveFilters(

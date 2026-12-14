@@ -18,6 +18,10 @@ export function FilterBar({
   filters,
   activeFilters = 0,
   onClearFilters,
+  clearDisabled,
+  onApplyFilters,
+  applyLabel,
+  onFiltersOpenChange,
   sort,
   count,
   view,
@@ -31,6 +35,14 @@ export function FilterBar({
   /** How many filters are on, shown on the button. */
   activeFilters?: number;
   onClearFilters?: () => void;
+  /** Override whether "Clear all" is disabled (useful when filters are staged in a draft). */
+  clearDisabled?: boolean;
+  /** Called when the visitor clicks the primary footer button to apply staged drawer filters. */
+  onApplyFilters?: () => void;
+  /** Label for the primary footer button (defaults to "Apply filters" when onApplyFilters is set, else "Show results"). */
+  applyLabel?: string;
+  /** Called whenever the Filters drawer opens or closes. */
+  onFiltersOpenChange?: (open: boolean) => void;
   /** A Select with hideLabel, or a fragment of two (a sort and the choice it needs). */
   sort?: ReactNode;
   /** "1,240 apps" or "12 of 1,240 apps". Announced when it changes. */
@@ -40,6 +52,10 @@ export function FilterBar({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    onFiltersOpenChange?.(next);
+  };
   return (
     <div className={cx("flex flex-col gap-3", className)}>
       <div className="flex flex-wrap items-end gap-2">
@@ -47,7 +63,7 @@ export function FilterBar({
         {filters ? (
           <Button
             icon={<SlidersHorizontal aria-hidden />}
-            onClick={() => setOpen(true)}
+            onClick={() => handleOpenChange(true)}
             variant={activeFilters ? "primary" : "secondary"}
           >
             Filters{activeFilters ? ` (${activeFilters})` : ""}
@@ -97,16 +113,26 @@ export function FilterBar({
           footer={
             <>
               {onClearFilters ? (
-                <Button disabled={!activeFilters} onClick={onClearFilters} variant="ghost">
+                <Button
+                  disabled={clearDisabled ?? !activeFilters}
+                  onClick={onClearFilters}
+                  variant="ghost"
+                >
                   Clear all
                 </Button>
               ) : null}
-              <Button onClick={() => setOpen(false)} variant="primary">
-                Show results
+              <Button
+                onClick={() => {
+                  onApplyFilters?.();
+                  handleOpenChange(false);
+                }}
+                variant="primary"
+              >
+                {applyLabel ?? (onApplyFilters ? "Apply filters" : "Show results")}
               </Button>
             </>
           }
-          onOpenChange={setOpen}
+          onOpenChange={handleOpenChange}
           open={open}
           title="Filters"
         >
