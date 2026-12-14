@@ -1,5 +1,9 @@
 import { softwareLicenses } from "../software-licenses/data.ts";
-import { getRecommendedPickInfo } from "./picks.ts";
+import {
+  getCategoryRecommendedPickIndex,
+  getRecommendedPickInfo,
+  hasCategoryRecommendedPicks,
+} from "./picks.ts";
 import {
   SELF_HOST_APPS_SORTS,
   SELF_HOST_MAINTENANCE_VALUES,
@@ -559,7 +563,11 @@ const HOMELAB_CATALOG_METHODS = new Set([
  * - Trending uses real 30-day star gain when available (Step 2a), falling back to
  *   rising star velocity on active repos created within the last 36 months.
  */
-export function computeRecommendedScore(app: SelfHostAppRecord, referenceDate: string): number {
+export function computeRecommendedScore(
+  app: SelfHostAppRecord,
+  referenceDate: string,
+  activeCategory?: string,
+): number {
   const stars = Math.max(0, app.stars ?? 0);
   if (app.maintenanceStatus === "archived") {
     return -1000 + Math.log10(1 + stars);
@@ -625,16 +633,23 @@ export function computeRecommendedScore(app: SelfHostAppRecord, referenceDate: s
           : 0;
   const completenessPts = (app.iconUrl ? 3 : 0) + (app.ramMinMb !== null ? 3 : 0);
 
-  // 6. Curated tier boost (organic-scale so staples, standout gems, and rising apps blend)
-  const pick = getRecommendedPickInfo(app.slug);
+  // 6. Curated tier boost (category-specific picks on category pages; global blended tiers on main directory)
   let pickPts = 0;
-  if (pick) {
-    if (pick.tier === "staple") {
-      pickPts = Math.max(38, 48 - pick.tierIndex);
-    } else if (pick.tier === "gem") {
-      pickPts = Math.max(22, 36 - pick.tierIndex * 0.45);
-    } else {
-      pickPts = Math.max(8, 22 - pick.tierIndex * 0.28);
+  if (activeCategory && hasCategoryRecommendedPicks(activeCategory)) {
+    const catIdx = getCategoryRecommendedPickIndex(activeCategory, app.slug);
+    if (catIdx !== null) {
+      pickPts = Math.max(36, 72 - catIdx * 3);
+    }
+  } else {
+    const pick = getRecommendedPickInfo(app.slug);
+    if (pick) {
+      if (pick.tier === "staple") {
+        pickPts = Math.max(38, 48 - pick.tierIndex);
+      } else if (pick.tier === "gem") {
+        pickPts = Math.max(22, 36 - pick.tierIndex * 0.45);
+      } else {
+        pickPts = Math.max(8, 22 - pick.tierIndex * 0.28);
+      }
     }
   }
 
@@ -705,6 +720,7 @@ export function selectSelfHostApps(
 
   const phrase = params.q.trim().toLowerCase().replace(/\s+/g, " ");
   const words = phrase ? phrase.split(" ").filter(Boolean) : [];
+  const activeCategory = params.category.length === 1 ? params.category[0] : undefined;
 
   const matched: { app: SelfHostAppRecord; score: number; recScore: number }[] = [];
 
@@ -772,7 +788,11 @@ export function selectSelfHostApps(
       if (!signalOk) continue;
     }
 
-    matched.push({ app, score, recScore: computeRecommendedScore(app, referenceDate) });
+    matched.push({
+      app,
+      score,
+      recScore: computeRecommendedScore(app, referenceDate, activeCategory),
+    });
   }
 
   matched.sort((a, b) => {
@@ -992,11 +1012,17 @@ export function formatRelativeAge(iso: string | null, referenceDateIso: string):
 
 const CATEGORY_ACRONYMS: Record<string, string> = {
   ai: "AI",
+  bi: "BI",
   ml: "ML",
   pdfs: "PDFs",
   pdf: "PDF",
   iot: "IoT",
   dns: "DNS",
+  docker: "Docker",
+  paas: "PaaS",
+  git: "Git",
+  rss: "RSS",
+  vpn: "VPN",
 };
 
 /** Sentence-case a DB category name while preserving technical acronyms (AI, ML, PDFs, IoT, DNS). */

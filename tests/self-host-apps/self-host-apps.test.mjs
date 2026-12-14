@@ -3,12 +3,16 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import {
+  CATEGORY_RECOMMENDED_PICKS,
   CORE_STAPLE_PICKS,
   EXTENDED_CATEGORY_PICKS,
+  getCategoryRecommendedPickIndex,
   getRecommendedPickInfo,
+  hasCategoryRecommendedPicks,
   RECOMMENDED_SELF_HOST_PICKS,
   STANDOUT_GEM_PICKS,
 } from "../../lib/self-host-apps/picks.ts";
+import { selfHostAppCategories } from "../../scripts/self-host-apps/lib/categories.mjs";
 import {
   buildSelfHostCategoryDestination,
   buildSelfHostSearchQuery,
@@ -362,6 +366,40 @@ test("computeRecommendedScore blends staples, standout gems, and trending apps w
   assert.equal(searchRes.apps[0]?.slug, "custom-fresh-app");
 });
 
+test("CATEGORY_RECOMMENDED_PICKS covers every category and ranks category anchors ahead of unrelated global staples", () => {
+  for (const cat of selfHostAppCategories) {
+    assert.ok(hasCategoryRecommendedPicks(cat.slug), `missing category picks for ${cat.slug}`);
+    const list = CATEGORY_RECOMMENDED_PICKS[cat.slug];
+    assert.ok(list.length >= 10 && list.length <= 12, `${cat.slug} expected 10-12 picks`);
+    assert.equal(new Set(list).size, list.length, `${cat.slug} has duplicate picks`);
+  }
+
+  assert.equal(getCategoryRecommendedPickIndex("analytics", "umami"), 0);
+  assert.equal(getCategoryRecommendedPickIndex("storage-backup", "kopia"), 0);
+  assert.equal(getCategoryRecommendedPickIndex("storage-backup", "immich"), null);
+
+  const kopia = {
+    ...FIXTURES[1],
+    slug: "kopia",
+    name: "Kopia",
+    stars: 8500,
+    categories: [{ slug: "storage-backup", name: "Storage & backup" }],
+  };
+  const immichBackup = {
+    ...FIXTURES[0],
+    categories: [{ slug: "storage-backup", name: "Storage & backup" }],
+  };
+  const archivedKopia = { ...kopia, maintenanceStatus: "archived" };
+
+  // Inside storage-backup, category #1 pick Kopia outranks global staple Immich
+  assert.ok(
+    computeRecommendedScore(kopia, REF_DATE, "storage-backup") >
+      computeRecommendedScore(immichBackup, REF_DATE, "storage-backup"),
+  );
+  // Archived category pick still sinks below zero
+  assert.ok(computeRecommendedScore(archivedKopia, REF_DATE, "storage-backup") < 0);
+});
+
 test("selectSelfHostApps caps dominant primary categories on unfiltered Recommended pages without dropping items", () => {
   const catalog = [];
   // 8 high-scoring AI apps that would otherwise fill the top of Page 1
@@ -595,10 +633,21 @@ test("display formatters produce concise labels without em-dashes or en-dashes",
   assert.equal(formatDatabaseSummary(true, ["postgresql"]), "PostgreSQL");
 
   assert.equal(formatCategoryName("ai & ml"), "AI & ML");
+  assert.equal(formatCategoryName("analytics & bi"), "Analytics & BI");
+  assert.equal(formatCategoryName("docker & paas"), "Docker & PaaS");
+  assert.equal(formatCategoryName("git & code hosting"), "Git & code hosting");
+  assert.equal(formatCategoryName("media automation"), "Media automation");
+  assert.equal(formatCategoryName("rss & feeds"), "RSS & feeds");
+  assert.equal(formatCategoryName("vpn & tunnels"), "VPN & tunnels");
   assert.equal(formatCategoryName("home automation & iot"), "Home automation & IoT");
   assert.equal(formatCategoryName("documents & pdfs"), "Documents & PDFs");
   assert.equal(formatCategoryName("networking & dns"), "Networking & DNS");
   assert.equal(formatCategoryInSentence("AI & ML"), "AI & ML");
+  assert.equal(formatCategoryInSentence("Analytics & BI"), "analytics & BI");
+  assert.equal(formatCategoryInSentence("Docker & PaaS"), "Docker & PaaS");
+  assert.equal(formatCategoryInSentence("Git & code hosting"), "Git & code hosting");
+  assert.equal(formatCategoryInSentence("RSS & feeds"), "RSS & feeds");
+  assert.equal(formatCategoryInSentence("VPN & tunnels"), "VPN & tunnels");
   assert.equal(formatCategoryInSentence("Automation"), "automation");
 
   assert.equal(formatInstallSummary(["unraid", "compose", "docker"], "official", true), "Docker · Compose · Unraid");

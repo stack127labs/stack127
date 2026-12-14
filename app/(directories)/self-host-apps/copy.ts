@@ -22,7 +22,10 @@ export function selfHostCategoryCopy(name: string, count: number): PageCopy {
   const inlineName = formatCategoryInSentence(name);
   return {
     title: `${countText}Self-Hosted ${name} Apps (Docker, RAM & Licenses)`,
-    h1: `Self-hosted <mark>${inlineName}</mark> apps`,
+    h1:
+      count > 0
+        ? `${countText}self-hosted <mark>${inlineName}</mark> apps`
+        : `Self-hosted <mark>${inlineName}</mark> apps`,
     description: `Compare ${countText}self-hosted ${inlineName} apps. Filter by RAM ceiling, Docker Compose or homelab store installs, recent activity, and license.`,
     type: "CollectionPage",
   };
