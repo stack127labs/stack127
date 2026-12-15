@@ -254,7 +254,11 @@ export async function detectGithubSchema(client) {
       count(*) filter (
         where attrelid = to_regclass('public.github_project_star_history')
           and attname in ('forks', 'open_issues', 'watchers')
-      ) = 3 as star_history_extra
+      ) = 3 as star_history_extra,
+      count(*) filter (
+        where attrelid = to_regclass('public.github_project_star_history')
+          and attname in ('closed_issues', 'merged_prs')
+      ) = 2 as star_history_issues_prs
     from pg_attribute
     where attrelid in ('public.github_projects'::regclass, to_regclass('public.github_project_star_history'))
       and not attisdropped
@@ -264,6 +268,7 @@ export async function detectGithubSchema(client) {
     retryMetadataAvailable: row.available === true,
     extendedTelemetryAvailable: row.extended_telemetry === true,
     starHistoryExtraAvailable: row.star_history_extra === true,
+    starHistoryIssuesPrsAvailable: row.star_history_issues_prs === true,
   };
 }
 
@@ -370,7 +375,11 @@ export async function writeRepositoryFacts(
   dryRun,
   retryMetadataAvailable = true,
   starHistoryAvailable = false,
-  { extendedTelemetryAvailable = false, starHistoryExtraAvailable = false } = {},
+  {
+    extendedTelemetryAvailable = false,
+    starHistoryExtraAvailable = false,
+    starHistoryIssuesPrsAvailable = false,
+  } = {},
 ) {
   if (!repository) throw new Error("repository not found or inaccessible");
 
@@ -553,7 +562,40 @@ export async function writeRepositoryFacts(
       );
       // One row per project per UTC day; a later refresh that day keeps the latest count.
       if (starHistoryAvailable && Number.isInteger(facts.stars) && facts.stars >= 0) {
-        if (starHistoryExtraAvailable) {
+        if (starHistoryExtraAvailable && starHistoryIssuesPrsAvailable) {
+          await client.query(
+            `
+              insert into public.github_project_star_history as hist (
+                github_project_id, recorded_on, stars, forks, open_issues, watchers, closed_issues, merged_prs, recorded_at
+              )
+              values ($1, ($2::timestamptz at time zone 'UTC')::date, $3, $4, $5, $6, $7, $8, $2::timestamptz)
+              on conflict (github_project_id, recorded_on) do update set
+                stars = excluded.stars,
+                forks = coalesce(excluded.forks, hist.forks),
+                open_issues = coalesce(excluded.open_issues, hist.open_issues),
+                watchers = coalesce(excluded.watchers, hist.watchers),
+                closed_issues = coalesce(excluded.closed_issues, hist.closed_issues),
+                merged_prs = coalesce(excluded.merged_prs, hist.merged_prs),
+                recorded_at = excluded.recorded_at
+              where hist.stars is distinct from excluded.stars
+                 or (excluded.forks is not null and hist.forks is distinct from excluded.forks)
+                 or (excluded.open_issues is not null and hist.open_issues is distinct from excluded.open_issues)
+                 or (excluded.watchers is not null and hist.watchers is distinct from excluded.watchers)
+                 or (excluded.closed_issues is not null and hist.closed_issues is distinct from excluded.closed_issues)
+                 or (excluded.merged_prs is not null and hist.merged_prs is distinct from excluded.merged_prs)
+            `,
+            [
+              projectResult.rows[0].id,
+              facts.checked_at,
+              facts.stars,
+              nonNegInt(facts.forks),
+              nonNegInt(facts.open_issues),
+              nonNegInt(facts.watchers),
+              facts.closed_issues_count,
+              facts.merged_prs_count,
+            ],
+          );
+        } else if (starHistoryExtraAvailable) {
           await client.query(
             `
               insert into public.github_project_star_history as hist (
@@ -665,7 +707,12 @@ export async function refreshGithub(client, args) {
 
   // Actions can pick up main before the independently deployed migration lands.
   // Detect once per run and keep the old writer/queue usable until columns exist.
-  const { retryMetadataAvailable, extendedTelemetryAvailable, starHistoryExtraAvailable } = await detectGithubSchema(client);
+  const {
+    retryMetadataAvailable,
+    extendedTelemetryAvailable,
+    starHistoryExtraAvailable,
+    starHistoryIssuesPrsAvailable,
+  } = await detectGithubSchema(client);
   if (!retryMetadataAvailable) console.warn("GitHub retry metadata unavailable (migration pending); using checked_at ordering and skipping failed-attempt writes.");
   // Same staged-migration guard for the star history table.
   const starHistoryAvailable = await hasStarHistoryTable(client);
@@ -730,7 +777,7 @@ export async function refreshGithub(client, args) {
             Boolean(args["dry-run"]),
             retryMetadataAvailable,
             starHistoryAvailable,
-            { extendedTelemetryAvailable, starHistoryExtraAvailable },
+            { extendedTelemetryAvailable, starHistoryExtraAvailable, starHistoryIssuesPrsAvailable },
           );
           refreshed += 1;
           console.log(`Refreshed GitHub facts: ${row.slug}`);
@@ -755,6 +802,7 @@ export async function refreshGithub(client, args) {
     "Star history available": starHistoryAvailable,
     "Extended telemetry available": extendedTelemetryAvailable,
     "Star history extra columns": starHistoryExtraAvailable,
+    "Star history issues/PRs columns": starHistoryIssuesPrsAvailable,
   }, failures);
   return {
     selected: rows.length,
@@ -765,6 +813,7 @@ export async function refreshGithub(client, args) {
     starHistoryAvailable,
     extendedTelemetryAvailable,
     starHistoryExtraAvailable,
+    starHistoryIssuesPrsAvailable,
   };
 }
 
