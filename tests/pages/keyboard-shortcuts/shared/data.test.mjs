@@ -1,49 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { loadShortcutApps } from "../../../../lib/shortcuts/index.ts";
 import { shortcutCount } from "../../../../lib/shortcuts/types.ts";
 
 const shortcutApps = await loadShortcutApps();
-const backlog = readFileSync(new URL("../../../../content_docs/keyboard-shortcuts/altplusctrl-backlog.md", import.meta.url), "utf8");
-const backlogRows = new Map(
-  backlog
-    .split("\n")
-    .filter((line) => line.startsWith("|") && !line.startsWith("| ---"))
-    .map((line) => {
-      const columns = line.split("|").map((column) => column.trim());
-      return [columns[2]?.replaceAll("`", ""), { status: columns[3], sourceUrl: columns[4] }];
-    })
-    .filter(([slug, row]) => Boolean(slug) && ["Verified", "Blocked", "Not started"].includes(row.status)),
-);
-const baselineSlugs = new Set([
-  "brave",
-  "chrome",
-  "claude-code",
-  "codex",
-  "cursor",
-  "excel",
-  "figma",
-  "firefox",
-  "ghostty",
-  "github",
-  "gmail",
-  "gnome",
-  "google-sheets",
-  "iterm2",
-  "macos",
-  "neovim",
-  "notion",
-  "opencode",
-  "pi-coding-agent",
-  "powershell",
-  "slack",
-  "vim",
-  "vscode",
-  "windows",
-  "windows-terminal",
-  "zed",
-]);
 
 test("the reference contains the baseline app set", () => {
   assert.ok(shortcutApps.length >= 26);
@@ -57,28 +17,6 @@ test("the reference contains the baseline app set", () => {
 test("deferred apps are not presented as verified entries", () => {
   assert.equal(shortcutApps.some((app) => app.slug === "grok-build"), false);
   assert.equal(shortcutApps.some((app) => app.slug === "orbstack"), false);
-});
-
-test("backlog and app records stay in sync", () => {
-  for (const app of shortcutApps) {
-    const row = backlogRows.get(app.slug);
-    if (!row) {
-      assert.equal(baselineSlugs.has(app.slug), true, `${app.slug} needs a backlog row or baseline allowance`);
-      continue;
-    }
-    assert.equal(row.status, "Verified", `${app.slug} has a data module but is not Verified in the backlog`);
-    assert.equal(row.sourceUrl, app.sourceUrl, `${app.slug} source URL differs between the backlog and data record`);
-  }
-
-  const appSlugs = new Set(shortcutApps.map((app) => app.slug));
-  for (const [slug, row] of backlogRows) {
-    if (row.status === "Verified") {
-      assert.equal(appSlugs.has(slug), true, `${slug} is Verified but has no data module`);
-    }
-    if (row.status === "Blocked" || row.status === "Not started") {
-      assert.equal(appSlugs.has(slug), false, `${slug} is ${row.status} but has a data module`);
-    }
-  }
 });
 
 test("every app has a source and documented data", () => {

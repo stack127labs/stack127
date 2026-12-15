@@ -1,6 +1,6 @@
 /** A category page needs at least this many published apps. */
 export const MIN_CATEGORY_APPS = 15;
-export type AppDirectory = "self-host-apps" | "cli-apps";
+export type AppDirectory = "self-host-apps";
 export type AppCategoryCount = { slug: string; name: string; count: number };
 export type AppCategoryLink = AppCategoryCount & { href: string };
 

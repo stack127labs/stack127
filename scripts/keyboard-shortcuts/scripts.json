@@ -1,6 +1,6 @@
 [
   {
     "file": "sync-pages.mjs",
-    "purpose": "Generates compact shortcut metadata, lazy app loaders, and concrete route wrappers from verified app records."
+    "purpose": "Generates the compact shortcut catalog and lazy app loaders in lib/shortcuts from verified app records."
   }
 ]

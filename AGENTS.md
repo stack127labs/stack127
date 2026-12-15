@@ -53,7 +53,7 @@ The agent the user talks to is the `lead`.
 - Site routes live under `app/`.
 - Tools and references use flat public URLs.
 - Catalog source lives in `app/(site)/(catalogs)/`.
-- Directory source lives in `app/(site)/(directories)/`, including stable fact pages such as `/tld-directory`.
+- Directory source lives in `app/(site)/(directories)/`, including stable fact pages such as `/software-licenses-for-self-hosting`.
 - Course source lives in `app/(site)/(courses)/`.
 - Home, about, privacy, terms, and labs live in `app/(site)/(site-pages)/`.
 - Tool source lives in `app/(site)/(tools)/<slug>/`. Every tool uses the same flat folder. Code shared by a tool family lives in `app/ui/tools/`.

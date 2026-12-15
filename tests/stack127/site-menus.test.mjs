@@ -14,7 +14,7 @@ const menus = buildSiteMenus({
     feature("ad-networks", "directory", "Ad networks", [{ value: 40 }, { value: 9000 }]),
     feature("self-hosting-for-beginners", "course", "Self-hosting for beginners"),
     feature("labs", "site", "Labs"),
-    feature("epp-status-codes", "directory", "EPP status codes", []),
+    feature("file-storage", "directory", "File storage", []),
   ],
   toolSlugs: ["mrr-calculator", "dns-lookup", "mrr-calculator"],
 });
@@ -27,7 +27,7 @@ test("menus list catalogs and directories in source order with lowercase names a
   assert.deepEqual(menus.directories.map(({ href, label, count }) => [href, label, count]), [
     ["/self-host-apps", "self-host apps", 1200],
     ["/ad-networks", "ad networks", 40],
-    ["/epp-status-codes", "epp status codes", null],
+    ["/file-storage", "file storage", null],
   ]);
 });
 

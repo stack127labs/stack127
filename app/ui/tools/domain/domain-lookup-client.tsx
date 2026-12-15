@@ -279,8 +279,9 @@ export function UnavailableNote({ registration }: { registration: DomainRegistra
         </p>
         <p>
           We have no lookup service we can use for <code>.{registration.query.tld}</code>. Its registry offers none, or its
-          WHOIS server didn't pass our tests. That is a gap in what the ending offers, not a problem with the domain. The{" "}
-          <a href="/tld-directory">TLD directory</a> lists which endings we can and cannot check.
+          WHOIS server didn't pass our tests. That is a gap in what the ending offers, not a problem with the domain. Find
+          the registry's own lookup in{" "}
+          <a href="https://www.iana.org/domains/root/db" rel="noreferrer" target="_blank">IANA's root zone database</a>.
         </p>
       </div>
     );

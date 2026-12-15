@@ -3,7 +3,6 @@ import { cacheBodyDigest } from "@/scripts/stack127/cache/refresh.mjs";
 import { NextResponse } from "next/server";
 import { cacheAuthorized } from "@/lib/cache-auth";
 import { loadDirectoryAppsBySlugs } from "@/lib/apps";
-import { loadTerminalApps } from "@/lib/terminal-apps";
 import { loadSelfHostAppsSearch } from "@/lib/self-host-apps-search-data";
 import { parseSelfHostAppsSearchParams } from "@/lib/self-host-apps-search";
 import { loadSelfHostedAppResourcePlannerEntry } from "@/lib/self-hosted-app-resource-planner/data";
@@ -57,11 +56,9 @@ export async function POST(request: Request) {
             expected = visible ? await loadAppDirectoryIndex(appDirectory) : null;
           } else {
             const slug = path.split("/").at(-1)!;
-            const parent = (path === "/api/cli-apps/index" ? "cli-apps"
-              : path.startsWith("/api/self-host-apps/") ? "self-host-apps" : "self-hosted-app-resource-planner");
+            const parent = path.startsWith("/api/self-host-apps/") ? "self-host-apps" : "self-hosted-app-resource-planner";
             const visible = (await getPool().query("select is_published from public.stack127_pages where slug=$1", [parent])).rows[0]?.is_published;
             if (!visible) expected = null;
-            else if (path === "/api/cli-apps/index") expected = await loadTerminalApps();
             else if (path === "/api/self-host-apps/search") {
               expected = await loadSelfHostAppsSearch(parseSelfHostAppsSearchParams(new URLSearchParams()));
             } else if (path.startsWith("/api/self-host-apps/")) expected = (await loadDirectoryAppsBySlugs([slug]))[0] ?? null;

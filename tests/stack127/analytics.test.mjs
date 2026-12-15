@@ -55,19 +55,6 @@ test("Umami collection reaches its handler without a published page record", asy
   assert.equal(response.headers.get("X-Stack127-Cache-Class"), null);
 });
 
-test("CLI app pages and their index share the Cloudflare catalog purge tag", async () => {
-  const { proxy } = publicationProxy({ published: true });
-  for (const pathname of ["/cli-apps", "/api/cli-apps/index"]) {
-    const response = await proxy(request(pathname));
-    assert.equal(response.status, 200);
-    const tags = response.headers.get("Cache-Tag").split(",");
-    assert.ok(tags.includes("stack127-public"));
-    assert.ok(tags.includes("cli-apps-catalog"));
-    assert.ok(tags.includes(`page:${pathname.slice(1).replaceAll("/", ":")}`));
-  }
-});
-
-
 test("the analytics exception leaves unpublished pages and other vitals paths blocked", async () => {
   const { proxy, lookups } = publicationProxy();
   for (const pathname of ["/missing-page", "/vitals", "/vitals/api/send/extra"]) {
@@ -103,7 +90,7 @@ test("query responses send noindex and a clean canonical on every proxy response
 
 test("directory parent and child documents share the inherited-icon purge tag", async () => {
   const { proxy } = publicationProxy({ published: true });
-  for (const [parent, tag] of [["keyboard-shortcuts", "keyboard-shortcuts-catalog"], ["ad-networks", "ad-networks-catalog"]]) {
+  for (const [parent, tag] of [["platform-fees", "platform-fees-catalog"], ["ad-networks", "ad-networks-catalog"]]) {
     for (const path of [`/${parent}`, `/${parent}/example`, `/${parent}/example?_rsc=payload`]) {
       const response = await proxy(request(path));
       assert.equal(response.status, 200);

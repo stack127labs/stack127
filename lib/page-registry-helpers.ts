@@ -41,9 +41,6 @@ export async function resolvePagePublicationState<Page extends RegistryPublicati
 export const homePageSlugs = [
   "about",
   "ad-networks",
-  "cli-apps",
-  "epp-status-codes",
-  "keyboard-shortcuts",
   "labs",
   "launch-directories",
   "platform-fees",
@@ -52,7 +49,6 @@ export const homePageSlugs = [
   "self-hosting-for-beginners",
   "software-licenses-for-self-hosting",
   "terms",
-  "tld-directory",
 ] as const;
 
 const homePageSlugSet = new Set<string>(homePageSlugs);

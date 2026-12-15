@@ -11,7 +11,7 @@ import { isPrivateApiPath, isCanonicalPrivateApiPath } from "./lib/data-api/path
 import { notFoundResponse } from "./lib/data-api/private-response.mjs";
 
 function isPublicApiPath(pathname: string) {
-  return /^\/api\/(?:ad-networks(?:\/|$)|cache(?:\/|$)|cli-apps(?:\/|$)|app-directories(?:\/|$)|dns(?:\/|$)|domain(?:\/|$)|self-host-apps(?:\/|$)|shortcuts(?:\/|$)|resource-planner-app(?:\/|$)|resource-planner-index(?:\/|$)|ip-asn-lookup(?:\/|$)|health(?:\/|$))/.test(pathname);
+  return /^\/api\/(?:ad-networks(?:\/|$)|cache(?:\/|$)|app-directories(?:\/|$)|dns(?:\/|$)|domain(?:\/|$)|self-host-apps(?:\/|$)|shortcuts(?:\/|$)|resource-planner-app(?:\/|$)|resource-planner-index(?:\/|$)|ip-asn-lookup(?:\/|$)|health(?:\/|$))/.test(pathname);
 }
 
 export async function proxy(request: NextRequest) {
@@ -79,17 +79,15 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/sitemap.xml") tags.push("sitemap");
   if (pathname.startsWith("/self-host-apps/categories/") || pathname === "/self-host-apps" || pathname === "/self-hosted-app-resource-planner" || pathname === "/api/resource-planner-index" || pathname === "/api/self-host-apps/search") tags.push("self-host-catalog");
   if ((pathname.startsWith("/api/self-host-apps/") && pathname !== "/api/self-host-apps/search") || pathname.startsWith("/api/resource-planner-app/")) tags.push("self-host-detail");
-  if (pathname.startsWith("/cli-apps/categories/") || pathname === "/cli-apps" || pathname === "/api/cli-apps/index") tags.push("cli-apps-catalog");
   if (pathname === "/platform-fees" || pathname.startsWith("/platform-fees/")) tags.push("platform-fees-catalog");
   if (pathname === "/ad-networks" || pathname.startsWith("/ad-networks/") || pathname.startsWith("/api/ad-networks/") || pathname === "/ad-network-checker") tags.push("ad-networks-catalog");
-  if (pathname === "/keyboard-shortcuts" || pathname.startsWith("/keyboard-shortcuts/")) tags.push("keyboard-shortcuts-catalog");
   // Same tag as appDirectoryEdgeTag() in lib/indie-hacker-apps/directories.ts. Record events purge it.
   const appDirectoryApi = /^\/api\/app-directories\/([a-z0-9-]+)\//.exec(pathname)?.[1];
   if (appDirectoryApi) tags.push(`app-directory:${appDirectoryApi}`);
   response.headers.set("Cache-Tag", tags.join(","));
   const filterQuery = new URLSearchParams(userQuery);
   filterQuery.delete("page");
-  const directory = new Set(["self-host-apps", "cli-apps", "launch-directories"]);
+  const directory = new Set(["self-host-apps", "launch-directories"]);
   response.headers.set("X-Stack127-Cache-Class", pathname === "/sitemap.xml" ? "sitemap" : filterQuery.size ? "filters" : pathname === "/" || directory.has(pathname.slice(1)) ? "directory" : "content");
   return withQueryIndexing(response);
 }

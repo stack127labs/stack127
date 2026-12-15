@@ -19,7 +19,7 @@ URLs stay short and flat:
 | Page | Example |
 | --- | --- |
 | Tool | `/dns-lookup` |
-| Directory | `/cli-apps` |
+| Directory | `/self-host-apps` |
 | Catalog | `/dns-tools` |
 | Course | `/self-hosting-for-beginners` |
 
@@ -62,7 +62,7 @@ Catalog routes live under `app/(site)/(catalogs)/`.
 
 ## Directories
 
-Directories help someone find, compare, or look up things: third-party software, platforms, and stable facts such as codes, licenses, TLDs, and keyboard shortcuts. The self-host apps, CLI apps, TLD directory, and EPP status codes all belong here. There is no separate reference family.
+Directories help someone find, compare, or look up things: third-party software, platforms, and stable facts such as software licenses. The self-host apps, ad networks, platform fees, and software licenses directories all belong here. There is no separate reference family.
 
 A directory page's introduction and sections live in `content/*.mdx` beside its route. Its title and card text live in `stack127_directory_pages`, the same way a tool's live in `stack127_tool_pages`. See [directory-pages.md](directory-pages.md). Published, indexable child pages, such as `/ad-networks/<slug>`, get their own row.
 

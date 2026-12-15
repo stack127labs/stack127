@@ -17,13 +17,13 @@ export function NavigationExamples() {
         note="Above every page title but home's. Sections show lowercase, like the main menu; the page keeps its own name. A tool sits under its primary catalog. Pass the trail to PageHeader."
         source="app/ui/site/breadcrumbs.tsx, lib/breadcrumbs.ts"
         title="Breadcrumbs"
-        usage={{ label: "TSX", code: `<PageHeader breadcrumbs={await getBreadcrumbs("keyboard-shortcuts/claude-code", app.name)}>
+        usage={{ label: "TSX", code: `<PageHeader breadcrumbs={await getBreadcrumbs("ad-networks/mediavine", network.name)}>
   <h1>…</h1>
 </PageHeader>` }}
       >
         <div className={styles.stack}>
           <Breadcrumbs items={[{ name: "stack127", href: "/", section: true }, { name: "domain tools", href: "/domain-tools", section: true }, { name: "Domain age checker", href: "/domain-age", section: false }]} />
-          <Breadcrumbs items={[{ name: "stack127", href: "/", section: true }, { name: "Keyboard shortcuts", href: "/keyboard-shortcuts", section: true }, { name: "Claude Code", href: "/keyboard-shortcuts/claude-code", section: false }]} />
+          <Breadcrumbs items={[{ name: "stack127", href: "/", section: true }, { name: "Ad networks", href: "/ad-networks", section: true }, { name: "Mediavine", href: "/ad-networks/mediavine", section: false }]} />
           <Breadcrumbs items={[{ name: "stack127", href: "/", section: true }, { name: "self-host apps", href: "/self-host-apps", section: true }]} />
         </div>
       </Example>

@@ -29,7 +29,6 @@ test('development public dates follow real content changes and identical imports
     await scenario('no-op updates and zero-row statements keep dates and the queue',async()=>{
       const before=await dates();const events=await queues();
       await client.query('update public.launch_directories set name=name');
-      await client.query('update public.terminal_apps set name=name');
       await client.query('update public.self_host_apps set name=name');
       await client.query('update public.ad_network_publishers set display_domain=display_domain');
       await client.query('update public.platform_fee_entries set summary=summary where false');
@@ -172,18 +171,18 @@ test('development public dates follow real content changes and identical imports
     });
     await scenario('directory child copy updates child and hub',async()=>{
       const before=await dates();
-      await client.query("update public.stack127_directory_pages set title=title || ' Title test.' where page_id=(select id from public.stack127_pages where slug='keyboard-shortcuts/vscode')");
-      assert.deepEqual(await changedSlugs(before),['keyboard-shortcuts','keyboard-shortcuts/vscode']);
+      await client.query("update public.stack127_directory_pages set title=title || ' Title test.' where page_id=(select id from public.stack127_pages where slug='platform-fees/payments')");
+      assert.deepEqual(await changedSlugs(before),['platform-fees','platform-fees/payments']);
     });
     await scenario('directory child SEO and retirement update the registered hub',async()=>{
       const before=await dates();
-      await client.query("update public.stack127_pages set meta_description=meta_description || ' SEO test.' where slug='keyboard-shortcuts/vscode'");
-      assert.deepEqual(await changedSlugs(before),['keyboard-shortcuts','keyboard-shortcuts/vscode']);
-      await client.query("update public.stack127_pages set updated_at='2026-10-02' where slug='keyboard-shortcuts' or slug='keyboard-shortcuts/vscode'");
+      await client.query("update public.stack127_pages set meta_description=meta_description || ' SEO test.' where slug='platform-fees/payments'");
+      assert.deepEqual(await changedSlugs(before),['platform-fees','platform-fees/payments']);
+      await client.query("update public.stack127_pages set updated_at='2026-10-02' where slug='platform-fees' or slug='platform-fees/payments'");
       const reset=await dates();
-      await client.query("update public.stack127_pages set is_published=false,published_at=null,updated_at=null where slug='keyboard-shortcuts/vscode'");
-      assert.deepEqual(await changedSlugs(reset),['keyboard-shortcuts','keyboard-shortcuts/vscode']);
-      assert.equal((await client.query("select updated_at from public.stack127_pages where slug='keyboard-shortcuts/vscode'")).rows[0].updated_at,null);
+      await client.query("update public.stack127_pages set is_published=false,published_at=null,updated_at=null where slug='platform-fees/payments'");
+      assert.deepEqual(await changedSlugs(reset),['platform-fees','platform-fees/payments']);
+      assert.equal((await client.query("select updated_at from public.stack127_pages where slug='platform-fees/payments'")).rows[0].updated_at,null);
     });
     await scenario('unpublished pages keep null public dates',async()=>{
       await client.query("update public.stack127_pages set is_published=false,published_at=null,updated_at=null where slug='platform-fees/payments'");
@@ -191,7 +190,7 @@ test('development public dates follow real content changes and identical imports
       const row=(await client.query("select published_at,updated_at from public.stack127_pages where slug='platform-fees/payments'")).rows[0];
       assert.deepEqual(row,{published_at:null,updated_at:null});
     });
-    for (const [table,slug,filter] of [['launch_directories','launch-directories','is_published'],['terminal_apps','cli-apps','published'],['self_host_apps','self-host-apps',"published and self_hosting_status='self_hostable'"]]) {
+    for (const [table,slug,filter] of [['launch_directories','launch-directories','is_published'],['self_host_apps','self-host-apps',"published and self_hosting_status='self_hostable'"]]) {
       await scenario(`${table} updates its directory`,async()=>{
         const before=await dates();
         await client.query(`update public.${table} set summary=summary || ' Record test.' where id=(select id from public.${table} where ${filter} order by slug limit 1)`);
@@ -229,31 +228,30 @@ test('development public dates follow real content changes and identical imports
       }
       assert.deepEqual(await dates(),before);assert.deepEqual(await queues(),events);
     });
-    await scenario('GitHub facts update both linked directories',async()=>{
+    await scenario('GitHub facts update the linked directory',async()=>{
       const before=await dates();
-      const row=(await client.query(`select project.id,exists(select 1 from public.self_host_apps app where app.github_project_id=project.id and app.published and app.self_hosting_status='self_hostable') self_host,
-        exists(select 1 from public.terminal_apps app where app.github_project_id=project.id and app.published) cli
+      const row=(await client.query(`select project.id,exists(select 1 from public.self_host_apps app where app.github_project_id=project.id and app.published and app.self_hosting_status='self_hostable') self_host
         from public.github_projects project where exists(select 1 from public.self_host_apps app where app.github_project_id=project.id and app.published) order by project.id limit 1`)).rows[0];
       await client.query('update public.github_projects set stars=coalesce(stars,0)+1 where id=$1',[row.id]);
-      assert.deepEqual(await changedSlugs(before),[...(row.cli?['cli-apps']:[]),...(row.self_host?['self-host-apps']:[])]);
+      assert.deepEqual(await changedSlugs(before),row.self_host?['self-host-apps']:[]);
     });
-    await scenario('keyboard record sync detects same-count edits and ignores identical records',async()=>{
-      const slug='keyboard-shortcuts/vscode';
+    await scenario('directory record sync detects same-count edits and ignores identical records',async()=>{
+      const slug='platform-fees/payments';
       await client.query('delete from public.stack127_directory_record_state where page_id=(select id from public.stack127_pages where slug=$1)',[slug]);
-      await client.query('select public.stack127_sync_directory_records($1,$2::jsonb)',[slug,JSON.stringify({shortcuts:[{keys:'Ctrl+A',action:'Select'}]})]);
+      await client.query('select public.stack127_sync_directory_records($1,$2::jsonb)',[slug,JSON.stringify({records:[{fee:'1%',name:'Select'}]})]);
       const before=await dates();
-      await client.query('select public.stack127_sync_directory_records($1,$2::jsonb)',[slug,JSON.stringify({shortcuts:[{keys:'Ctrl+B',action:'Select'}]})]);
-      assert.deepEqual(await changedSlugs(before),['keyboard-shortcuts','keyboard-shortcuts/vscode']);
-      const unchanged=await client.query('select public.stack127_sync_directory_records($1,$2::jsonb) changed',[slug,JSON.stringify({shortcuts:[{action:'Select',keys:'Ctrl+B'}]})]);
+      await client.query('select public.stack127_sync_directory_records($1,$2::jsonb)',[slug,JSON.stringify({records:[{fee:'2%',name:'Select'}]})]);
+      assert.deepEqual(await changedSlugs(before),['platform-fees','platform-fees/payments']);
+      const unchanged=await client.query('select public.stack127_sync_directory_records($1,$2::jsonb) changed',[slug,JSON.stringify({records:[{name:'Select',fee:'2%'}]})]);
       assert.equal(unchanged.rows[0].changed,false);
     });
-    await scenario('keyboard hub sync detects removed apps',async()=>{
-      const slug='keyboard-shortcuts';
+    await scenario('directory hub sync detects removed records',async()=>{
+      const slug='platform-fees';
       await client.query('delete from public.stack127_directory_record_state where page_id=(select id from public.stack127_pages where slug=$1)',[slug]);
       await client.query('select public.stack127_sync_directory_records($1,$2::jsonb)',[slug,JSON.stringify([{slug:'one'},{slug:'two'}])]);
       const before=await dates();
       await client.query('select public.stack127_sync_directory_records($1,$2::jsonb)',[slug,JSON.stringify([{slug:'one'}])]);
-      assert.deepEqual(await changedSlugs(before),['keyboard-shortcuts']);
+      assert.deepEqual(await changedSlugs(before),['platform-fees']);
       const unchanged=await client.query('select public.stack127_sync_directory_records($1,$2::jsonb) changed',[slug,JSON.stringify([{slug:'one'}])]);
       assert.equal(unchanged.rows[0].changed,false);
     });
@@ -285,8 +283,8 @@ test('development public dates follow real content changes and identical imports
       assert.deepEqual(await changedSlugs(reset),['ad-networks','ad-networks/adapex']);
     });
     // Publisher touch-only batches are reversible previews, and retries leave dates alone.
-    const [state]=await readStates(client,[{slug:'epp-status-codes',family:'directory'}]);
-    const baseline=(await client.query("select updated_at::text from public.stack127_pages where slug='epp-status-codes'")).rows[0].updated_at;
+    const [state]=await readStates(client,[{slug:'software-licenses-for-self-hosting',family:'directory'}]);
+    const baseline=(await client.query("select updated_at::text from public.stack127_pages where slug='software-licenses-for-self-hosting'")).rows[0].updated_at;
     const batch=[{slug:state.slug,family:state.family,before:state,after:state,touch:{reason:'Reviewed record correction',expected_updated_at:baseline}}];
     const before=await dates();
     await executeBatch(pool,batch);assert.deepEqual(await dates(),before);
@@ -300,7 +298,7 @@ test('development public dates follow real content changes and identical imports
     },release(){}})};
     try {
       await executeBatch(transactionalPool,batch,{apply:true});
-      assert.deepEqual(await changedSlugs(before),['epp-status-codes']);
+      assert.deepEqual(await changedSlugs(before),['software-licenses-for-self-hosting']);
       const applied=await dates();await executeBatch(transactionalPool,batch,{apply:true});assert.deepEqual(await dates(),applied);
     } finally {await client.query('rollback');}
   } finally {client.release();await pool.end();}

@@ -15,7 +15,7 @@ The intro and the page's sections live in `content/*.mdx` beside the route. The 
 
 Read and edit its MDX files. Tools, directories, and catalogs have no database-content fallback.
 
-Each child page has its own `content/` files: beside its own `page.tsx`, such as `keyboard-shortcuts/figma/content/`, or in a folder named for its slug under a shared route, such as `platform-fees/[section]/content/<category>/`. See `page-content.md`.
+Each child page has its own `content/` files: beside its own `page.tsx`, such as `launch-directories/compare/content/`, or in a folder named for its slug under a shared route, such as `platform-fees/[section]/content/<category>/`. See `page-content.md`.
 
 Section or group intros may live in the directory's data files. Check that they render well: with the shared prose styles, normal spacing, and tables that fit on a phone.
 
@@ -82,7 +82,7 @@ Titles, H1s, and descriptions follow "Titles and search" in `writing-style.md`. 
 
 ### Child pages
 
-Write every child page for itself. The shared template lays out the records, and the page's own intro says what this page is and how to use it. Two lines can be enough, as on a keyboard shortcuts page: what the app is, who uses it, and what the shortcuts cover. Give a page sections when its records need explaining.
+Write every child page for itself. The shared template lays out the records, and the page's own intro says what this page is and how to use it. Two lines can be enough: what the subject is, who uses it, and what the records cover. Give a page sections when its records need explaining.
 
 Each child page gets its own title and search metadata too, written for what people search for that page. Don't write one sentence and swap in a name.
 

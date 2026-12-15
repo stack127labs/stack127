@@ -69,11 +69,5 @@ export const getPageBreadcrumbs = cache(async (page: Stack127Page): Promise<Brea
       name: crumb.name, href: crumb.path, section: index < 2,
     }));
   }
-  if (page.slug.startsWith("keyboard-shortcuts/")) {
-    const { loadShortcutApp } = await import("./shortcuts/index");
-    const app = await loadShortcutApp(page.slug.slice("keyboard-shortcuts/".length));
-    if (!app) throw new Error(`Published shortcut app is missing: ${page.slug}`);
-    return getBreadcrumbs(page.slug, app.name);
-  }
   return getBreadcrumbs(page.slug);
 });

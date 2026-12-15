@@ -2,23 +2,19 @@ import {
   Activity, ArrowLeftRight, BadgeCheck, Barcode, BookOpen, Building2, CalendarClock, Calculator,
   CalendarX, ChartColumn, ChevronsRight, ClipboardList, Coins, Columns3, CreditCard, Database, FileClock,
   FileKey, FileSearch, Files, GitBranch, Globe, HardDrive, Headset, HeartPulse, Hourglass, HouseWifi, Image, KeyRound, Keyboard, Mail, Newspaper, TriangleAlert,
-  FlaskConical, ListChecks, Receipt, Rocket, Scale, Languages, Layers3, LayoutGrid, Network, RefreshCw, Route, Search,
+  FlaskConical, Receipt, Rocket, Scale, Languages, Layers3, LayoutGrid, Network, RefreshCw, Route, Search,
   Server, ServerCog, ShieldCheck, SquareTerminal, TrendingDown, TrendingUp, UserSearch,
   Users, Wrench, type SketchIcon,
 } from "@/app/ui/icons";
 
 const icons: Record<string, SketchIcon> = {
   "ad-networks": Network,
-  "cli-apps": SquareTerminal,
-  "epp-status-codes": ListChecks,
-  "keyboard-shortcuts": Keyboard,
   "labs": FlaskConical,
   "launch-directories": Rocket,
   "platform-fees": Receipt,
   "self-host-apps": HardDrive,
   "self-hosting-for-beginners": BookOpen,
   "software-licenses-for-self-hosting": Scale,
-  "tld-directory": Globe,
 
   activity: Activity,
   "arrow-left-right": ArrowLeftRight,

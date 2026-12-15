@@ -257,7 +257,7 @@ Rules for every chart setting:
 
 ### Directory views
 
-Directories with many items open as a list, one item per row. A small `list` / `cards` switch sits at the right of the bar above the results. The self-host apps, CLI apps, and launch directories pages use it.
+Directories with many items open as a list, one item per row. A small `list` / `cards` switch sits at the right of the bar above the results. The self-host apps and launch directories pages use it.
 
 - The list is the default. `?view=cards` shows cards. Any other value, such as an old `?view=table` link, shows the list.
 - The switch changes only `view` in the URL. Filters, sort, search, and the page stay.

@@ -41,13 +41,12 @@ The 30 indexed pages are the home page, `/about`, `/privacy`, `/terms`, `/self-h
 | Pull the numbers and write the first data story | Agent | Open. Use 4,815 apps |
 | Post the story on r/selfhosted | Owner | After review |
 | Measure referring domains as a baseline | Agent | Open |
-| CLI apps list, then ad networks list | Agent | After the first list |
+| Ad networks list | Agent | After the first list |
 
 ## Known data gaps
 
 - 11 possible duplicate groups were left untouched as unsure, for example "Borg" and "borgserver", and "ONLYOFFICE" and "ONLYOFFICE Docs". They are marked `unsure` in the batch file.
 - The "Has mobile app" filter matches 0 to 4 apps per category in development, and "Needs database" is empty for most apps. Both need data work.
-- Two CLI categories, `communication` and `games-fun`, are below 15 apps and unpublished. Their intros are placeholder text.
 - The main repository `stack127labs/stack127` is public on GitHub for build-minute reasons. The owner plans to make it private later.
 - Use 4,815 in the story. Do not use 4,978, which counted entries that are not self-hostable.
 

@@ -325,13 +325,13 @@ Use them in development and for a small fix to one live page. Use the publisher 
 
 ## App category publication
 
-For `self-host-apps` and `cli-apps`, create missing development drafts with the shared category sync. It only inserts eligible categories with at least 15 apps and reports missing MDX intros. It never overwrites copy or publication. Run once per directory:
+For `self-host-apps`, create missing development drafts with the shared category sync. It only inserts eligible categories with at least 15 apps and reports missing MDX intros. It never overwrites copy or publication. Run:
 
 ```bash
 node --experimental-strip-types scripts/stack127/app-categories/sync-pages.mjs --directory self-host-apps --environment development --apply
 ```
 
-Replace the starting intro in `app/(site)/(directories)/self-host-apps/categories/[category]/content/<category>/intro.mdx` (or the equivalent `cli-apps` path). Save reviewed fields with:
+Replace the starting intro in `app/(site)/(directories)/self-host-apps/categories/[category]/content/<category>/intro.mdx`. Save reviewed fields with:
 
 ```bash
 node scripts/stack127/directory-pages/update-fields.mjs --environment development \
@@ -352,7 +352,7 @@ npm run stack127:directories:publish -- preview --environment development --plan
 npm run stack127:directories:publish -- apply --environment development --plan tmp/page-publishing/app-categories/self-plan-dev.json --site http://127.0.0.1:3333
 ```
 
-Repeat with `--directory cli-apps` and different manifest and plan filenames. The development server and cache watcher must use the same port as `--site`. To publish reviewed copy as indexable in development, generate a new manifest with `--indexable true`, then prepare, preview, and apply a new plan.
+The development server and cache watcher must use the same port as `--site`. To publish reviewed copy as indexable in development, generate a new manifest with `--indexable true`, then prepare, preview, and apply a new plan.
 
 After the code and migration are released, the coordinator prepares the production batch from the exact released checkout. Use a reviewed indexable manifest and new output filenames:
 
@@ -366,4 +366,4 @@ npm run stack127:directories:publish -- dispatch --environment production \
   --plan tmp/page-publishing/app-categories/self-plan-prod.json --confirm stack127-production --release-sha <full-origin-main-SHA>
 ```
 
-Repeat for CLI categories. Check canonical, sitemap inclusion, breadcrumbs, complete server rows, and both hubs after publication. The production readiness check stops if a category lacks 15 published apps. An unpublished category must return 404. Never create a synthetic `/categories` registry page.
+Check canonical, sitemap inclusion, breadcrumbs, complete server rows, and the hub after publication. The production readiness check stops if a category lacks 15 published apps. An unpublished category must return 404. Never create a synthetic `/categories` registry page.

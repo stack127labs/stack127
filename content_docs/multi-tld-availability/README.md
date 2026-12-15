@@ -75,7 +75,7 @@ Additionally:
 ## What the page must tell the reader
 
 - That each row states its own outcome, and that "cannot check" and "check failed" are different from "available".
-- Which TLDs are unavailable to check at all, and why, linked to TLD Directory.
+- Which TLDs are unavailable to check at all, and why, linked to IANA's root zone database.
 - That premium pricing exists and is invisible here, stated on the page rather than only in a footer, because this is the page where people plan a purchase.
 - That results may come from cache, with the fetch time shown.
 - That we query registries directly, sell nothing, and do not build a history of the names people check. Registration facts are cached by domain name for a bounded time; requester identifiers are used transiently for rate limiting and are never joined to a lookup. The registry operating each TLD does see the query, which is unavoidable.
@@ -89,4 +89,4 @@ Additionally:
 4. One divider.
 5. Why a free name may still not be registerable, with premium pricing on new TLDs as the concrete case.
 6. Why we cap the check and cannot cover every TLD, which turns our limitation into a useful explanation of how RDAP coverage works.
-7. Links to Domain Availability Checker, Domain Registration Lookup, and TLD Directory.
+7. Links to Domain Availability Checker, Domain Registration Lookup, and IANA's root zone database.

@@ -16,10 +16,6 @@ import {
 const { Pool } = pg;
 
 const catalogs = {
-  "cli-apps": {
-    localPrefix: "/cli-app-icons/",
-    table: "public.terminal_apps",
-  },
   "self-host-apps": {
     localPrefix: "/app-icons/",
     table: "public.self_host_apps",

@@ -29,7 +29,7 @@ Shared components live in `app/ui/`, grouped by use. Page data and one-off inter
 | Group | Contains |
 | --- | --- |
 | Catalogs | Only the catalog route. Tool code never lives here. |
-| Directories | Directory routes, including stable fact pages such as `/epp-status-codes` and `/tld-directory`. |
+| Directories | Directory routes, including stable fact pages such as `/software-licenses-for-self-hosting`. |
 | Tools | Tool routes, one flat folder per tool. Code shared by a tool family lives in `app/ui/tools/<family>/`, such as `app/ui/tools/dns/`. |
 
 See [page-families.md](page-families.md) for each family's page table.

@@ -23,7 +23,7 @@ The owner made these on 2026-11-13. Change them only when the owner says so.
 
 - **Social accounts:** X and LinkedIn only, under the owner's own name, not a brand account. Both start from zero: the existing followers are not the audience.
 - **Daily posts:** written day by day, not in batches.
-- **Public lists:** awesome-list style repositories under `stack127labs`, built from the database by a script and refreshed on a schedule. Each category heading links to its stack127 category page. Order: self-hosted apps, then CLI apps, then ad networks.
+- **Public lists:** awesome-list style repositories under `stack127labs`, built from the database by a script and refreshed on a schedule. Each category heading links to its stack127 category page. Order: self-hosted apps, then ad networks.
 - **Tools get no repositories.** A basic calculator earns no stars or links. Open-source one tool later only if its logic is worth reusing.
 - **First story:** the self-hosted apps data story. r/selfhosted first, as a text post with the numbers in the post and one link to the list. Then dev.to, then short versions on X and LinkedIn.
 - **Every number in a story comes from a query run for that story.** Write the story only after the numbers are pulled.

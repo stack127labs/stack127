@@ -1,16 +1,12 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { parseArgs, runMutation, printResult } from "../stack127/tool-pages/lib.mjs";
-import { keyboardShortcutPageCopy, insertDirectoryPageIfMissing } from "../stack127/directory-pages/lib.mjs";
-
 const root = path.resolve(import.meta.dirname, "../..");
 const appRoot = path.join(root, "lib/shortcuts/apps");
-const routeRoot = path.join(root, "app/(site)/(directories)/keyboard-shortcuts");
 const checkOnly = process.argv.includes("--check");
-if (checkOnly && process.argv.includes("--apply")) throw new Error("--check and --apply cannot be combined");
+const unsupported = process.argv.slice(2).filter((arg) => arg !== "--check");
+if (unsupported.length) throw new Error(`Unsupported arguments: ${unsupported.join(" ")}`);
 const changed = [];
 
 function read(file) {
@@ -23,28 +19,10 @@ function writeGenerated(file, content) {
   if (!checkOnly) writeFileSync(file, content);
 }
 
-function generatedRoute(slug) {
-  return `import app from "@/lib/shortcuts/apps/${slug}";
-import { KeyboardShortcutsAppPage } from "../keyboard-shortcuts-app-page";
-import Intro from "./content/intro.mdx";
-
-export default function KeyboardShortcutsPage() {
-  return <KeyboardShortcutsAppPage app={app} intro={<Intro />} />;
-}
-`;
-}
-
 const slugs = readdirSync(appRoot)
   .filter((name) => name.endsWith(".ts"))
   .map((name) => name.slice(0, -3))
   .sort();
-
-const missingIntros = slugs.filter(slug => !existsSync(path.join(routeRoot, slug, "content/intro.mdx")));
-if (missingIntros.length) {
-  throw new Error(`Keyboard shortcut apps need their own intro before syncing:\n${missingIntros
-    .map(slug => `${slug}: ${path.relative(root, path.join(routeRoot, slug, "content/intro.mdx"))}`)
-    .join("\n")}`);
-}
 
 const apps = [];
 for (const slug of slugs) {
@@ -109,50 +87,13 @@ export async function loadShortcutApps(): Promise<AppShortcuts[]> {
 writeGenerated(path.join(root, "lib/shortcuts/catalog.generated.ts"), catalogSource);
 writeGenerated(path.join(root, "lib/shortcuts/loaders.generated.ts"), loadersSource);
 
-for (const slug of slugs) {
-  const routeDirectory = path.join(routeRoot, slug);
-  if (!checkOnly) {
-    await mkdir(routeDirectory, { recursive: true });
-  }
-
-  writeGenerated(path.join(routeDirectory, "page.tsx"), generatedRoute(slug));
-}
-
 if (changed.length > 0) {
   if (checkOnly) {
-    console.error(`Keyboard shortcut pages are out of sync:\n${changed.join("\n")}`);
+    console.error(`Keyboard shortcut catalog and loaders are out of sync:\n${changed.join("\n")}`);
     process.exitCode = 1;
   } else {
-    console.log(`Updated ${changed.length} keyboard shortcut files.`);
+    console.log(`Updated ${changed.length} generated keyboard shortcut files.`);
   }
 } else {
-  console.log("Keyboard shortcut pages are in sync.");
-}
-
-if (process.argv.includes("--apply")) {
-  printResult(await runMutation(parseArgs(), async client => {
-    let changed = 0;
-    let recordChanges = 0;
-    for (const app of apps) {
-      // New app references start as drafts and stay out of search when published.
-      // Existing publication and copy are owned by the publisher.
-      await client.query(`insert into public.stack127_pages
-        (slug,page_family,label,meta_title,meta_description,is_indexable)
-        values($1,'directory',$2,$3,$4,false) on conflict(slug) do nothing`,
-        [`keyboard-shortcuts/${app.slug}`, app.name,
-          `${app.name} keyboard shortcuts | stack127`,
-          `Look up ${app.name} keyboard shortcuts and make a printable cheat sheet.`]);
-      await client.query(`update public.stack127_pages set is_indexable=false
-        where slug=$1 and page_family='directory' and is_indexable`, [`keyboard-shortcuts/${app.slug}`]);
-      changed += await insertDirectoryPageIfMissing(client,keyboardShortcutPageCopy(app));
-      const result = await client.query('select public.stack127_sync_directory_records($1,$2::jsonb) changed',
-        [`keyboard-shortcuts/${app.slug}`,JSON.stringify(app)]);
-      if (result.rows[0].changed) recordChanges++;
-    }
-    // The hub snapshot also detects removed apps and changed catalog counts.
-    const hub = await client.query('select public.stack127_sync_directory_records($1,$2::jsonb) changed',
-      ['keyboard-shortcuts', JSON.stringify(catalog)]);
-    if (hub.rows[0].changed) recordChanges++;
-    return { pages: apps.length, changed, recordChanges };
-  }));
+  console.log("Keyboard shortcut catalog and loaders are in sync.");
 }

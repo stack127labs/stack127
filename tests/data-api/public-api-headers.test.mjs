@@ -46,7 +46,6 @@ function mainHeaders(path, query) {
   const tags = ['stack127-public', 'page:' + path.slice(1).replaceAll('/', ':')];
   if (['/api/self-host-apps/search', '/api/resource-planner-index'].includes(path)) tags.push('self-host-catalog');
   if ((path.startsWith('/api/self-host-apps/') && path !== '/api/self-host-apps/search') || path.startsWith('/api/resource-planner-app/')) tags.push('self-host-detail');
-  if (path === '/api/cli-apps/index') tags.push('cli-apps-catalog');
   if (path.startsWith('/api/ad-networks/')) tags.push('ad-networks-catalog');
   const appDirectory = /^\/api\/app-directories\/([a-z0-9-]+)\//.exec(path)?.[1];
   if (appDirectory) tags.push('app-directory:' + appDirectory);
