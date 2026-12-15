@@ -214,40 +214,19 @@ export async function backfillHomelabSpecs(client, args, { fetchImpl = fetch } =
   const concurrency = Math.max(1, Math.min(numberArg(args, "concurrency", 8), 16));
   const limit = numberArg(args, "limit", 10000);
 
-  const [appsRes, candRes] = await Promise.all([
-    client.query(`
-      select
-        a.id, a.slug, a.summary, a.compose_url, a.github_topics, a.source_topics,
-        a.default_port, a.gpu_support, a.auth_methods,
-        i.compose_urls
-      from public.self_host_apps a
-      left join public.self_host_app_install_options i on i.app_id = a.id
-      where a.published = true and a.self_hosting_status = 'self_hostable'
-      order by a.popularity_score desc nulls last, a.slug
-      limit $1
-    `, [limit]),
-    client.query(`
-      select
-        coalesce(enriched_app_id, duplicate_app_id) as app_id,
-        source,
-        payload->'app'->>'WebUI' as unraid_webui,
-        payload->'app'->>'ExtraParams' as unraid_extra,
-        payload->'app'->>'Overview' as unraid_overview,
-        payload->>'manifest' as umbrel_manifest,
-        payload->>'compose' as casaos_compose,
-        payload->'raw'->>'app_readme' as truenas_readme
-      from public.self_host_app_candidates
-      where coalesce(enriched_app_id, duplicate_app_id) is not null
-        and source in ('unraid_apps', 'umbrel_apps', 'casaos_apps', 'truenas_apps')
-    `),
-  ]);
-
-  const evidenceByApp = new Map();
-  for (const row of candRes.rows) {
-    const list = evidenceByApp.get(row.app_id) ?? [];
-    list.push(row);
-    evidenceByApp.set(row.app_id, list);
-  }
+  // Only read verified install options (self_host_app_install_options); never query unverified candidates.
+  const appsRes = await client.query(`
+    select
+      a.id, a.slug, a.summary, a.compose_url, a.github_topics, a.source_topics,
+      a.default_port, a.gpu_support, a.auth_methods,
+      i.compose_urls,
+      i.catalog_sources
+    from public.self_host_apps a
+    left join public.self_host_app_install_options i on i.app_id = a.id
+    where a.published = true and a.self_hosting_status = 'self_hostable'
+    order by a.popularity_score desc nulls last, a.slug
+    limit $1
+  `, [limit]);
 
   let portsFilled = 0;
   let gpuFilled = 0;
@@ -259,7 +238,7 @@ export async function backfillHomelabSpecs(client, args, { fetchImpl = fetch } =
   const needComposeFetch = [];
 
   for (const app of appsRes.rows) {
-    const cands = evidenceByApp.get(app.id) ?? [];
+    const sources = Array.isArray(app.catalog_sources) ? app.catalog_sources : [];
     let port = app.default_port ? normalizeDefaultPort(app.default_port) : null;
     let gpu = app.gpu_support ? normalizeGpuSupport(app.gpu_support) : null;
     const authSet = new Set(normalizeAuthMethods(app.auth_methods));
@@ -269,19 +248,29 @@ export async function backfillHomelabSpecs(client, args, { fetchImpl = fetch } =
     const unraidWebUis = [];
     let casaosTargetPort = null;
 
-    for (const c of cands) {
-      if (c.unraid_webui) unraidWebUis.push(c.unraid_webui);
-      if (c.casaos_compose) {
+    const catalogComposeUrls = [];
+    for (const entry of sources) {
+      const payload = entry?.payload;
+      if (!payload || typeof payload !== "object") continue;
+      if (typeof payload.compose_url === "string" && payload.compose_url.trim()) {
+        catalogComposeUrls.push(payload.compose_url.trim());
+      }
+      if (entry.source === "unraid_apps") {
+        const unraidApp = payload.app ?? payload;
+        if (unraidApp?.WebUI) unraidWebUis.push(String(unraidApp.WebUI));
+        if (unraidApp?.ExtraParams) extraParams.push(String(unraidApp.ExtraParams));
+        if (unraidApp?.Overview) texts.push(String(unraidApp.Overview));
+      } else if (entry.source === "casaos_apps" && typeof payload.compose === "string") {
         // Appliance catalogs remap host ports; only trust the container's `target:` port.
-        const parsed = parseComposeHomelabSpecs(c.casaos_compose, { containerPortOnly: true });
+        const parsed = parseComposeHomelabSpecs(payload.compose, { containerPortOnly: true });
         if (!casaosTargetPort && parsed.default_port) casaosTargetPort = parsed.default_port;
         if (!gpu && parsed.gpu_support) gpu = parsed.gpu_support;
         for (const a of parsed.auth_methods) authSet.add(a);
+      } else if (entry.source === "umbrel_apps" && typeof payload.manifest === "string") {
+        texts.push(payload.manifest);
+      } else if (entry.source === "truenas_apps" && typeof payload.raw?.app_readme === "string") {
+        texts.push(payload.raw.app_readme);
       }
-      if (c.unraid_extra) extraParams.push(c.unraid_extra);
-      if (c.unraid_overview) texts.push(c.unraid_overview);
-      if (c.umbrel_manifest) texts.push(c.umbrel_manifest);
-      if (c.truenas_readme) texts.push(c.truenas_readme);
     }
 
     // Priority: Unraid container WebUI port > official upstream Compose > CasaOS container target port.
@@ -292,7 +281,11 @@ export async function backfillHomelabSpecs(client, args, { fetchImpl = fetch } =
     if (!gpu) gpu = extractGpuFromTextAndTopics({ topics, texts, extraParams });
     for (const a of extractAuthFromTextAndTopics({ topics, texts })) authSet.add(a);
 
-    const allComposeUrls = [app.compose_url, ...(Array.isArray(app.compose_urls) ? app.compose_urls : [])].filter(Boolean);
+    const allComposeUrls = [...new Set([
+      app.compose_url,
+      ...(Array.isArray(app.compose_urls) ? app.compose_urls : []),
+      ...catalogComposeUrls,
+    ].filter(Boolean))];
     const composeUrl = allComposeUrls.find((u) => !isApplianceCatalogComposeUrl(u)) ?? allComposeUrls[0] ?? null;
     if (fetchCompose && composeUrl && (!port || !gpu || authSet.size === 0)) {
       needComposeFetch.push({ app, port, casaosTargetPort, gpu, authSet, composeUrl });

@@ -4,16 +4,19 @@ import { mkdir, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parse as parseYaml } from "yaml";
 import { parseArgs } from "./lib/args.mjs";
 import { withClient } from "./lib/db.mjs";
 import { databaseOptions } from "./lib/environment.mjs";
 import { jobSummary } from "./lib/job-summary.mjs";
-import { readBoundedJson } from "./lib/bounded-http.mjs";
+import { readBoundedJson, readBoundedText } from "./lib/bounded-http.mjs";
 
 const LOCK_KEY_A = 1272026;
 const LOCK_KEY_B = 4003;
 const MAX_FEED_BYTES = 64 * 1024 * 1024;
 const MAX_CATALOG_JSON_BYTES = 16 * 1024 * 1024;
+const MAX_MANIFEST_BYTES = 256 * 1024;
+const MANIFEST_CONCURRENCY = 10;
 
 const UNRAID_FEED_URLS = [
   "https://ca.unraid.net/assets/feed/applicationFeed-small.json",
@@ -139,6 +142,201 @@ async function fetchYunoHostVersions(fetchImpl) {
   return parseYunoHostCatalog(await readBoundedJson(response, MAX_CATALOG_JSON_BYTES));
 }
 
+const SIDECAR_REPOS = new Set([
+  "postgres",
+  "postgresql",
+  "postgis/postgis",
+  "mysql",
+  "mariadb",
+  "redis",
+  "valkey/valkey",
+  "mongo",
+  "memcached",
+  "nginx",
+  "caddy",
+  "traefik",
+  "minio/minio",
+  "rabbitmq",
+  "nats",
+  "elasticsearch",
+  "opensearchproject/opensearch",
+  "clickhouse/clickhouse-server",
+  "meilisearch/meilisearch",
+]);
+
+function versionFromImageRef(image) {
+  if (!image || typeof image !== "string") return null;
+  const match = image.trim().match(/:([vV]?\d+\.\d+(?:\.\d+)*)(?:[-+][^\s"'#@]+)?(?:@sha256:[a-f0-9]+)?$/);
+  return match ? cleanVersion(match[1]) : null;
+}
+
+export function parseUmbrelManifestVersion(yamlText) {
+  if (!yamlText || typeof yamlText !== "string") return null;
+  const match = yamlText.match(/^\s*version:\s*["']?([^"'\r\n#]+)["']?/m);
+  return match ? cleanVersion(match[1]) : null;
+}
+
+export function parseCasaOsComposeVersion(composeText, { expectedRepos = [] } = {}) {
+  if (!composeText || typeof composeText !== "string") return null;
+  let doc;
+  try {
+    doc = parseYaml(composeText);
+  } catch {
+    return null;
+  }
+  const services = doc?.services && typeof doc.services === "object" && !Array.isArray(doc.services)
+    ? doc.services
+    : null;
+  if (!services) return null;
+
+  const expectedSet = new Set(expectedRepos.map(cleanRepoKey).filter(Boolean));
+
+  // 1. Prefer the explicit CasaOS main service (`x-casaos.main`).
+  const mainName = typeof doc?.["x-casaos"]?.main === "string" ? doc["x-casaos"].main.trim() : "";
+  if (mainName && services[mainName] && typeof services[mainName] === "object") {
+    const mainVer = versionFromImageRef(services[mainName].image);
+    if (mainVer) return mainVer;
+    // Main service uses a non-numeric tag like :latest; only accept another service if it matches expectedRepos.
+    for (const svc of Object.values(services)) {
+      if (!svc || typeof svc !== "object") continue;
+      const repo = cleanRepoKey(svc.image);
+      if (repo && expectedSet.has(repo)) {
+        const ver = versionFromImageRef(svc.image);
+        if (ver) return ver;
+      }
+    }
+    return null;
+  }
+
+  // 2. Match a service whose repository equals the verified app Docker image.
+  if (expectedSet.size > 0) {
+    for (const svc of Object.values(services)) {
+      if (!svc || typeof svc !== "object") continue;
+      const repo = cleanRepoKey(svc.image);
+      if (repo && expectedSet.has(repo)) {
+        const ver = versionFromImageRef(svc.image);
+        if (ver) return ver;
+      }
+    }
+  }
+
+  // 3. Fall back only for single-service Compose files that are not common infra sidecars.
+  const entries = Object.values(services).filter((svc) => svc && typeof svc === "object" && typeof svc.image === "string");
+  if (entries.length === 1) {
+    const repo = cleanRepoKey(entries[0].image);
+    if (repo && !SIDECAR_REPOS.has(repo)) {
+      return versionFromImageRef(entries[0].image);
+    }
+  }
+  return null;
+}
+
+function umbrelManifestUrl(app) {
+  const sources = Array.isArray(app.catalog_sources) ? app.catalog_sources : [];
+  for (const s of sources) {
+    if (s?.source === "umbrel_apps" && s.payload?.app_id) {
+      const id = String(s.payload.app_id).trim();
+      if (/^[a-z0-9][a-z0-9._-]*$/i.test(id)) {
+        return `https://raw.githubusercontent.com/getumbrel/umbrel-apps/master/${encodeURIComponent(id)}/umbrel-app.yml`;
+      }
+    }
+  }
+  if (Array.isArray(app.umbrel_urls)) {
+    for (const url of app.umbrel_urls) {
+      const m = String(url).match(/github\.com\/getumbrel\/umbrel-apps\/tree\/([^/]+)\/([^/?#]+)/i);
+      if (m) {
+        return `https://raw.githubusercontent.com/getumbrel/umbrel-apps/${encodeURIComponent(m[1])}/${encodeURIComponent(m[2])}/umbrel-app.yml`;
+      }
+    }
+  }
+  return null;
+}
+
+function casaOsComposeUrl(app) {
+  const sources = Array.isArray(app.catalog_sources) ? app.catalog_sources : [];
+  for (const s of sources) {
+    if (s?.source === "casaos_apps" && typeof s.payload?.compose_url === "string" && /^https:\/\/raw\.githubusercontent\.com\/IceWhaleTech\/CasaOS-AppStore\//i.test(s.payload.compose_url)) {
+      return s.payload.compose_url.trim();
+    }
+  }
+  if (Array.isArray(app.casaos_urls)) {
+    for (const url of app.casaos_urls) {
+      const m = String(url).match(/github\.com\/IceWhaleTech\/CasaOS-AppStore\/tree\/([^/]+)\/Apps\/([^/?#]+)/i);
+      if (m) {
+        return `https://raw.githubusercontent.com/IceWhaleTech/CasaOS-AppStore/${encodeURIComponent(m[1])}/Apps/${encodeURIComponent(m[2])}/docker-compose.yml`;
+      }
+    }
+  }
+  return null;
+}
+
+async function fetchManifestText(url, fetchImpl) {
+  try {
+    const response = await fetchImpl(url, {
+      headers: { "User-Agent": "stack127-catalog-signals/1.0" },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) return null;
+    return await readBoundedText(response, MAX_MANIFEST_BYTES);
+  } catch {
+    return null;
+  }
+}
+
+async function fetchCatalogManifestVersions(apps, fetchImpl) {
+  const umbrelTargets = new Map();
+  const casaosTargets = new Map();
+  for (const app of apps) {
+    const uUrl = umbrelManifestUrl(app);
+    if (uUrl) umbrelTargets.set(app.id, uUrl);
+    const cUrl = casaOsComposeUrl(app);
+    if (cUrl) {
+      const sources = Array.isArray(app.catalog_sources) ? app.catalog_sources : [];
+      const casaImgs = sources.filter((s) => s?.source === "casaos_apps").map((s) => s?.payload?.image);
+      const expectedRepos = [app.docker_image, ...(Array.isArray(app.docker_images) ? app.docker_images : []), ...casaImgs].filter(Boolean);
+      casaosTargets.set(app.id, { url: cUrl, expectedRepos });
+    }
+  }
+
+  const umbrelByAppId = new Map();
+  const casaosByAppId = new Map();
+
+  const uEntries = [...umbrelTargets.entries()];
+  for (let i = 0; i < uEntries.length; i += MANIFEST_CONCURRENCY) {
+    const chunk = uEntries.slice(i, i + MANIFEST_CONCURRENCY);
+    await Promise.all(
+      chunk.map(async ([appId, url]) => {
+        const text = await fetchManifestText(url, fetchImpl);
+        const version = parseUmbrelManifestVersion(text);
+        if (version) umbrelByAppId.set(appId, version);
+      }),
+    );
+  }
+
+  const cEntries = [...casaosTargets.entries()];
+  for (let i = 0; i < cEntries.length; i += MANIFEST_CONCURRENCY) {
+    const chunk = cEntries.slice(i, i + MANIFEST_CONCURRENCY);
+    await Promise.all(
+      chunk.map(async ([appId, target]) => {
+        const text = await fetchManifestText(target.url, fetchImpl);
+        const version = parseCasaOsComposeVersion(text, { expectedRepos: target.expectedRepos });
+        if (version) casaosByAppId.set(appId, version);
+      }),
+    );
+  }
+
+  return { umbrelByAppId, casaosByAppId };
+}
+
+function stableVersionsJson(versions) {
+  if (!versions || typeof versions !== "object" || Array.isArray(versions)) return null;
+  const keys = Object.keys(versions).sort();
+  if (keys.length === 0) return null;
+  const sorted = {};
+  for (const key of keys) sorted[key] = versions[key];
+  return JSON.stringify(sorted);
+}
+
 export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } = {}) {
   await assertCatalogSignalsSchema(client);
   const dryRun = Boolean(args["dry-run"]) || !args.apply;
@@ -178,28 +376,6 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
     }
   }
 
-  // Also grab latest staged Umbrel/CasaOS versions from self_host_app_candidates if present.
-  const stagedCand = await client.query(`
-    select coalesce(enriched_app_id, duplicate_app_id) as app_id, source,
-      coalesce(payload->>'version', payload->'app'->>'version', payload->'metadata'->>'version') as version,
-      updated_at
-    from public.self_host_app_candidates
-    where coalesce(enriched_app_id, duplicate_app_id) is not null
-      and source in ('umbrel_apps', 'casaos_apps', 'truenas_apps', 'yunohost_apps')
-      and coalesce(payload->>'version', payload->'app'->>'version', payload->'metadata'->>'version') is not null
-    order by updated_at desc
-  `);
-  const stagedVersionsByApp = new Map();
-  for (const row of stagedCand.rows) {
-    const version = cleanVersion(row.version);
-    if (!version) continue;
-    const map = stagedVersionsByApp.get(row.app_id) ?? new Map();
-    if (!map.has(row.source)) {
-      map.set(row.source, { version, updated_at: row.updated_at ? new Date(row.updated_at).toISOString().slice(0, 10) : null });
-    }
-    stagedVersionsByApp.set(row.app_id, map);
-  }
-
   const appsResult = await client.query(`
     select
       app.id,
@@ -211,12 +387,17 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
       inst.catalog_sources,
       inst.docker_images,
       inst.truenas_scale_urls,
-      inst.yunohost_urls
+      inst.yunohost_urls,
+      inst.umbrel_urls,
+      inst.casaos_urls
     from public.self_host_apps app
     left join public.github_projects gp on gp.id = app.github_project_id
     left join public.self_host_app_install_options inst on inst.app_id = app.id
     where app.published = true and app.self_hosting_status = 'self_hostable'
   `);
+
+  const { umbrelByAppId, casaosByAppId } = await fetchCatalogManifestVersions(appsResult.rows, fetchImpl);
+  const checkedDate = checkedAt.slice(0, 10);
 
   let unraidUpdated = 0;
   let catalogVersionsUpdated = 0;
@@ -225,26 +406,19 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
   const dailyMetricRows = [];
 
   for (const app of appsResult.rows) {
+    // Only trust verified install options (self_host_app_install_options); never read unverified candidates.
     const sources = Array.isArray(app.catalog_sources) ? app.catalog_sources : [];
+    const prevVersions = app.catalog_versions && typeof app.catalog_versions === "object" && !Array.isArray(app.catalog_versions)
+      ? app.catalog_versions
+      : null;
     let bestUnraidDownloads = null;
     const versions = {};
+    let hasVerifiedTrueNas = Array.isArray(app.truenas_scale_urls) && app.truenas_scale_urls.length > 0;
+    let hasVerifiedYunoHost = Array.isArray(app.yunohost_urls) && app.yunohost_urls.length > 0;
+    let hasVerifiedUmbrel = Array.isArray(app.umbrel_urls) && app.umbrel_urls.length > 0;
+    let hasVerifiedCasaOs = Array.isArray(app.casaos_urls) && app.casaos_urls.length > 0;
 
-    // For catalogs without a live remote fetch (Umbrel, CasaOS), prefer the
-    // fresher weekly-staged candidate version over the older publish-time copy.
-    const staged = stagedVersionsByApp.get(app.id);
-    if (staged) {
-      for (const [src, info] of staged.entries()) {
-        if (src === "umbrel_apps" || src === "casaos_apps") {
-          versions[src] = {
-            version: info.version,
-            updated_at: info.updated_at,
-            behind_upstream: isBehindUpstream(info.version, app.upstream_release),
-          };
-        }
-      }
-    }
-
-    // 1. Match Unraid downloads from catalog_sources template URLs first, then Docker image repo.
+    // 1. Match Unraid downloads and catalog versions strictly from verified catalog_sources.
     for (const source of sources) {
       if (source?.source === "unraid_apps") {
         const tpl = source.payload?.template_url ?? source.source_url;
@@ -256,6 +430,7 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
         }
       }
       if (source?.source === "truenas_apps") {
+        hasVerifiedTrueNas = true;
         const train = source.payload?.train;
         const key = source.payload?.key;
         const info = (train && key ? trueNasByTrainKey.get(`${train}/${key}`.toLowerCase()) : null)
@@ -269,6 +444,7 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
         }
       }
       if (source?.source === "yunohost_apps") {
+        hasVerifiedYunoHost = true;
         const appId = String(source.payload?.app_id ?? "").toLowerCase();
         const info = appId ? yunoHostVersions.get(appId) : null;
         if (info) {
@@ -279,29 +455,61 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
           };
         }
       }
-      if (source?.source === "umbrel_apps" && !versions.umbrel_apps && source.payload?.version) {
-        const version = cleanVersion(source.payload.version);
-        if (version) {
+      if (source?.source === "umbrel_apps") {
+        hasVerifiedUmbrel = true;
+      }
+      if (source?.source === "casaos_apps") {
+        hasVerifiedCasaOs = true;
+      }
+    }
+
+    // Live Umbrel / CasaOS manifest versions for verified install options.
+    // Priority: live manifest -> previously saved verified entry -> publish-time snapshot fallback.
+    if (hasVerifiedUmbrel) {
+      const liveUmbrel = umbrelByAppId.get(app.id);
+      if (liveUmbrel) {
+        versions.umbrel_apps = {
+          version: liveUmbrel,
+          updated_at: checkedDate,
+          behind_upstream: isBehindUpstream(liveUmbrel, app.upstream_release),
+        };
+      } else if (prevVersions?.umbrel_apps) {
+        versions.umbrel_apps = prevVersions.umbrel_apps;
+      } else {
+        const fallbackUmbrel = cleanVersion(sources.find((s) => s?.source === "umbrel_apps")?.payload?.version);
+        if (fallbackUmbrel) {
           versions.umbrel_apps = {
-            version,
+            version: fallbackUmbrel,
             updated_at: null,
-            behind_upstream: isBehindUpstream(version, app.upstream_release),
+            behind_upstream: isBehindUpstream(fallbackUmbrel, app.upstream_release),
           };
         }
       }
-      if (source?.source === "casaos_apps" && !versions.casaos_apps) {
-        const version = cleanVersion(source.payload?.metadata?.version ?? source.payload?.version);
-        if (version) {
+    }
+    if (hasVerifiedCasaOs) {
+      const liveCasaOs = casaosByAppId.get(app.id);
+      if (liveCasaOs) {
+        versions.casaos_apps = {
+          version: liveCasaOs,
+          updated_at: checkedDate,
+          behind_upstream: isBehindUpstream(liveCasaOs, app.upstream_release),
+        };
+      } else if (prevVersions?.casaos_apps) {
+        versions.casaos_apps = prevVersions.casaos_apps;
+      } else {
+        const casaSrc = sources.find((s) => s?.source === "casaos_apps");
+        const fallbackCasaOs = cleanVersion(casaSrc?.payload?.metadata?.version ?? casaSrc?.payload?.version);
+        if (fallbackCasaOs) {
           versions.casaos_apps = {
-            version,
+            version: fallbackCasaOs,
             updated_at: null,
-            behind_upstream: isBehindUpstream(version, app.upstream_release),
+            behind_upstream: isBehindUpstream(fallbackCasaOs, app.upstream_release),
           };
         }
       }
     }
 
-    // Fallback Unraid match via primary docker_image if not already matched.
+    // Fallback Unraid Docker Hub pull match via verified primary docker_image if not already matched.
     if (bestUnraidDownloads === null) {
       const repoKeys = [app.docker_image, ...(Array.isArray(app.docker_images) ? app.docker_images : [])]
         .map(cleanRepoKey)
@@ -313,7 +521,7 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
       }
     }
 
-    // Fallback TrueNAS/YunoHost URL parsing when catalog_sources didn't carry keys.
+    // Fallback TrueNAS/YunoHost URL parsing when verified catalog_sources didn't carry keys.
     if (!versions.truenas_apps && Array.isArray(app.truenas_scale_urls)) {
       for (const url of app.truenas_scale_urls) {
         const match = String(url).match(/apps\.truenas\.com\/catalog\/([a-z0-9-]+)_(stable|community|enterprise)/i);
@@ -345,17 +553,18 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
       }
     }
 
-    // Merge any remaining staged candidate versions (TrueNAS/YunoHost fallback) not already found.
-    if (staged) {
-      for (const [src, info] of staged.entries()) {
-        if (!versions[src]) {
-          versions[src] = {
-            version: info.version,
-            updated_at: info.updated_at,
-            behind_upstream: isBehindUpstream(info.version, app.upstream_release),
-          };
-        }
-      }
+    // Preserve prior verified catalog entries whenever membership remains verified and no fresh replacement matched (e.g. partial feed or transient fetch failure).
+    if (!versions.truenas_apps && hasVerifiedTrueNas && prevVersions?.truenas_apps) {
+      versions.truenas_apps = prevVersions.truenas_apps;
+    }
+    if (!versions.yunohost_apps && hasVerifiedYunoHost && prevVersions?.yunohost_apps) {
+      versions.yunohost_apps = prevVersions.yunohost_apps;
+    }
+    if (!versions.umbrel_apps && hasVerifiedUmbrel && prevVersions?.umbrel_apps) {
+      versions.umbrel_apps = prevVersions.umbrel_apps;
+    }
+    if (!versions.casaos_apps && hasVerifiedCasaOs && prevVersions?.casaos_apps) {
+      versions.casaos_apps = prevVersions.casaos_apps;
     }
 
     const hasVersions = Object.keys(versions).length > 0;
@@ -364,8 +573,9 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
     }
 
     const unraidChanged = bestUnraidDownloads !== null && Number(app.unraid_downloads ?? -1) !== bestUnraidDownloads;
-    const versionsJson = hasVersions ? JSON.stringify(versions) : null;
-    const versionsChanged = hasVersions && JSON.stringify(app.catalog_versions ?? null) !== versionsJson;
+    const prevVersionsJson = stableVersionsJson(prevVersions);
+    const versionsJson = stableVersionsJson(versions);
+    const versionsChanged = prevVersionsJson !== versionsJson;
 
     if (bestUnraidDownloads !== null) unraidUpdated += 1;
     if (hasVersions) catalogVersionsUpdated += 1;
@@ -375,6 +585,7 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
         id: app.id,
         unraid_downloads: bestUnraidDownloads,
         catalog_versions: hasVersions ? versions : null,
+        clear_catalog_versions: !hasVersions && prevVersionsJson !== null,
       });
     }
     if (bestUnraidDownloads !== null) {
@@ -394,8 +605,16 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
             update public.self_host_apps app
             set
               unraid_downloads = coalesce(v.unraid_downloads, app.unraid_downloads),
-              catalog_versions = coalesce(v.catalog_versions, app.catalog_versions)
-            from jsonb_to_recordset($1::jsonb) as v(id uuid, unraid_downloads bigint, catalog_versions jsonb)
+              catalog_versions = case
+                when v.clear_catalog_versions then null
+                else coalesce(v.catalog_versions, app.catalog_versions)
+              end
+            from jsonb_to_recordset($1::jsonb) as v(
+              id uuid,
+              unraid_downloads bigint,
+              catalog_versions jsonb,
+              clear_catalog_versions boolean
+            )
             where app.id = v.id
           `,
           [JSON.stringify(slice)],
