@@ -89,6 +89,78 @@ export function ResourcePlannerClient({ initialCatalogue, starterApps, defaultSl
   const [loadingSlugs, setLoadingSlugs] = useState<Record<string, boolean>>({});
   const inFlightSlugsRef = useRef<Set<string>>(new Set());
   const searchAbortRef = useRef<AbortController | null>(null);
+  const prefilledFromQueryRef = useRef(false);
+
+  // Preload curated apps when arriving from /apps/[slug]?apps=<slug>.
+  useEffect(() => {
+    if (prefilledFromQueryRef.current) return;
+    prefilledFromQueryRef.current = true;
+
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get("apps");
+    if (!raw) return;
+
+    const requestedSlugs = [
+      ...new Set(
+        raw
+          .split(",")
+          .map((item) => item.trim().toLowerCase())
+          .filter((item) => /^[a-z0-9][a-z0-9._-]*$/.test(item)),
+      ),
+    ].slice(0, 12);
+    if (requestedSlugs.length === 0) return;
+
+    let cancelled = false;
+    (async () => {
+      const loaded: ResourcePlannerCatalogueEntry[] = [];
+      for (const slug of requestedSlugs) {
+        const existing = initialCatalogue[slug];
+        if (existing) {
+          loaded.push(existing);
+          continue;
+        }
+        try {
+          const res = await fetch(`/api/resource-planner-app/${encodeURIComponent(slug)}`);
+          if (!res.ok) continue;
+          const entry = (await res.json()) as ResourcePlannerCatalogueEntry;
+          if (!cancelled) loaded.push(entry);
+        } catch {
+          // Ignore individual prefill lookup errors.
+        }
+      }
+      if (cancelled || loaded.length === 0) return;
+      setCatalogue((prev) => {
+        const next = { ...prev };
+        for (const entry of loaded) next[entry.slug] = entry;
+        return next;
+      });
+      setRows((prev) => {
+        const present = new Set(
+          prev.filter((row) => row.kind === "curated" && row.appSlug).map((row) => row.appSlug),
+        );
+        const additions: ResourcePlannerRowInput[] = [];
+        for (const entry of loaded) {
+          if (present.has(entry.slug)) continue;
+          additions.push({
+            id: `row-${nextRowIdRef.current++}`,
+            kind: "curated",
+            appSlug: entry.slug,
+            name: entry.name,
+            quantity: "1",
+            ramMinGiB: "",
+            ramMaxGiB: "",
+            storageMinGb: "",
+            storageMaxGb: "",
+          });
+        }
+        return additions.length > 0 ? [...prev, ...additions] : prev;
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialCatalogue]);
 
   // Custom app form state
   const [customName, setCustomName] = useState("");

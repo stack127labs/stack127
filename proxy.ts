@@ -70,6 +70,7 @@ export async function proxy(request: NextRequest) {
     tags.push("self-host-catalog");
   }
   if (
+    pathname.startsWith("/apps/") ||
     (pathname.startsWith("/api/self-host-apps/") && pathname !== "/api/self-host-apps/search") ||
     pathname.startsWith("/api/resource-planner-app/")
   ) {

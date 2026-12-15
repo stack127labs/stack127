@@ -99,8 +99,13 @@ test("activation installs API exclusions before the frontend and refuses another
   };
   await activateFrontend({ environment: { CLOUDFLARE_ZONE_ID: "zone" }, api });
   const routes = calls.filter(call => call.url.endsWith("/workers/routes") && call.method);
-  assert.deepEqual(routes.map(call => call.body.pattern), ["stack127.com/api/*", "stack127.com/vitals/*", "stack127.com/*"]);
-  assert.deepEqual(routes.map(call => call.body.script), [null, null, "stack127-frontend"]);
+  assert.deepEqual(routes.map(call => call.body.pattern), [
+    "stack127.com/api/*",
+    "stack127.com/vitals/*",
+    "stack127.com/apps/*",
+    "stack127.com/*",
+  ]);
+  assert.deepEqual(routes.map(call => call.body.script), [null, null, null, "stack127-frontend"]);
   const writes = [];
   await assert.rejects(activateFrontend({ environment: { CLOUDFLARE_ZONE_ID: "zone" }, api: async (url, options) => {
     if (options.method) writes.push(url);

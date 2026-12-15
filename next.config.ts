@@ -48,6 +48,7 @@ const nextConfig: NextConfig = {
         async headers() {
           const assets = [
             "/app-icons/:path*",
+            "/install-icons/:path*",
             "/logos/:path*",
             "/favicon.ico",
             "/favicon-:size.png",

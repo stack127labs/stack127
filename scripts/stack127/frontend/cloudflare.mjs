@@ -17,6 +17,7 @@ export function frontendRoutes() {
   return [
     { pattern: "stack127.com/api/*", script: null },
     { pattern: "stack127.com/vitals/*", script: null },
+    { pattern: "stack127.com/apps/*", script: null },
     { pattern: "stack127.com/*", script: frontendService },
   ];
 }

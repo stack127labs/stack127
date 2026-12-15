@@ -6,7 +6,8 @@ const strict = process.argv.includes("--strict");
 const sourceOnly = process.argv.includes("--source-only");
 const dist = process.env.STACK127_TEST_DIST_DIR ?? ".next";
 const allowed = route => route === "/api" || route.startsWith("/api/") ||
-  route === "/vitals" || route.startsWith("/vitals/") || route === "/publication-not-found";
+  route === "/vitals" || route.startsWith("/vitals/") || route === "/publication-not-found" ||
+  route === "/apps/[slug]";
 const sourceProblems = [];
 const buildProblems = [];
 let dynamicPages = [];

@@ -1,7 +1,44 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import {
+  buildHeatmapCells,
+  buildLanguageBreakdown,
+  computeIssueCloseRate,
+  computeReleaseCadenceLabel,
+  computeSeriesDelta30d,
+  formatCompactCount,
+  formatMonthYear,
+  formatRepoSizeKb,
+  formatShortUtcDate,
+  formatSignedCompactDelta,
+  formatTrendTickValue,
+  parseCatalogVersions,
+  parseCommitActivity,
+  parseFundingLinks,
+  parseRecentReleases,
+  resolveAllReleasesUrl,
+  resolveExactReleaseUrl,
+  selectSimilarApps,
+} from "../../lib/self-host-apps/activity-helpers.ts";
+import {
+  computeRamCategoryBenchmark,
+  formatArchCompatibilityNote,
+  formatAuthMethods,
+  formatDockerRegistryLabel,
+  formatGpuSupport,
+  formatImageSizeMb,
+  formatStorageRange,
+  formatSurfacesList,
+  hasCatalogGpuPermission,
+  normalizeDockerArches,
+} from "../../lib/self-host-apps/hosting-helpers.ts";
+import {
+  cleanDockerImageRef,
+  installMethodIconSrc,
+  normalizeInstallOptions,
+} from "../../lib/self-host-apps/install-options.ts";
 import {
   CATEGORY_RECOMMENDED_PICKS,
   CORE_STAPLE_PICKS,
@@ -28,6 +65,7 @@ import {
   formatLicenseFooter,
   formatRamRange,
   formatStars,
+  INSTALL_METHOD_CATALOG,
   parseBrowserSearchParams,
   parseSelfHostAppsSearchParams,
   resolveSelfHostFilterTarget,
@@ -701,15 +739,363 @@ test("display formatters produce concise labels without em-dashes or en-dashes",
   );
 });
 
+test("install options deduplicate methods, clean digests, and map every catalog method to a bundled SVG", () => {
+  assert.equal(
+    cleanDockerImageRef(
+      "vaultwarden/server:1.37.2@sha256:094b5689ed81549bd293418395c7cf495ae9d960fc2d4928cef2083ef913d912",
+    ),
+    "vaultwarden/server:1.37.2",
+  );
+  assert.equal(
+    cleanDockerImageRef("ghcr.io/immich-app/immich-server:v3"),
+    "ghcr.io/immich-app/immich-server:v3",
+  );
+
+  const normalized = normalizeInstallOptions(
+    [
+      {
+        method: "compose",
+        label: "Umbrel community Docker Compose",
+        support_level: "community",
+        url: "https://example.com/community-compose.yml",
+        image: null,
+      },
+      {
+        method: "compose",
+        label: "Official Docker Compose setup",
+        support_level: "official",
+        url: "https://example.com/official-compose.yml",
+        image: null,
+      },
+      {
+        method: "umbrel",
+        label: "Umbrel catalog",
+        support_level: "community",
+        url: "https://example.com/umbrel",
+        image: null,
+      },
+    ],
+    {
+      composeUrl: null,
+      dockerUrl: "https://hub.docker.com/r/acme/app",
+      installDocsUrl: "https://example.com/install",
+      dockerImage: "acme/app:1.0",
+      dockerSupport: "official",
+    },
+  );
+
+  assert.deepEqual(
+    normalized.map((opt) => [opt.method, opt.label, opt.url]),
+    [
+      ["compose", "Docker Compose", "https://example.com/official-compose.yml"],
+      ["docker", "Docker", "https://hub.docker.com/r/acme/app"],
+      ["umbrel", "Umbrel", "https://example.com/umbrel"],
+    ],
+  );
+
+  for (const [method] of INSTALL_METHOD_CATALOG) {
+    const iconPath = path.join(process.cwd(), "public", installMethodIconSrc(method).slice(1));
+    assert.ok(existsSync(iconPath), `Missing bundled SVG icon for ${method}: ${iconPath}`);
+  }
+});
+
+test("hosting helpers compute category RAM benchmark, storage ranges, and catalog manifest signals", () => {
+  assert.equal(formatStorageRange(0.5, 2), "512 MB - 2 GB");
+  assert.equal(formatStorageRange(50, 500), "50 GB - 500 GB");
+  assert.equal(formatStorageRange(2, 2), "2 GB");
+
+  const peers = [
+    { ramMinMb: 128, ramMaxMb: 256 },
+    { ramMinMb: 256, ramMaxMb: 512 },
+    { ramMinMb: 512, ramMaxMb: 512 },
+    { ramMinMb: 1024, ramMaxMb: 2048 },
+    { ramMinMb: 6144, ramMaxMb: 8192 },
+  ];
+  const heavy = computeRamCategoryBenchmark(peers[4], peers, "Photos & galleries");
+  assert.ok(heavy);
+  assert.equal(heavy.medianMb, 512);
+  assert.match(heavy.summary, /^Heavier than \d+% in Photos & galleries$/);
+  assert.ok(heavy.positionPercent >= 80);
+
+  const light = computeRamCategoryBenchmark(peers[0], peers, "Photos & galleries");
+  assert.ok(light);
+  assert.match(light.summary, /^Lighter than \d+% in Photos & galleries$/);
+  assert.ok(light.positionPercent <= 20);
+
+  assert.equal(
+    hasCatalogGpuPermission([
+      {
+        source: "umbrel_apps",
+        payload: {
+          manifest: "id: immich\nport: 2283\npermissions:\n  - GPU\n",
+        },
+      },
+    ]),
+    true,
+  );
+  assert.equal(hasCatalogGpuPermission([{ source: "umbrel_apps", payload: { manifest: "port: 3000" } }]), false);
+
+  assert.deepEqual(formatGpuSupport("optional"), { label: "Optional", tone: "accent" });
+  assert.deepEqual(formatGpuSupport("required"), { label: "Required", tone: "warning" });
+  assert.deepEqual(formatGpuSupport("none"), { label: "Not required", tone: "muted" });
+  assert.equal(formatGpuSupport("unknown"), null);
+  assert.equal(formatGpuSupport(null), null);
+
+  assert.equal(formatAuthMethods(["2fa", "builtin", "passkeys"]), "Built-in · 2FA · Passkeys");
+  assert.equal(formatAuthMethods(["oidc", "builtin"]), "Built-in · OIDC");
+  assert.equal(formatAuthMethods(["none", "builtin"]), "Built-in");
+  assert.equal(formatAuthMethods(["none"]), "None");
+  assert.equal(formatAuthMethods([]), null);
+
+  assert.deepEqual(normalizeDockerArches(["arm64", "amd64", "arm", "arm64"]), [
+    "amd64",
+    "arm64",
+    "arm",
+  ]);
+  assert.equal(formatArchCompatibilityNote(["amd64", "arm64"]), "Raspberry Pi / ARM64 ready");
+  assert.equal(formatArchCompatibilityNote(["amd64"]), "x86_64 only");
+  assert.equal(formatArchCompatibilityNote([]), null);
+
+  assert.equal(formatImageSizeMb(602), "602 MB");
+  assert.equal(formatImageSizeMb(3225), "3.1 GB");
+  assert.equal(formatImageSizeMb(null), null);
+
+  assert.equal(formatDockerRegistryLabel("ghcr"), "GHCR");
+  assert.equal(formatDockerRegistryLabel("docker_hub"), "Docker Hub");
+  assert.equal(formatDockerRegistryLabel("other"), null);
+
+  assert.equal(formatSurfacesList(["web", "ios", "android", "desktop"]), "Web · iOS · Android · Desktop");
+});
+
+test("activity helpers parse releases, commit heatmaps, catalog freshness, funding, and metrics", () => {
+  const releases = parseRecentReleases([
+    {
+      tag: "v1.1.0-b.1",
+      name: "Beta 1",
+      url: "https://github.com/acme/app/releases/tag/v1.1.0-b.1",
+      published_at: "2026-12-10T00:00:00Z",
+      is_prerelease: true,
+    },
+    {
+      tag: "v1.0.2",
+      name: "v1.0.2",
+      url: "https://github.com/acme/app/releases/tag/v1.0.2",
+      published_at: "2026-12-08T00:00:00Z",
+      is_prerelease: false,
+    },
+    {
+      tag: "v1.0.1",
+      name: "v1.0.1",
+      url: "https://github.com/acme/app/releases/tag/v1.0.1",
+      published_at: "2026-11-24T00:00:00Z",
+      is_prerelease: false,
+    },
+    {
+      tag: "v1.0.1",
+      name: "duplicate",
+      url: "javascript:alert(1)",
+      published_at: "2026-11-24T00:00:00Z",
+      is_prerelease: false,
+    },
+  ]);
+  assert.equal(releases.length, 3);
+  assert.equal(releases[0]?.isPrerelease, true);
+  assert.equal(computeReleaseCadenceLabel(releases), "Avg every 14d");
+
+  const activity = parseCommitActivity({
+    total_52w: 35,
+    active_weeks_52w: 2,
+    weeks: [
+      { week: 1766275200, total: 10, days: [0, 2, 3, 5, 0, 0, 0] },
+      { week: 1766880000, total: 25, days: [1, 4, 8, 12, 0, 0, 0] },
+    ],
+  });
+  assert.ok(activity);
+  assert.equal(activity.total52w, 35);
+  const hm = buildHeatmapCells(activity);
+  assert.equal(hm.cells.length, 14);
+  assert.equal(hm.cells[0]?.level, 0);
+  assert.equal(hm.cells[10]?.level, 4);
+
+  const pkgs = parseCatalogVersions({
+    casaos_apps: { version: "1.14.2", updated_at: "2026-12-13", behind_upstream: true },
+    umbrel_apps: { version: "v1.21.0", updated_at: "2026-12-13", behind_upstream: false },
+  });
+  assert.deepEqual(
+    pkgs.map((p) => [p.label, p.version, p.behindUpstream]),
+    [
+      ["Umbrel", "1.21.0", false],
+      ["CasaOS", "1.14.2", true],
+    ],
+  );
+
+  const funding = parseFundingLinks([
+    { platform: "github", url: "https://github.com/acme" },
+    { platform: "bad", url: "javascript:alert(1)" },
+  ]);
+  assert.deepEqual(funding, [{ platform: "github", url: "https://github.com/acme" }]);
+
+  assert.equal(formatCompactCount(214_394_155), "214.4M");
+  assert.equal(formatCompactCount(5_130), "5.1k");
+  assert.equal(formatCompactCount(308), "308");
+  assert.equal(computeIssueCloseRate(4119, 308), 93);
+  assert.equal(formatRepoSizeKb(98047), "96 MB");
+  assert.equal(formatMonthYear("2023-06-04T02:29:14Z"), "Jun 2023");
+
+  assert.deepEqual(
+    buildLanguageBreakdown([
+      { name: "JavaScript", percent: 99.0 },
+      { name: "CSS", percent: 0.7 },
+      { name: "HTML", percent: 0.03 },
+    ]),
+    [
+      { name: "JavaScript", percent: 99 },
+      { name: "CSS", percent: 0.7 },
+    ],
+  );
+
+  assert.equal(
+    resolveAllReleasesUrl("https://github.com/acme/app", "github", null),
+    "https://github.com/acme/app/releases",
+  );
+  assert.equal(
+    resolveAllReleasesUrl("https://gitlab.com/acme/app", "gitlab", null),
+    "https://gitlab.com/acme/app/-/releases",
+  );
+  assert.equal(
+    resolveExactReleaseUrl({
+      releaseVersion: "v1.0.2",
+      recentReleases: releases,
+      sourceCodeUrl: "https://github.com/acme/app",
+      sourceCodeHost: "github",
+      releaseUrl: "https://github.com/acme/app/releases",
+    }),
+    "https://github.com/acme/app/releases/tag/v1.0.2",
+  );
+  assert.equal(
+    resolveExactReleaseUrl({
+      releaseVersion: "1.0.2",
+      recentReleases: releases,
+      sourceCodeUrl: "https://github.com/acme/app",
+      sourceCodeHost: "github",
+      releaseUrl: null,
+    }),
+    "https://github.com/acme/app/releases/tag/v1.0.2",
+  );
+  assert.equal(
+    resolveExactReleaseUrl({
+      releaseVersion: "v2.5.0",
+      recentReleases: [],
+      sourceCodeUrl: "https://gitlab.com/acme/app",
+      sourceCodeHost: "gitlab",
+      releaseUrl: null,
+    }),
+    "https://gitlab.com/acme/app/-/releases/v2.5.0",
+  );
+  assert.equal(
+    resolveExactReleaseUrl({
+      releaseVersion: "v2.5.0",
+      recentReleases: [],
+      sourceCodeUrl: "https://github.com/acme/app",
+      sourceCodeHost: "github",
+      releaseUrl: null,
+    }),
+    "https://github.com/acme/app/releases/tag/v2.5.0",
+  );
+
+  // Trend history delta, date, and axis-tick helpers
+  assert.equal(
+    computeSeriesDelta30d([
+      { recordedOn: "2026-12-10", value: 100 },
+      { recordedOn: "2026-12-15", value: 130 },
+    ]),
+    null,
+    "spans shorter than 7 days must not extrapolate 30d deltas",
+  );
+  assert.equal(
+    computeSeriesDelta30d([
+      { recordedOn: "2026-12-01", value: 1000 },
+      { recordedOn: "2026-12-15", value: 1140 },
+    ]),
+    300,
+  );
+  assert.equal(
+    computeSeriesDelta30d([
+      { recordedOn: "2026-11-01", value: 500 },
+      { recordedOn: "2026-11-15", value: 320 },
+      { recordedOn: "2026-12-15", value: 308 },
+    ]),
+    -12,
+    "negative open-issue deltas should use the earliest baseline inside the 7-35d window",
+  );
+  assert.equal(formatSignedCompactDelta(142), "+142 / 30d");
+  assert.equal(formatSignedCompactDelta(-12), "-12 / 30d");
+  assert.equal(formatSignedCompactDelta(1500, "closed / 30d"), "+1.5k closed / 30d");
+  assert.equal(formatSignedCompactDelta(0), null);
+  assert.equal(formatSignedCompactDelta(null), null);
+
+  assert.equal(formatShortUtcDate("2026-12-04"), "Dec 4");
+  assert.equal(formatShortUtcDate("2026-12-04", true), "Dec 4, 2026");
+
+  assert.equal(formatTrendTickValue(0, 10_000_000, 100_000), "0");
+  assert.equal(formatTrendTickValue(10_000_000, 10_000_000, 100_000), "10M");
+  assert.equal(formatTrendTickValue(5_620_000, 5_650_000, 120_000), "5.62M");
+  assert.equal(formatTrendTickValue(40_850, 40_890, 80), "40,850");
+  assert.equal(formatTrendTickValue(40_850.5, 40_890, 80), "");
+  assert.equal(formatTrendTickValue(45_000, 50_000, 8_000), "45k");
+  assert.equal(formatTrendTickValue(308, 350, 42), "308");
+  assert.equal(formatTrendTickValue(308.5, 350, 42), "");
+
+  // Similar apps selection excludes self and archived apps, prefers shared primary category
+  const similarFixtures = [
+    ...FIXTURES,
+    {
+      ...FIXTURES[0],
+      slug: "photoprism",
+      name: "PhotoPrism",
+      stars: 38000,
+      popularityScore: 92,
+      categories: [{ slug: "photos", name: "Photos & Media" }],
+    },
+    {
+      ...FIXTURES[0],
+      slug: "old-gallery",
+      name: "Old Gallery",
+      maintenanceStatus: "archived",
+      stars: 90000,
+      categories: [{ slug: "photos", name: "Photos & Media" }],
+    },
+  ];
+  const similar = selectSimilarApps(
+    { slug: "immich", categorySlugs: ["photos"] },
+    similarFixtures,
+    REF_DATE,
+    6,
+  );
+  assert.deepEqual(
+    similar.map((item) => item.slug),
+    ["photoprism"],
+  );
+});
+
 test("self-host apps UI and copy files contain zero em-dashes or en-dashes", () => {
   const files = [
     "lib/self-host-apps/picks.ts",
     "lib/self-host-apps/search.ts",
+    "lib/self-host-apps/detail.ts",
+    "lib/self-host-apps/hosting-helpers.ts",
+    "lib/self-host-apps/activity-helpers.ts",
+    "lib/self-host-apps/install-options.ts",
     "components/self-host-apps/app-card.tsx",
+    "components/self-host-apps/app-header-card.tsx",
+    "components/self-host-apps/app-hosting-details.tsx",
+    "components/self-host-apps/app-activity-section.tsx",
+    "components/self-host-apps/install-sidebar.tsx",
     "components/self-host-apps/category-grid.tsx",
     "components/self-host-apps/directory-browser.tsx",
     "app/(directories)/self-host-apps/copy.ts",
     "app/(directories)/self-host-apps/page.tsx",
+    "app/(directories)/apps/[slug]/page.tsx",
     "app/(directories)/self-host-apps/categories/[category]/page.tsx",
   ];
   for (const rel of files) {

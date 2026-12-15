@@ -33,26 +33,27 @@ export function AppLogoTile({
 }: {
   src: string | null;
   name: string;
-  size?: "sm" | "md";
+  size?: "xs" | "sm" | "md" | "lg";
 }) {
   const [failed, setFailed] = useState(false);
   const showImage = Boolean(src && !failed);
+  const tileClasses =
+    size === "xs"
+      ? "grid size-6 shrink-0 place-items-center overflow-hidden rounded-[5px] border border-line bg-logo-tile font-display text-[0.625rem] font-bold text-logo-tile-text [&_img]:size-4 [&_img]:object-contain"
+      : size === "sm"
+        ? "grid size-7 shrink-0 place-items-center overflow-hidden rounded-sm border border-line bg-logo-tile font-display text-xs font-bold text-logo-tile-text [&_img]:size-5 [&_img]:object-contain"
+        : size === "lg"
+          ? "grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-logo-tile font-display text-sm font-bold text-logo-tile-text [&_img]:size-7 [&_img]:object-contain"
+          : "grid size-full place-items-center overflow-hidden bg-logo-tile font-display text-xs font-bold text-logo-tile-text [&_img]:size-6 [&_img]:object-contain";
 
   return (
-    <span
-      aria-hidden
-      className={
-        size === "sm"
-          ? "grid size-7 shrink-0 place-items-center overflow-hidden rounded-sm border border-line bg-logo-tile font-display text-xs font-bold text-logo-tile-text [&_img]:size-5 [&_img]:object-contain"
-          : "grid size-full place-items-center overflow-hidden bg-logo-tile font-display text-xs font-bold text-logo-tile-text [&_img]:size-6 [&_img]:object-contain"
-      }
-    >
+    <span aria-hidden className={tileClasses}>
       {showImage ? (
         <img
           alt=""
           decoding="async"
           height={48}
-          loading="lazy"
+          loading={size === "lg" ? "eager" : "lazy"}
           onError={() => setFailed(true)}
           src={src ?? ""}
           width={48}
@@ -151,7 +152,7 @@ export function SelfHostAppCard({
           </span>
         </>
       }
-      href={`/self-host-apps/${app.slug}`}
+      href={`/apps/${app.slug}`}
       icon={<AppLogoTile name={app.name} src={app.iconUrl} />}
       meta={stars ? `★ ${stars}` : undefined}
       name={app.name}
