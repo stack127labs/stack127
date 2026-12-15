@@ -4,6 +4,7 @@ import { mkdir, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parse as parseYaml } from "yaml";
 import { parseArgs } from "./lib/args.mjs";
 import { withClient } from "./lib/db.mjs";
 import { databaseOptions } from "./lib/environment.mjs";
@@ -141,19 +142,91 @@ async function fetchYunoHostVersions(fetchImpl) {
   return parseYunoHostCatalog(await readBoundedJson(response, MAX_CATALOG_JSON_BYTES));
 }
 
+const SIDECAR_REPOS = new Set([
+  "postgres",
+  "postgresql",
+  "postgis/postgis",
+  "mysql",
+  "mariadb",
+  "redis",
+  "valkey/valkey",
+  "mongo",
+  "memcached",
+  "nginx",
+  "caddy",
+  "traefik",
+  "minio/minio",
+  "rabbitmq",
+  "nats",
+  "elasticsearch",
+  "opensearchproject/opensearch",
+  "clickhouse/clickhouse-server",
+  "meilisearch/meilisearch",
+]);
+
+function versionFromImageRef(image) {
+  if (!image || typeof image !== "string") return null;
+  const match = image.trim().match(/:([vV]?\d+\.\d+(?:\.\d+)*)(?:[-+][^\s"'#@]+)?(?:@sha256:[a-f0-9]+)?$/);
+  return match ? cleanVersion(match[1]) : null;
+}
+
 export function parseUmbrelManifestVersion(yamlText) {
   if (!yamlText || typeof yamlText !== "string") return null;
   const match = yamlText.match(/^\s*version:\s*["']?([^"'\r\n#]+)["']?/m);
   return match ? cleanVersion(match[1]) : null;
 }
 
-export function parseCasaOsComposeVersion(composeText) {
+export function parseCasaOsComposeVersion(composeText, { expectedRepos = [] } = {}) {
   if (!composeText || typeof composeText !== "string") return null;
-  // Prefer explicit image tag with a numeric version (ignore latest/stable/main).
-  const imgMatches = composeText.matchAll(/^\s*image:\s*["']?[^:\s"'#]+:([vV]?\d+\.\d+(?:\.\d+)*)(?:[-+][^\s"'#@]+)?(?:@sha256:[a-f0-9]+)?["']?/gm);
-  for (const match of imgMatches) {
-    const ver = cleanVersion(match[1]);
-    if (ver) return ver;
+  let doc;
+  try {
+    doc = parseYaml(composeText);
+  } catch {
+    return null;
+  }
+  const services = doc?.services && typeof doc.services === "object" && !Array.isArray(doc.services)
+    ? doc.services
+    : null;
+  if (!services) return null;
+
+  const expectedSet = new Set(expectedRepos.map(cleanRepoKey).filter(Boolean));
+
+  // 1. Prefer the explicit CasaOS main service (`x-casaos.main`).
+  const mainName = typeof doc?.["x-casaos"]?.main === "string" ? doc["x-casaos"].main.trim() : "";
+  if (mainName && services[mainName] && typeof services[mainName] === "object") {
+    const mainVer = versionFromImageRef(services[mainName].image);
+    if (mainVer) return mainVer;
+    // Main service uses a non-numeric tag like :latest; only accept another service if it matches expectedRepos.
+    for (const svc of Object.values(services)) {
+      if (!svc || typeof svc !== "object") continue;
+      const repo = cleanRepoKey(svc.image);
+      if (repo && expectedSet.has(repo)) {
+        const ver = versionFromImageRef(svc.image);
+        if (ver) return ver;
+      }
+    }
+    return null;
+  }
+
+  // 2. Match a service whose repository equals the verified app Docker image.
+  if (expectedSet.size > 0) {
+    for (const svc of Object.values(services)) {
+      if (!svc || typeof svc !== "object") continue;
+      const repo = cleanRepoKey(svc.image);
+      if (repo && expectedSet.has(repo)) {
+        const ver = versionFromImageRef(svc.image);
+        if (ver) return ver;
+      }
+    }
+  }
+
+  // 3. Fall back only for single-service Compose files that are not common infra sidecars.
+  const entries = Object.values(services).filter((svc) => svc && typeof svc === "object" && typeof svc.image === "string");
+  if (entries.length === 1) {
+    const repo = cleanRepoKey(entries[0].image);
+    if (repo && !SIDECAR_REPOS.has(repo)) {
+      return versionFromImageRef(entries[0].image);
+    }
   }
   return null;
 }
@@ -217,7 +290,12 @@ async function fetchCatalogManifestVersions(apps, fetchImpl) {
     const uUrl = umbrelManifestUrl(app);
     if (uUrl) umbrelTargets.set(app.id, uUrl);
     const cUrl = casaOsComposeUrl(app);
-    if (cUrl) casaosTargets.set(app.id, cUrl);
+    if (cUrl) {
+      const sources = Array.isArray(app.catalog_sources) ? app.catalog_sources : [];
+      const casaImgs = sources.filter((s) => s?.source === "casaos_apps").map((s) => s?.payload?.image);
+      const expectedRepos = [app.docker_image, ...(Array.isArray(app.docker_images) ? app.docker_images : []), ...casaImgs].filter(Boolean);
+      casaosTargets.set(app.id, { url: cUrl, expectedRepos });
+    }
   }
 
   const umbrelByAppId = new Map();
@@ -239,9 +317,9 @@ async function fetchCatalogManifestVersions(apps, fetchImpl) {
   for (let i = 0; i < cEntries.length; i += MANIFEST_CONCURRENCY) {
     const chunk = cEntries.slice(i, i + MANIFEST_CONCURRENCY);
     await Promise.all(
-      chunk.map(async ([appId, url]) => {
-        const text = await fetchManifestText(url, fetchImpl);
-        const version = parseCasaOsComposeVersion(text);
+      chunk.map(async ([appId, target]) => {
+        const text = await fetchManifestText(target.url, fetchImpl);
+        const version = parseCasaOsComposeVersion(text, { expectedRepos: target.expectedRepos });
         if (version) casaosByAppId.set(appId, version);
       }),
     );
@@ -385,30 +463,49 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
       }
     }
 
-    // Live Umbrel / CasaOS manifest versions for verified install options (preferred over stale publish-time copy).
+    // Live Umbrel / CasaOS manifest versions for verified install options.
+    // Priority: live manifest -> previously saved verified entry -> publish-time snapshot fallback.
     if (hasVerifiedUmbrel) {
       const liveUmbrel = umbrelByAppId.get(app.id);
-      const fallbackUmbrel = sources.find((s) => s?.source === "umbrel_apps")?.payload?.version;
-      const version = liveUmbrel ?? cleanVersion(fallbackUmbrel);
-      if (version) {
+      if (liveUmbrel) {
         versions.umbrel_apps = {
-          version,
-          updated_at: liveUmbrel ? checkedDate : null,
-          behind_upstream: isBehindUpstream(version, app.upstream_release),
+          version: liveUmbrel,
+          updated_at: checkedDate,
+          behind_upstream: isBehindUpstream(liveUmbrel, app.upstream_release),
         };
+      } else if (prevVersions?.umbrel_apps) {
+        versions.umbrel_apps = prevVersions.umbrel_apps;
+      } else {
+        const fallbackUmbrel = cleanVersion(sources.find((s) => s?.source === "umbrel_apps")?.payload?.version);
+        if (fallbackUmbrel) {
+          versions.umbrel_apps = {
+            version: fallbackUmbrel,
+            updated_at: null,
+            behind_upstream: isBehindUpstream(fallbackUmbrel, app.upstream_release),
+          };
+        }
       }
     }
     if (hasVerifiedCasaOs) {
       const liveCasaOs = casaosByAppId.get(app.id);
-      const casaSrc = sources.find((s) => s?.source === "casaos_apps");
-      const fallbackCasaOs = casaSrc?.payload?.metadata?.version ?? casaSrc?.payload?.version;
-      const version = liveCasaOs ?? cleanVersion(fallbackCasaOs);
-      if (version) {
+      if (liveCasaOs) {
         versions.casaos_apps = {
-          version,
-          updated_at: liveCasaOs ? checkedDate : null,
-          behind_upstream: isBehindUpstream(version, app.upstream_release),
+          version: liveCasaOs,
+          updated_at: checkedDate,
+          behind_upstream: isBehindUpstream(liveCasaOs, app.upstream_release),
         };
+      } else if (prevVersions?.casaos_apps) {
+        versions.casaos_apps = prevVersions.casaos_apps;
+      } else {
+        const casaSrc = sources.find((s) => s?.source === "casaos_apps");
+        const fallbackCasaOs = cleanVersion(casaSrc?.payload?.metadata?.version ?? casaSrc?.payload?.version);
+        if (fallbackCasaOs) {
+          versions.casaos_apps = {
+            version: fallbackCasaOs,
+            updated_at: null,
+            behind_upstream: isBehindUpstream(fallbackCasaOs, app.upstream_release),
+          };
+        }
       }
     }
 

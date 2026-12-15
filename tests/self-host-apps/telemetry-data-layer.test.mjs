@@ -467,6 +467,28 @@ test("Fix 3: refreshCatalogSignals reads only verified install_options, fetches 
   assert.equal(parseUmbrelManifestVersion('version: "1.21.0"\n'), "1.21.0");
   assert.equal(parseCasaOsComposeVersion("services:\n  app:\n    image: acme/app:v2.0.0\n"), "2.0.0");
   assert.equal(parseCasaOsComposeVersion("services:\n  app:\n    image: acme/app:latest\n"), null);
+  assert.equal(
+    parseCasaOsComposeVersion(
+      "x-casaos:\n  main: app\nservices:\n  db:\n    image: postgres:15.4\n  app:\n    image: acme/app:2.0.0\n",
+    ),
+    "2.0.0",
+    "must pick x-casaos.main service instead of postgres sidecar",
+  );
+  assert.equal(
+    parseCasaOsComposeVersion(
+      "x-casaos:\n  main: app\nservices:\n  db:\n    image: postgres:15.4\n  app:\n    image: acme/app:latest\n",
+    ),
+    null,
+    "must not fall back to postgres sidecar when main service uses :latest",
+  );
+  assert.equal(
+    parseCasaOsComposeVersion(
+      "services:\n  db:\n    image: postgres:15.4\n  web:\n    image: acme/sample:3.1.0\n",
+      { expectedRepos: ["acme/sample:latest"] },
+    ),
+    "3.1.0",
+    "must match expected app repo when x-casaos.main is absent",
+  );
 
   const byId = Object.fromEntries(writtenRows.map((row) => [row.id, row]));
   assert.equal(byId["app-unverified-only"].catalog_versions, null);
@@ -514,6 +536,26 @@ test("Fix 3b: refreshCatalogSignals preserves verified TrueNAS and YunoHost entr
               umbrel_urls: [],
               casaos_urls: [],
             },
+            {
+              id: "app-umbrel-503",
+              slug: "umbrel-503",
+              docker_image: null,
+              upstream_release: "v2.0.0",
+              unraid_downloads: null,
+              catalog_versions: {
+                umbrel_apps: { version: "2.0.0", updated_at: "2026-12-14", behind_upstream: false },
+                casaos_apps: { version: "2.0.0", updated_at: "2026-12-14", behind_upstream: false },
+              },
+              catalog_sources: [
+                { source: "umbrel_apps", payload: { app_id: "umbrel-503", version: "1.0.0" } },
+                { source: "casaos_apps", payload: { compose_url: "https://raw.githubusercontent.com/IceWhaleTech/CasaOS-AppStore/main/Apps/Sample503/docker-compose.yml", metadata: { version: "1.0.0" } } },
+              ],
+              docker_images: [],
+              truenas_scale_urls: [],
+              yunohost_urls: [],
+              umbrel_urls: ["https://github.com/getumbrel/umbrel-apps/tree/master/umbrel-503"],
+              casaos_urls: ["https://github.com/IceWhaleTech/CasaOS-AppStore/tree/main/Apps/Sample503"],
+            },
           ],
         };
       }
@@ -527,12 +569,13 @@ test("Fix 3b: refreshCatalogSignals preserves verified TrueNAS and YunoHost entr
     fetchImpl: async (url) => {
       const s = String(url);
       if (s.includes("applicationFeed")) return Response.json({ applist: [] });
+      if (s.includes("umbrel-app.yml") || s.includes("CasaOS-AppStore")) return new Response("unavailable", { status: 503 });
       // Non-empty partial feeds containing only an unrelated app
       if (s.includes("truenas")) return Response.json({ community: { "other-app": { app_version: "1.0.0", last_update: "2026-12-14" } } });
       return Response.json({ apps: { "other-ynh": { manifest: { version: "1.0.0~ynh1" }, lastUpdate: 1765670400 } } });
     },
   });
-  assert.equal(writtenRows.length, 0, "must preserve verified TrueNAS and YunoHost versions even when remote feeds omit those apps");
+  assert.equal(writtenRows.length, 0, "must preserve verified TrueNAS, YunoHost, Umbrel, and CasaOS versions without downgrading to old snapshots on 503");
 });
 
 test("Fix 3c: backfillHomelabSpecs reads only verified self_host_app_install_options and never queries self_host_app_candidates", async () => {
