@@ -139,6 +139,15 @@ async function fetchYunoHostVersions(fetchImpl) {
   return parseYunoHostCatalog(await readBoundedJson(response, MAX_CATALOG_JSON_BYTES));
 }
 
+function stableVersionsJson(versions) {
+  if (!versions || typeof versions !== "object" || Array.isArray(versions)) return null;
+  const keys = Object.keys(versions).sort();
+  if (keys.length === 0) return null;
+  const sorted = {};
+  for (const key of keys) sorted[key] = versions[key];
+  return JSON.stringify(sorted);
+}
+
 export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } = {}) {
   await assertCatalogSignalsSchema(client);
   const dryRun = Boolean(args["dry-run"]) || !args.apply;
@@ -178,28 +187,6 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
     }
   }
 
-  // Also grab latest staged Umbrel/CasaOS versions from self_host_app_candidates if present.
-  const stagedCand = await client.query(`
-    select coalesce(enriched_app_id, duplicate_app_id) as app_id, source,
-      coalesce(payload->>'version', payload->'app'->>'version', payload->'metadata'->>'version') as version,
-      updated_at
-    from public.self_host_app_candidates
-    where coalesce(enriched_app_id, duplicate_app_id) is not null
-      and source in ('umbrel_apps', 'casaos_apps', 'truenas_apps', 'yunohost_apps')
-      and coalesce(payload->>'version', payload->'app'->>'version', payload->'metadata'->>'version') is not null
-    order by updated_at desc
-  `);
-  const stagedVersionsByApp = new Map();
-  for (const row of stagedCand.rows) {
-    const version = cleanVersion(row.version);
-    if (!version) continue;
-    const map = stagedVersionsByApp.get(row.app_id) ?? new Map();
-    if (!map.has(row.source)) {
-      map.set(row.source, { version, updated_at: row.updated_at ? new Date(row.updated_at).toISOString().slice(0, 10) : null });
-    }
-    stagedVersionsByApp.set(row.app_id, map);
-  }
-
   const appsResult = await client.query(`
     select
       app.id,
@@ -225,26 +212,17 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
   const dailyMetricRows = [];
 
   for (const app of appsResult.rows) {
+    // Only trust verified install options (self_host_app_install_options); never read unverified candidates.
     const sources = Array.isArray(app.catalog_sources) ? app.catalog_sources : [];
+    const prevVersions = app.catalog_versions && typeof app.catalog_versions === "object" && !Array.isArray(app.catalog_versions)
+      ? app.catalog_versions
+      : null;
     let bestUnraidDownloads = null;
     const versions = {};
+    let hasVerifiedTrueNas = Array.isArray(app.truenas_scale_urls) && app.truenas_scale_urls.length > 0;
+    let hasVerifiedYunoHost = Array.isArray(app.yunohost_urls) && app.yunohost_urls.length > 0;
 
-    // For catalogs without a live remote fetch (Umbrel, CasaOS), prefer the
-    // fresher weekly-staged candidate version over the older publish-time copy.
-    const staged = stagedVersionsByApp.get(app.id);
-    if (staged) {
-      for (const [src, info] of staged.entries()) {
-        if (src === "umbrel_apps" || src === "casaos_apps") {
-          versions[src] = {
-            version: info.version,
-            updated_at: info.updated_at,
-            behind_upstream: isBehindUpstream(info.version, app.upstream_release),
-          };
-        }
-      }
-    }
-
-    // 1. Match Unraid downloads from catalog_sources template URLs first, then Docker image repo.
+    // 1. Match Unraid downloads and catalog versions strictly from verified catalog_sources.
     for (const source of sources) {
       if (source?.source === "unraid_apps") {
         const tpl = source.payload?.template_url ?? source.source_url;
@@ -256,6 +234,7 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
         }
       }
       if (source?.source === "truenas_apps") {
+        hasVerifiedTrueNas = true;
         const train = source.payload?.train;
         const key = source.payload?.key;
         const info = (train && key ? trueNasByTrainKey.get(`${train}/${key}`.toLowerCase()) : null)
@@ -269,6 +248,7 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
         }
       }
       if (source?.source === "yunohost_apps") {
+        hasVerifiedYunoHost = true;
         const appId = String(source.payload?.app_id ?? "").toLowerCase();
         const info = appId ? yunoHostVersions.get(appId) : null;
         if (info) {
@@ -301,7 +281,7 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
       }
     }
 
-    // Fallback Unraid match via primary docker_image if not already matched.
+    // Fallback Unraid Docker Hub pull match via verified primary docker_image if not already matched.
     if (bestUnraidDownloads === null) {
       const repoKeys = [app.docker_image, ...(Array.isArray(app.docker_images) ? app.docker_images : [])]
         .map(cleanRepoKey)
@@ -313,7 +293,7 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
       }
     }
 
-    // Fallback TrueNAS/YunoHost URL parsing when catalog_sources didn't carry keys.
+    // Fallback TrueNAS/YunoHost URL parsing when verified catalog_sources didn't carry keys.
     if (!versions.truenas_apps && Array.isArray(app.truenas_scale_urls)) {
       for (const url of app.truenas_scale_urls) {
         const match = String(url).match(/apps\.truenas\.com\/catalog\/([a-z0-9-]+)_(stable|community|enterprise)/i);
@@ -345,17 +325,12 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
       }
     }
 
-    // Merge any remaining staged candidate versions (TrueNAS/YunoHost fallback) not already found.
-    if (staged) {
-      for (const [src, info] of staged.entries()) {
-        if (!versions[src]) {
-          versions[src] = {
-            version: info.version,
-            updated_at: info.updated_at,
-            behind_upstream: isBehindUpstream(info.version, app.upstream_release),
-          };
-        }
-      }
+    // Preserve prior verified TrueNAS/YunoHost entries if a remote catalog feed returned empty.
+    if (!versions.truenas_apps && hasVerifiedTrueNas && trueNasByTrainKey.size === 0 && prevVersions?.truenas_apps) {
+      versions.truenas_apps = prevVersions.truenas_apps;
+    }
+    if (!versions.yunohost_apps && hasVerifiedYunoHost && yunoHostVersions.size === 0 && prevVersions?.yunohost_apps) {
+      versions.yunohost_apps = prevVersions.yunohost_apps;
     }
 
     const hasVersions = Object.keys(versions).length > 0;
@@ -364,8 +339,9 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
     }
 
     const unraidChanged = bestUnraidDownloads !== null && Number(app.unraid_downloads ?? -1) !== bestUnraidDownloads;
-    const versionsJson = hasVersions ? JSON.stringify(versions) : null;
-    const versionsChanged = hasVersions && JSON.stringify(app.catalog_versions ?? null) !== versionsJson;
+    const prevVersionsJson = stableVersionsJson(prevVersions);
+    const versionsJson = stableVersionsJson(versions);
+    const versionsChanged = prevVersionsJson !== versionsJson;
 
     if (bestUnraidDownloads !== null) unraidUpdated += 1;
     if (hasVersions) catalogVersionsUpdated += 1;
@@ -375,6 +351,7 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
         id: app.id,
         unraid_downloads: bestUnraidDownloads,
         catalog_versions: hasVersions ? versions : null,
+        clear_catalog_versions: !hasVersions && prevVersionsJson !== null,
       });
     }
     if (bestUnraidDownloads !== null) {
@@ -394,8 +371,16 @@ export async function refreshCatalogSignals(client, args, { fetchImpl = fetch } 
             update public.self_host_apps app
             set
               unraid_downloads = coalesce(v.unraid_downloads, app.unraid_downloads),
-              catalog_versions = coalesce(v.catalog_versions, app.catalog_versions)
-            from jsonb_to_recordset($1::jsonb) as v(id uuid, unraid_downloads bigint, catalog_versions jsonb)
+              catalog_versions = case
+                when v.clear_catalog_versions then null
+                else coalesce(v.catalog_versions, app.catalog_versions)
+              end
+            from jsonb_to_recordset($1::jsonb) as v(
+              id uuid,
+              unraid_downloads bigint,
+              catalog_versions jsonb,
+              clear_catalog_versions boolean
+            )
             where app.id = v.id
           `,
           [JSON.stringify(slice)],

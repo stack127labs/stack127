@@ -385,34 +385,34 @@ test("Fix 2: refreshGithubActivity stops before the next chunk after a 429 rate-
   assert.equal(report.rate_limit_remaining, 0);
 });
 
-test("Fix 3: refreshCatalogSignals reads CasaOS payload.metadata.version from staged candidates and catalog_sources", async () => {
-  let stagedSql = "";
-  let updatedVersions = null;
+test("Fix 3: refreshCatalogSignals reads only verified install_options (never self_host_app_candidates) and clears unverified catalog_versions", async () => {
+  let queriedCandidates = false;
+  let writtenRows = [];
   const fakeClient = {
     async query(sql, params) {
       if (sql.includes("from pg_attribute")) return { rows: [{ app_columns: true, daily_metrics: true }] };
-      if (sql.includes("from public.self_host_app_candidates")) {
-        stagedSql = sql;
-        return { rows: [{ app_id: "app-casa", source: "casaos_apps", version: "2.0.0", updated_at: "2026-12-10T00:00:00Z" }] };
+      if (sql.includes("self_host_app_candidates")) {
+        queriedCandidates = true;
+        throw new Error("Must never query unverified self_host_app_candidates");
       }
       if (sql.includes("from public.self_host_apps app")) {
         return {
           rows: [
             {
-              id: "app-casa",
-              slug: "casa-sample",
+              id: "app-unverified-only",
+              slug: "unverified-only",
               docker_image: null,
               upstream_release: "v2.1.0",
               unraid_downloads: null,
-              catalog_versions: null,
+              catalog_versions: { casaos_apps: { version: "1.14.2", updated_at: "2026-12-13", behind_upstream: true } },
               catalog_sources: [],
               docker_images: [],
               truenas_scale_urls: [],
               yunohost_urls: [],
             },
             {
-              id: "app-casa-src",
-              slug: "casa-source",
+              id: "app-casa-verified",
+              slug: "casa-verified",
               docker_image: null,
               upstream_release: "v2.0.0",
               unraid_downloads: null,
@@ -423,13 +423,16 @@ test("Fix 3: refreshCatalogSignals reads CasaOS payload.metadata.version from st
               yunohost_urls: [],
             },
             {
-              id: "app-casa-both",
-              slug: "casa-both",
+              id: "app-strip-unverified",
+              slug: "strip-unverified",
               docker_image: null,
-              upstream_release: "v2.0.0",
+              upstream_release: "v1.21.0",
               unraid_downloads: null,
-              catalog_versions: null,
-              catalog_sources: [{ source: "casaos_apps", payload: { metadata: { version: "1.0.0" } } }],
+              catalog_versions: {
+                casaos_apps: { version: "1.14.2", updated_at: "2026-12-13", behind_upstream: true },
+                umbrel_apps: { version: "1.21.0", updated_at: null, behind_upstream: false },
+              },
+              catalog_sources: [{ source: "umbrel_apps", payload: { version: "1.21.0" } }],
               docker_images: [],
               truenas_scale_urls: [],
               yunohost_urls: [],
@@ -438,10 +441,7 @@ test("Fix 3: refreshCatalogSignals reads CasaOS payload.metadata.version from st
         };
       }
       if (sql.includes("update public.self_host_apps app")) {
-        updatedVersions = updatedVersions ?? {};
-        for (const row of JSON.parse(params[0])) {
-          updatedVersions[row.id] = row.catalog_versions;
-        }
+        writtenRows = JSON.parse(params[0]);
       }
       return { rows: [], rowCount: 1 };
     },
@@ -453,40 +453,39 @@ test("Fix 3: refreshCatalogSignals reads CasaOS payload.metadata.version from st
       return Response.json({ apps: {} });
     },
   });
-  assert.ok(stagedSql.includes("payload->'metadata'->>'version'"));
-  assert.equal(updatedVersions["app-casa"].casaos_apps.version, "2.0.0");
-  assert.equal(updatedVersions["app-casa"].casaos_apps.behind_upstream, true);
-  assert.equal(updatedVersions["app-casa-src"].casaos_apps.version, "2.0.0");
-  assert.equal(updatedVersions["app-casa-src"].casaos_apps.behind_upstream, false);
+  assert.equal(queriedCandidates, false);
+  const byId = Object.fromEntries(writtenRows.map((row) => [row.id, row]));
+  assert.equal(byId["app-unverified-only"].catalog_versions, null);
+  assert.equal(byId["app-unverified-only"].clear_catalog_versions, true);
+  assert.equal(byId["app-casa-verified"].catalog_versions.casaos_apps.version, "2.0.0");
+  assert.equal(byId["app-casa-verified"].catalog_versions.casaos_apps.behind_upstream, false);
+  assert.deepEqual(Object.keys(byId["app-strip-unverified"].catalog_versions), ["umbrel_apps"]);
+  assert.equal(byId["app-strip-unverified"].clear_catalog_versions, false);
 });
 
-test("Fix 3b: newer staged CasaOS version overrides stale publish-time catalog_sources copy", async () => {
-  let updated = null;
+test("Fix 3b: refreshCatalogSignals preserves verified TrueNAS catalog version during transient feed outage", async () => {
+  let writtenRows = [];
   const fakeClient = {
     async query(sql, params) {
       if (sql.includes("from pg_attribute")) return { rows: [{ app_columns: true, daily_metrics: true }] };
-      if (sql.includes("from public.self_host_app_candidates")) {
-        return { rows: [{ app_id: "app-casa-both", source: "casaos_apps", version: "2.0.0", updated_at: "2026-12-14T00:00:00Z" }] };
-      }
       if (sql.includes("from public.self_host_apps app")) {
         return {
           rows: [{
-            id: "app-casa-both",
-            slug: "casa-both",
+            id: "app-truenas",
+            slug: "truenas-app",
             docker_image: null,
             upstream_release: "v2.0.0",
             unraid_downloads: null,
-            catalog_versions: null,
-            catalog_sources: [{ source: "casaos_apps", payload: { metadata: { version: "1.0.0" } } }],
+            catalog_versions: { truenas_apps: { version: "2.0.0", updated_at: "2026-12-12", behind_upstream: false } },
+            catalog_sources: [{ source: "truenas_apps", payload: { train: "community", key: "truenas-app" } }],
             docker_images: [],
-            truenas_scale_urls: [],
+            truenas_scale_urls: ["https://apps.truenas.com/catalog/truenas-app_community/"],
             yunohost_urls: [],
           }],
         };
       }
       if (sql.includes("update public.self_host_apps app")) {
-        const rows = JSON.parse(params[0]);
-        updated = rows[0]?.catalog_versions ?? null;
+        writtenRows = JSON.parse(params[0]);
       }
       return { rows: [], rowCount: 1 };
     },
@@ -498,8 +497,7 @@ test("Fix 3b: newer staged CasaOS version overrides stale publish-time catalog_s
       return Response.json({ apps: {} });
     },
   });
-  assert.equal(updated.casaos_apps.version, "2.0.0");
-  assert.equal(updated.casaos_apps.behind_upstream, false);
+  assert.equal(writtenRows.length, 0, "must not wipe verified TrueNAS version when remote feed returns empty");
 });
 
 test("Fix 4: writeDockerFacts uses a 25-35d baseline window and clears stale 30d gain when absent", async () => {
