@@ -143,6 +143,10 @@ export function targetsForEvents(events, catalogSlugs = [], toolSlugs = []) {
       addPage(appDirectoryApiIndexPath(slug), false);
       // The homepage card shows app counts.
       addPage("/");
+    } else if (event.entity_type === "cli_apps") {
+      // Retired entity type; acknowledge cleanly without touching routes so any
+      // pre-migration event in flight never stalls the cache queue.
+      continue;
     } else {
       throw new Error(`Unknown cache event type: ${event.entity_type}`);
     }

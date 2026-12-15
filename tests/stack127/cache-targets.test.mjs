@@ -122,3 +122,8 @@ test("publishing a network page refreshes every list that shows networks", () =>
     assert.ok(!targetsForEvents([{entity_type:"page",slug}]).nextTags.includes("stack127-ad-networks"), slug);
   }
 });
+
+test("retired cli_apps events resolve to empty targets without stalling the queue", () => {
+  const targets = targetsForEvents([{ entity_type: "cli_apps", slug: "cli-apps" }]);
+  assert.deepEqual(targets, { verifyPaths: [], paths: [], nextTags: [], edgeTags: [], warmPaths: [] });
+});
