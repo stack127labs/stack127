@@ -286,6 +286,7 @@ describe("launch directories formatting and export helpers", () => {
       path.join(process.cwd(), "lib/launch-directories"),
       path.join(process.cwd(), "components/launch-directories"),
       path.join(process.cwd(), "app/(directories)/launch-directories"),
+      path.join(process.cwd(), "tests/launch-directories"),
     ];
     const walk = (dir) => {
       const files = [];
@@ -297,11 +298,11 @@ describe("launch directories formatting and export helpers", () => {
       return files;
     };
     const files = dirs.flatMap(walk);
-    assert.ok(files.length >= 10);
+    assert.ok(files.length >= 11);
     for (const file of files) {
       const text = readFileSync(file, "utf8");
       assert.equal(
-        /[—–]/.test(text),
+        /[\u2014\u2013]/.test(text),
         false,
         `Found em-dash or en-dash in ${path.relative(process.cwd(), file)}`,
       );

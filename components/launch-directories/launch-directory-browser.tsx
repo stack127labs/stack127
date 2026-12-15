@@ -1,6 +1,16 @@
 "use client";
 
-import { type MouseEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  type MouseEvent,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { AhrefsCredit } from "@/components/ad-networks/ahrefs-credit";
 import { DrValue } from "@/components/ad-networks/sites-table";
 import { Check, Plus, X } from "@/components/icons";
@@ -115,6 +125,21 @@ type ActiveChip = {
   onRemove: () => void;
 };
 
+function LaunchQuerySync({
+  onExternalSearchChange,
+}: {
+  onExternalSearchChange: (search: string) => void;
+}) {
+  const searchParams = useSearchParams();
+  const serialized = searchParams.toString();
+
+  useEffect(() => {
+    onExternalSearchChange(serialized);
+  }, [onExternalSearchChange, serialized]);
+
+  return null;
+}
+
 /**
  * Search, FilterBar drawer (same pattern as /self-host-apps), and a clean
  * DataTable (same simplicity as ad networks SitesTable) with one "+ Add" action
@@ -135,23 +160,21 @@ export function LaunchDirectoryBrowser({
   const [draft, setDraft] = useState<LaunchDirectoryFilterState>(DEFAULT_LAUNCH_FILTER_STATE);
   const searchInputId = useId();
   const topRef = useRef<HTMLDivElement>(null);
+  const lastSyncedQueryRef = useRef<string>("");
 
   const { saved, toggleSaved } = useLaunchList();
   const savedSet = useMemo(() => new Set(saved), [saved]);
 
-  useEffect(() => {
-    const read = () => {
-      if (window.location.pathname !== route) return;
-      setState(parseLaunchFilterParams(new URLSearchParams(window.location.search)));
-    };
-    if (window.location.search) read();
-    window.addEventListener("popstate", read);
-    return () => window.removeEventListener("popstate", read);
-  }, [route]);
+  const handleExternalSearchChange = useCallback((serialized: string) => {
+    if (serialized === lastSyncedQueryRef.current) return;
+    lastSyncedQueryRef.current = serialized;
+    setState(parseLaunchFilterParams(new URLSearchParams(serialized)));
+  }, []);
 
   const applyState = useCallback(
     (next: LaunchDirectoryFilterState, options: { push?: boolean; scrollTop?: boolean } = {}) => {
       const query = buildLaunchFilterQuery(next);
+      lastSyncedQueryRef.current = query;
       const href = query ? `${route}?${query}` : route;
       if (options.push) window.history.pushState(null, "", href);
       else window.history.replaceState(null, "", href);
@@ -390,6 +413,9 @@ export function LaunchDirectoryBrowser({
 
   return (
     <div className="flex flex-col gap-4 scroll-mt-20" ref={topRef}>
+      <Suspense fallback={null}>
+        <LaunchQuerySync onExternalSearchChange={handleExternalSearchChange} />
+      </Suspense>
       <FilterBar
         activeFilters={activeFilters}
         clearDisabled={draftClearDisabled}
