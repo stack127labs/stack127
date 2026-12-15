@@ -32,11 +32,7 @@ export async function resolveApiRefreshExpected(
   }
 
   // Known directory APIs still awaiting migration to stack127UI currently answer 404.
-  if (
-    path === "/api/cli-apps/index" ||
-    SELF_HOST_DETAIL_PATH.test(path) ||
-    APP_DIRECTORY_INDEX_PATH.test(path)
-  ) {
+  if (SELF_HOST_DETAIL_PATH.test(path) || APP_DIRECTORY_INDEX_PATH.test(path)) {
     return null;
   }
 

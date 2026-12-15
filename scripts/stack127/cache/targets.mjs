@@ -1,4 +1,4 @@
-import { COURSE_PAGES_TAG, PAGE_REGISTRY_TAG, HOME_PAGES_TAG, TOOL_PAGES_TAG, DIRECTORY_PAGES_TAG, TOOL_CATALOGS_TAG, TOOL_CATALOG_TAG, TOOL_PRIMARY_CATALOGS_TAG, SELF_HOST_INDEX_TAG, SELF_HOST_DETAILS_TAG, SELF_HOST_APP_TAG, CLI_APPS_TAG, SITEMAP_TAG, PLATFORM_FEES_TAG, AD_NETWORKS_TAG, LAUNCH_DIRECTORIES_TAG, INDIE_HACKER_APPS_TAG } from "../../../lib/cache-tags.ts";
+import { COURSE_PAGES_TAG, PAGE_REGISTRY_TAG, HOME_PAGES_TAG, TOOL_PAGES_TAG, DIRECTORY_PAGES_TAG, TOOL_CATALOGS_TAG, TOOL_CATALOG_TAG, TOOL_PRIMARY_CATALOGS_TAG, SELF_HOST_INDEX_TAG, SELF_HOST_DETAILS_TAG, SELF_HOST_APP_TAG, SITEMAP_TAG, PLATFORM_FEES_TAG, AD_NETWORKS_TAG, LAUNCH_DIRECTORIES_TAG, INDIE_HACKER_APPS_TAG } from "../../../lib/cache-tags.ts";
 import { appDirectoryApiIndexPath, appDirectoryEdgeTag, getAppDirectory, indieAppsCategoryTag } from "../../../lib/indie-hacker-apps/directories.ts";
 import { networkIdentities } from "../../ad-networks/network-identities.mjs";
 import { adNetworkNiches } from "../../../lib/ad-networks/niches.ts";
@@ -78,14 +78,6 @@ export function targetsForEvents(events, catalogSlugs = [], toolSlugs = []) {
         addPage("/self-host-apps");
         edgeTags.add("self-host-catalog");
       }
-      if (slug.startsWith("cli-apps/categories/")) {
-        addPage("/cli-apps");
-        edgeTags.add("cli-apps-catalog");
-      }
-      if (slug === "cli-apps") {
-        addPage("/api/cli-apps/index", false);
-        edgeTags.add("cli-apps-catalog");
-      }
       if (getAppDirectory(slug)) {
         // Publication decides whether the JSON routes answer 404.
         addPage(appDirectoryApiIndexPath(slug), false);
@@ -110,10 +102,6 @@ export function targetsForEvents(events, catalogSlugs = [], toolSlugs = []) {
     } else if (event.entity_type === "self_host_catalog") {
       nextTags.add(SELF_HOST_INDEX_TAG);
       nextTags.add(SELF_HOST_DETAILS_TAG);
-      nextTags.add(CLI_APPS_TAG);
-      addPage("/cli-apps");
-      addPage("/api/cli-apps/index", false);
-      edgeTags.add("cli-apps-catalog");
       addPage("/software-licenses-for-self-hosting");
       edgeTags.add("self-host-detail");
       edgeTags.add("self-host-catalog");
@@ -121,12 +109,6 @@ export function targetsForEvents(events, catalogSlugs = [], toolSlugs = []) {
       addPage("/self-host-apps");
       addPage("/self-hosted-app-resource-planner");
       addPage("/api/resource-planner-index", false);
-      addPage("/");
-    } else if (event.entity_type === "cli_apps") {
-      nextTags.add(CLI_APPS_TAG);
-      addPage("/cli-apps");
-      addPage("/api/cli-apps/index", false);
-      edgeTags.add("cli-apps-catalog");
       addPage("/");
     } else if (event.entity_type === "platform_fees") {
       nextTags.add(PLATFORM_FEES_TAG);
@@ -175,7 +157,7 @@ export function targetsForEvents(events, catalogSlugs = [], toolSlugs = []) {
     for (const slug of toolSlugs) addPage(`/${clean(slug)}`);
   }
   const verifiedApis = [...paths].filter(path => path.startsWith("/api/self-host-apps/") ||
-    path.startsWith("/api/resource-planner-app/") || path === "/api/cli-apps/index" ||
+    path.startsWith("/api/resource-planner-app/") ||
     path === "/api/ad-networks/sites" || path === "/api/ad-networks/site" || path.startsWith("/api/app-directories/"));
   return { verifyPaths: [...new Set([...warmPaths, ...verifiedApis])], paths: [...paths], nextTags: [...nextTags], edgeTags: [...edgeTags], warmPaths: [...warmPaths] };
 }

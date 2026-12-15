@@ -25,6 +25,7 @@ test("activation patches the existing query rule on every run without replacing 
   const rules = [{ id: "other", description: "Unrelated" }, { id: "query", description: "Stack127 query pages: noindex", enabled: false }];
   const routes = [
     { id: "api", pattern: "stack127.com/api/*", script: null },
+    { id: "apps", pattern: "stack127.com/apps/*", script: null },
     { id: "vitals", pattern: "stack127.com/vitals/*", script: null },
     { id: "frontend", pattern: "stack127.com/*", script: "stack127-frontend" },
   ];

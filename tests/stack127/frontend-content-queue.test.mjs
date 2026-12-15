@@ -389,34 +389,34 @@ test("deleted pages require the exported 404 rather than an old static page", as
 });
 
 async function apiOptions(stale = false) {
-  const body = JSON.stringify([{ slug: "updated-cli" }]);
+  const body = JSON.stringify([{ slug: "updated-provider" }]);
   const digest = await cacheBodyDigest(body);
   const calls = [];
   return { calls, zone: "zone", cloudflareToken: "purge-only", token: "read-main", fetchImplementation: async (url, init) => {
     const pathname = new URL(url).pathname;
     calls.push(pathname);
     if (pathname === "/api/cache/revalidate") {
-      assert.deepEqual(JSON.parse(init.body).paths, ["/api/cli-apps/index"]);
+      assert.deepEqual(JSON.parse(init.body).paths, ["/api/app-directories/payment-providers/index"]);
       assert.equal(init.headers.Authorization, `Bearer ${createHmac("sha256", "cache-key").update("stack127-cache-revalidation-v1").digest("hex")}`);
       return json({ ok: true });
     }
-    if (pathname === "/api/cache/refresh") return json({ verified: [{ path: "/api/cli-apps/index", status: 200, digest }] });
+    if (pathname === "/api/cache/refresh") return json({ verified: [{ path: "/api/app-directories/payment-providers/index", status: 200, digest }] });
     if (pathname.endsWith("/purge_cache")) return json({ success: true });
-    if (pathname === "/api/cli-apps/index") return new Response(stale ? "[]" : body);
+    if (pathname === "/api/app-directories/payment-providers/index") return new Response(stale ? "[]" : body);
     throw new Error(`Unexpected request ${url}`);
   } };
 }
 
 test("retained APIs invalidate, verify origin data, purge, then verify public bytes", async () => {
-  const captured = snapshot([{ ...event, entity_type: "cli_apps", slug: "cli-apps" }]);
+  const captured = snapshot([{ ...event, entity_type: "indie_hacker_apps", slug: "payment-providers" }]);
   const options = await apiOptions();
   await refreshApiRecords(captured, "cache-key", options);
-  assert.deepEqual(options.calls, ["/api/cache/revalidate", "/api/cache/refresh", "/client/v4/zones/zone/purge_cache", "/api/cli-apps/index"]);
+  assert.deepEqual(options.calls, ["/api/cache/revalidate", "/api/cache/refresh", "/client/v4/zones/zone/purge_cache", "/api/app-directories/payment-providers/index"]);
   await assert.rejects(refreshApiRecords(captured, "cache-key", await apiOptions(true)), /Public API content is stale/);
 });
 
 test("retained API refresh retries one 503 with identical signed targets before verifying public bytes", async () => {
-  const captured = snapshot([{ ...event, entity_type: "cli_apps", slug: "cli-apps" }]);
+  const captured = snapshot([{ ...event, entity_type: "indie_hacker_apps", slug: "payment-providers" }]);
   const options = await apiOptions();
   const requests = [];
   const attempts = [];
@@ -432,11 +432,11 @@ test("retained API refresh retries one 503 with identical signed targets before 
   assert.equal(attempts.length, 2);
   assert.deepEqual(attempts[1], attempts[0]);
   assert.deepEqual(requests, ["/api/cache/revalidate", "/api/cache/refresh", "/api/cache/refresh",
-    "/client/v4/zones/zone/purge_cache", "/api/cli-apps/index"]);
+    "/client/v4/zones/zone/purge_cache", "/api/app-directories/payment-providers/index"]);
 });
 
 test("retained API refresh stops after the second 503 and does not retry other failures", async () => {
-  const captured = snapshot([{ ...event, entity_type: "cli_apps", slug: "cli-apps" }]);
+  const captured = snapshot([{ ...event, entity_type: "indie_hacker_apps", slug: "payment-providers" }]);
   for (const [failedPath, status, expectedAttempts] of [
     ["/api/cache/refresh", 503, 2], ["/api/cache/refresh", 500, 1], ["/api/cache/revalidate", 503, 1],
   ]) {
@@ -447,12 +447,12 @@ test("retained API refresh stops after the second 503 and does not retry other f
       return options.fetchImplementation(url, init);
     } }), new RegExp(`HTTP ${status} ${failedPath}`));
     assert.equal(attempts, expectedAttempts);
-    assert(!options.calls.some(path => path.includes("purge_cache") || path === "/api/cli-apps/index"));
+    assert(!options.calls.some(path => path.includes("purge_cache") || path === "/api/app-directories/payment-providers/index"));
   }
 });
 
 test("a successful refresh retry still requires complete proofs and fresh public API bytes", async () => {
-  const captured = snapshot([{ ...event, entity_type: "cli_apps", slug: "cli-apps" }]);
+  const captured = snapshot([{ ...event, entity_type: "indie_hacker_apps", slug: "payment-providers" }]);
   for (const invalidProof of [true, false]) {
     const options = await apiOptions(!invalidProof);
     let attempts = 0;
@@ -492,7 +492,7 @@ test("a large page edit batch invalidates every tag without exceeding the backen
 
 test("completion never acknowledges a deployment with stale retained APIs", async () => {
   const files = await fixture();
-  const captured = snapshot([{ ...event, entity_type: "cli_apps", slug: "cli-apps" }]);
+  const captured = snapshot([{ ...event, entity_type: "indie_hacker_apps", slug: "payment-providers" }]);
   captured.targets.verifyPaths = captured.targets.verifyPaths.filter(value => value.startsWith("/api/"));
   const options = await apiOptions(true);
   const queries = [];
@@ -508,14 +508,14 @@ test("completion never acknowledges a deployment with stale retained APIs", asyn
 
 test("completion waits for static and API proofs before the acknowledgement transaction", async () => {
   const files = await fixture();
-  const captured = snapshot([{ ...event, entity_type: "cli_apps", slug: "cli-apps" }]);
+  const captured = snapshot([{ ...event, entity_type: "indie_hacker_apps", slug: "payment-providers" }]);
   captured.targets.verifyPaths = captured.targets.verifyPaths.filter(value => value.startsWith("/api/"));
   const options = await apiOptions();
   const client = ackClient(captured.events[0]);
   const query = client.query.bind(client);
   client.query = async (text, values) => {
     if (text.includes("signing_key")) return { rows: [{ signing_key: "cache-key" }] };
-    if (text === "begin") assert.equal(options.calls.at(-1), "/api/cli-apps/index");
+    if (text === "begin") assert.equal(options.calls.at(-1), "/api/app-directories/payment-providers/index");
     return await query(text, values);
   };
   try {
@@ -655,7 +655,7 @@ test("dry CLI completion and retry require no database or credentials", async ()
 
 test("main advancing during API refresh prevents acknowledgement", async () => {
   const files = await fixture();
-  const captured = snapshot([{ ...event, entity_type: "cli_apps", slug: "cli-apps" }]);
+  const captured = snapshot([{ ...event, entity_type: "indie_hacker_apps", slug: "payment-providers" }]);
   captured.targets.verifyPaths = captured.targets.verifyPaths.filter(value => value.startsWith("/api/"));
   const options = await apiOptions();
   const queries = [];
@@ -668,7 +668,7 @@ test("main advancing during API refresh prevents acknowledgement", async () => {
         return files.fetchImplementation(url, init);
       },
     }), /current main/);
-    assert.equal(options.calls.at(-1), "/api/cli-apps/index");
+    assert.equal(options.calls.at(-1), "/api/app-directories/payment-providers/index");
     assert(queries.every(text => !/delete |insert |update /i.test(text)));
   } finally { await files.close(); }
 });

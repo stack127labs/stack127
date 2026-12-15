@@ -6,7 +6,7 @@ import { isCanonicalPrivateApiPath, isPrivateApiPath } from "./lib/data-api/path
 import { notFoundResponse } from "./lib/data-api/private-response.mjs";
 
 function isPublicApiPath(pathname: string) {
-  return /^\/api\/(?:ad-networks(?:\/|$)|cache(?:\/|$)|cli-apps(?:\/|$)|app-directories(?:\/|$)|dns(?:\/|$)|domain(?:\/|$)|self-host-apps(?:\/|$)|shortcuts(?:\/|$)|resource-planner-app(?:\/|$)|resource-planner-index(?:\/|$)|ip-asn-lookup(?:\/|$)|health(?:\/|$))/.test(
+  return /^\/api\/(?:ad-networks(?:\/|$)|cache(?:\/|$)|app-directories(?:\/|$)|dns(?:\/|$)|domain(?:\/|$)|self-host-apps(?:\/|$)|shortcuts(?:\/|$)|resource-planner-app(?:\/|$)|resource-planner-index(?:\/|$)|ip-asn-lookup(?:\/|$)|health(?:\/|$))/.test(
     pathname,
   );
 }
@@ -76,13 +76,6 @@ export async function proxy(request: NextRequest) {
   ) {
     tags.push("self-host-detail");
   }
-  if (
-    pathname.startsWith("/cli-apps/categories/") ||
-    pathname === "/cli-apps" ||
-    pathname === "/api/cli-apps/index"
-  ) {
-    tags.push("cli-apps-catalog");
-  }
   if (pathname === "/platform-fees" || pathname.startsWith("/platform-fees/")) {
     tags.push("platform-fees-catalog");
   }
@@ -103,7 +96,7 @@ export async function proxy(request: NextRequest) {
 
   const filterQuery = new URLSearchParams(userQuery);
   filterQuery.delete("page");
-  const directory = new Set(["self-host-apps", "cli-apps", "launch-directories"]);
+  const directory = new Set(["self-host-apps", "launch-directories"]);
   response.headers.set(
     "X-Stack127-Cache-Class",
     pathname === "/sitemap.xml"

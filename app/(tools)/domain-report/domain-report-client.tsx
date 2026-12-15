@@ -172,10 +172,7 @@ export function DomainReportClient() {
         state: f.state,
         detail: f.detail,
         evidence: f.evidence,
-        toolHref:
-          f.tool && f.tool.href !== "/epp-status-codes"
-            ? `${f.tool.href}?name=${encodeURIComponent(domain)}`
-            : null,
+        toolHref: f.tool ? `${f.tool.href}?name=${encodeURIComponent(domain)}` : null,
         toolLabel: f.tool?.label ?? null,
       }));
 

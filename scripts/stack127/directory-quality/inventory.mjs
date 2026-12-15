@@ -30,22 +30,15 @@ try {
       left join public.self_host_app_resource_estimates estimates on estimates.app_id = app.id
       left join public.github_projects repository on repository.id = app.github_project_id
       where app.published=true order by app.slug`);
-    const cli = await readAuditCursor(client, "cli_audit", `select app.*,
-      to_jsonb(repository) as repository_record,
-      coalesce((select jsonb_agg(to_jsonb(evidence) order by evidence.field_name)
-        from public.terminal_app_field_sources evidence where evidence.app_id=app.id), '[]') as field_sources
-      from public.terminal_apps app
-      left join public.github_projects repository on repository.id = app.github_project_id
-      where app.published=true order by app.slug`);
     await client.query("commit");
-    const records = [ ...selfHost.map(record => ({ directory: "self-host-apps", record })), ...cli.map(record => ({ directory: "cli-apps", record })) ].map(entry => {
+    const records = selfHost.map(record => ({ directory: "self-host-apps", record })).map(entry => {
       const { errors, warnings } = validateSummary(entry.record.summary);
       const flags = [...errors, ...warnings];
       if (entry.record.source_model === "closed_source" && !entry.record.license) flags.push("closed_source_without_license_evidence");
       if (/\b(?:helper|sidecar|template|container)\b/i.test(`${entry.record.name} ${entry.record.summary}`)) flags.push("review_app_vs_component_identity");
       return { ...entry, fingerprint: createHash("sha256").update(JSON.stringify(entry.record)).digest("hex"), review_status: "pending", flags };
     });
-    const counts = { self_host: selfHost.length, cli: cli.length, total: records.length, flagged: records.filter(r => r.flags.length).length, reviewed: 0 };
+    const counts = { self_host: selfHost.length, total: records.length, flagged: records.filter(r => r.flags.length).length, reviewed: 0 };
     await mkdir(dirname(values.out), { recursive: true });
     await writeFile(values.out, JSON.stringify({ schema_version: 2, captured_at: new Date().toISOString(), counts, records }, null, 2) + "\n", { flag: "wx" });
     console.log(JSON.stringify({ output: values.out, counts }));

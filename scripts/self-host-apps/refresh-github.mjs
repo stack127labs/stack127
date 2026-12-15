@@ -7,7 +7,6 @@ import { parseRepo } from "./lib/github.mjs";
 import { licenseTypeFromSpdx, sourceModelFromSpdx } from "./lib/schema.mjs";
 import { pathToFileURL } from "node:url";
 import { jobSummary } from "./lib/job-summary.mjs";
-import { maintenanceFrom as cliMaintenanceFrom } from "../cli-apps/lib/maintenance.mjs";
 import { refreshFailed } from "./lib/refresh-health.mjs";
 
 import { derivedPatch, starRecipientCtes, starRecipientColumn } from "./lib/popularity.mjs";
@@ -190,17 +189,14 @@ export async function rowsToRefresh(client, args, retryMetadataAvailable = true)
   const limit = numberArg(args, "limit", 500);
   const params = [];
   const selfHostConditions = ["(app.github_project_id is not null or app.source_code_host = 'github' or app.source_code_url like 'https://github.com/%')"];
-  const cliConditions = ["app.published = true"];
   if (args.slug) {
     params.push(args.slug);
     selfHostConditions.push(`app.slug = $${params.length}`);
-    cliConditions.push(`app.slug = $${params.length}`);
   }
   if (args["published-only"]) selfHostConditions.push("app.published = true");
   if (args["source-model"]) {
     params.push(args["source-model"]);
     selfHostConditions.push(`app.source_model::text = $${params.length}`);
-    cliConditions.push(`app.source_model::text = $${params.length}`);
   }
   let ageCondition = "true";
   if (args["max-age-hours"]) {
@@ -215,11 +211,6 @@ export async function rowsToRefresh(client, args, retryMetadataAvailable = true)
         select app.slug, app.github_project_id, app.source_code_url as repository_url, app.slug as self_host_slug
         from public.self_host_apps app
         where ${selfHostConditions.join(" and ")}
-        union all
-        select app.slug, project.id, project.repository_url, null::text
-        from public.terminal_apps app
-        join public.github_projects project on project.id = app.github_project_id
-        where ${cliConditions.join(" and ")}
       ), resolved as (
         select member.slug, member.self_host_slug,
           coalesce(linked.id, existing.id) as github_project_id,
@@ -415,16 +406,6 @@ export async function writeRepositoryFacts(client, row, repository, checkedAt, d
         data_confidence: 'high',
         ...derivedPatch(app, { stars: facts.stars, version: facts.latest_release, publishedAt: facts.latest_release_at }, checkedAt),
       }), undefined, false);
-      // A normal terminal_apps UPDATE lets the existing statement trigger touch
-      // /cli-apps and enqueue cli_apps revalidation; identical values do no work.
-      await client.query(`
-        update public.terminal_apps app
-        set maintenance_status = $3::public.terminal_app_maintenance_status
-        from public.github_projects project
-        where app.github_project_id = project.id and project.owner = $1 and project.repo = $2
-          and app.published = true
-          and app.maintenance_status is distinct from $3::public.terminal_app_maintenance_status
-      `, [facts.owner, facts.repo, cliMaintenanceFrom({ archived: repository.isArchived, pushed_at: repository.pushedAt }, null, new Date(checkedAt).getTime())]);
       await client.query('commit');
     } catch (error) {
       await client.query('rollback');

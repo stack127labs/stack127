@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 
 /**
- * Monthly check behind /tld-directory. Run by a homelab timer; see
+ * Monthly IANA TLD dataset refresh for domain tools. Run by a homelab timer; see
  * scripts/domain-tools/systemd/.
  *
- * Refreshes the datasets the directory reads in a throwaway checkout of main.
+ * Refreshes the TLD datasets in a throwaway checkout of main.
  * If a real fact changed, it opens one pull request for review. If only dates
  * and version numbers moved, it does nothing. Any failure exits non-zero, which
  * the automation monitor shows.
@@ -66,7 +66,7 @@ function pullRequestBody(tree, changed) {
   const lines = ["The monthly TLD directory check found changes in IANA's data.", "", "Changed files:", ...changed.map((file) => `- \`${file}\``)];
   if (added.length) lines.push("", `New endings: ${added.map((tld) => `\`.${tld}\``).join(", ")}. Check whether they need reviewed RDAP or WHOIS servers.`);
   if (removed.length) lines.push("", `Removed endings: ${removed.map((tld) => `\`.${tld}\``).join(", ")}.`);
-  lines.push("", "Review the data diff and merge to update /tld-directory. Merging deploys.");
+  lines.push("", "Review the data diff and merge to update the domain tools TLD dataset. Merging deploys.");
   return lines.join("\n");
 }
 

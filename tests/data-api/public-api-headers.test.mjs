@@ -54,7 +54,6 @@ function expectedHeaders(pathname, query) {
   ) {
     tags.push("self-host-detail");
   }
-  if (pathname === "/api/cli-apps/index") tags.push("cli-apps-catalog");
   if (pathname.startsWith("/api/ad-networks/")) tags.push("ad-networks-catalog");
   const appDirectory = /^\/api\/app-directories\/([a-z0-9-]+)\//.exec(pathname)?.[1];
   if (appDirectory) tags.push(`app-directory:${appDirectory}`);
@@ -84,7 +83,6 @@ test("every public API keeps proxy cache and SEO headers, with and without queri
       "/api/self-host-apps/example-app",
       "/api/resource-planner-index",
       "/api/resource-planner-app/example-app",
-      "/api/cli-apps/index",
       "/api/app-directories/example-directory/index",
       "/api/dns/lookup",
       "/api/domain/lookup",

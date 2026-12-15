@@ -953,12 +953,11 @@ test("prepare rejects malformed directory card keys without writing pages", asyn
 });
 
 test('app category children require their hub, without a synthetic categories landing page', async () => {
-  for (const directory of ['self-host-apps', 'cli-apps']) {
-    const hub = state(directory, 'directory', true);
-    const child = state(`${directory}/categories/example`, 'directory', true);
-    const db = database([hub]);
-    await executeBatch(db.pool, [create(child)], { apply: true });
-    const missing = database([]);
-    await assert.rejects(executeBatch(missing.pool, [create(child)], { apply: true }), /requires published parent/);
-  }
+  const directory = 'self-host-apps';
+  const hub = state(directory, 'directory', true);
+  const child = state(`${directory}/categories/example`, 'directory', true);
+  const db = database([hub]);
+  await executeBatch(db.pool, [create(child)], { apply: true });
+  const missing = database([]);
+  await assert.rejects(executeBatch(missing.pool, [create(child)], { apply: true }), /requires published parent/);
 });

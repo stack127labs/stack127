@@ -16,10 +16,6 @@ const applicationTables = [
   "self_host_app_candidates",
   "self_host_app_categories",
   "self_host_apps",
-  "terminal_apps",
-  "terminal_app_candidates",
-  "terminal_app_import_runs",
-  "terminal_app_field_sources",
   "stack127_pages",
   "stack127_tool_pages",
 ];

@@ -18,23 +18,6 @@ test("a page change invalidates its document, homepage, and sitemap", () => {
 });
 
 
-test("CLI app data and publication changes invalidate the static index and purge its edge cache", () => {
-  for (const event of [
-    { entity_type: "cli_apps", slug: "all" },
-    { entity_type: "self_host_catalog", slug: "all" },
-    { entity_type: "page", slug: "cli-apps" },
-  ]) {
-    const targets = targetsForEvents([event]);
-    assert.ok(targets.paths.includes("/cli-apps"));
-    assert.ok(targets.paths.includes("/api/cli-apps/index"));
-    assert.ok(targets.edgeTags.includes("page:api:cli-apps:index"));
-    assert.ok(targets.edgeTags.includes("cli-apps-catalog"));
-    assert.ok(targets.verifyPaths.includes("/api/cli-apps/index"));
-    assert.ok(!targets.warmPaths.includes("/api/cli-apps/index"));
-    if (event.entity_type !== "page") assert.ok(targets.nextTags.includes("stack127-terminal-apps"));
-  }
-});
-
 test("an app change invalidates both directory views and its detail APIs", () => {
   const targets = targetsForEvents([{ entity_type: "self_host_app", slug: "immich" }]);
   assert.ok(targets.paths.includes("/self-host-apps"));

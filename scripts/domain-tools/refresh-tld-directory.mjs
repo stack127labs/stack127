@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Builds the committed dataset behind /tld-directory.
+ * Builds the committed TLD dataset used by domain lookup tools.
  *
  * Three sources, all public:
  *   IANA root zone database  type and sponsoring organisation (HTML, parsed)

@@ -189,22 +189,22 @@ test("deployment retries preserve release-body, document and missing-page checks
 test("draft ad-network syncs leave build revisions stable while page and other sources remain guarded", async () => {
   let token = "before-sync";
   let pageFingerprint = "draft-page";
-  let cliFingerprint = "cli-before";
+  let launchFingerprint = "launch-before";
   const client = { query: async () => ({ rows: [
     { entity_type: "ad_networks", slug: "all", fingerprint: token, ad_networks_published: false },
-    { entity_type: "cli_apps", slug: "cli-apps", fingerprint: cliFingerprint, ad_networks_published: false },
+    { entity_type: "launch_directories", slug: "launch-directories", fingerprint: launchFingerprint, ad_networks_published: false },
     { entity_type: "page", slug: "ad-networks", fingerprint: pageFingerprint, ad_networks_published: false },
   ] }) };
   const before = await readFrontendSourceRevisions(client);
   assert.deepEqual(JSON.parse(before), [
-    { entity_type: "cli_apps", slug: "cli-apps", fingerprint: "cli-before" },
+    { entity_type: "launch_directories", slug: "launch-directories", fingerprint: "launch-before" },
     { entity_type: "page", slug: "ad-networks", fingerprint: "draft-page" },
   ]);
   token = "after-sync";
   assert.equal(await readFrontendSourceRevisions(client), before);
-  cliFingerprint = "cli-after";
+  launchFingerprint = "launch-after";
   assert.notEqual(await readFrontendSourceRevisions(client), before);
-  cliFingerprint = "cli-before";
+  launchFingerprint = "launch-before";
   pageFingerprint = "publication-changed";
   assert.notEqual(await readFrontendSourceRevisions(client), before);
 });

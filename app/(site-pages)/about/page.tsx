@@ -85,8 +85,7 @@ export default async function AboutPage() {
             <Link href="/domain-tools">Domain tools</Link> that answer straight from the registry
           </li>
           <li>
-            <Link href="/cli-apps">CLI apps</Link> and{" "}
-            <Link href="/self-host-apps">self-host apps</Link> for developers
+            <Link href="/self-host-apps">Self-host apps</Link> for developers and homelabs
           </li>
           <li>
             <Link href="/labs">Labs</Link>, including BaseBuddy and our open source projects

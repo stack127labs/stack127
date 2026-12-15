@@ -187,8 +187,7 @@ async function main() {
     'github_projects', 'self_host_app_categories', 'self_host_apps',
     'self_host_app_candidates', 'self_host_app_category_links',
     'self_host_app_resource_estimates', 'self_host_app_install_options',
-    'terminal_app_import_runs', 'terminal_apps', 'terminal_app_candidates',
-    'terminal_app_field_sources', 'stack127_pages', 'stack127_tool_pages',
+    'stack127_pages', 'stack127_tool_pages',
     'stack127_catalog_pages', 'stack127_directory_pages', 'stack127_tool_catalog_memberships', ...courseTables,
   ];
   const sourceEnv = parseEnv(await readFile('.env.database', 'utf8'));
