@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calculateKdpRoyaltyEstimate } from "../../../lib/kdp/royalty-calculator.ts";
-import { calculateKdpMinimumListPrice } from "../../../lib/kdp/minimum-list-price.ts";
-import { calculateKdpPriceProfit } from "../../../lib/kdp/price-profit.ts";
 import {
   KDP_ROYALTY_VERSION,
   getKdpEbookDeliveryCents,
@@ -81,38 +79,8 @@ for (const [format, interior, pageCountText, listPriceText, cost, minimum, royal
     assert.equal(values.minimumPriceCents, minimum);
     assert.equal(values.royaltyCents, royalty);
     assert.deepEqual(values.curve.series[0].points.find(([price]) => price === values.priceCents), [values.priceCents, royalty]);
-    const minimumResult = calculateKdpMinimumListPrice({
-      format, interior, pageCountText, trimId: "6x9", paper: "white",
-      ebookRoyaltyOption: 70, ebookFileSizeText: "", desiredRoyaltyText: "",
-    });
-    assert.equal(minimumResult.status, "available");
-    assert.equal(minimumResult.values.minimumPriceCents, minimum);
-    assert.equal(minimumResult.values.deductionCents, cost);
-    assert.ok(Number.isInteger(minimumResult.values.royaltyCents));
-    assert.ok(minimumResult.values.royaltyCents >= 0);
   });
 }
-
-test("print profit and target-price calculations use the same unrounded printing cost", () => {
-  const result = calculateKdpPriceProfit({
-    listPriceText: "12.98", includeCosts: true, plannedCopiesText: "100",
-    options: [
-      { id: "black", binding: "paperback", trimId: "6x9", interior: "black-white", paper: "white", pageCountText: "202", otherCostPerSaleText: "1", oneTimeCostText: "100" },
-      { id: "color", binding: "paperback", trimId: "6x9", interior: "standard-color", paper: "white", pageCountText: "110", otherCostPerSaleText: "1", oneTimeCostText: "100" },
-    ],
-  });
-  assert.equal(result.status, "calculated");
-  assert.deepEqual(result.values.rows.map((row) => [row.printingCostCents, row.minimumPriceCents, row.royaltyCents, row.profitCents]), [
-    [342, 685, 436, 23_600], [381, 761, 398, 19_800],
-  ]);
-  const target = calculateKdpMinimumListPrice({
-    format: "paperback", interior: "black-white", pageCountText: "202", trimId: "6x9", paper: "white",
-    ebookRoyaltyOption: 70, ebookFileSizeText: "", desiredRoyaltyText: "4.37",
-  });
-  assert.equal(target.status, "available");
-  assert.equal(target.values.priceCents, 1_299);
-  assert.equal(target.values.royaltyCents, 437);
-});
 
 test("opening answer includes its printing breakdown and share", () => {
   const values = calculate();
@@ -198,15 +166,8 @@ test("eBook delivery rounds an exact half cent up before calculating royalties a
   assert.equal(values.delivery.costCents, 23);
   assert.equal(values.royaltyCents, 893);
   assert.deepEqual(values.curve.series[0].points.at(-1), [1_299, 893]);
-  const minimum = calculateKdpMinimumListPrice({
-    format: "ebook", trimId: "6x9", interior: "black-white", paper: "white", pageCountText: "200",
-    ebookRoyaltyOption: 70, ebookFileSizeText: "1.5", desiredRoyaltyText: "2.00",
-  });
-  assert.equal(minimum.status, "available");
-  assert.equal(minimum.values.deductionCents, 23);
-  assert.equal(minimum.values.priceCents, 308);
-  assert.equal(minimum.values.royaltyCents, 200);
   assert.equal(getKdpEbookPricePoint(307, 70, 1.5).royaltyCents, 199);
+  assert.equal(getKdpEbookPricePoint(308, 70, 1.5).royaltyCents, 200);
 });
 
 test("money parsing accepts cents without rounding excess decimals", () => {

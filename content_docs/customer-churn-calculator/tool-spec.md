@@ -181,7 +181,7 @@ The workbench already has the rate and exact counts. No extra result table, char
 
 ### Usage, limits, and next step
 
-Ground the guide in one billing report. If the report supplies cancel events rather than distinct opening accounts still lost at close, the reader must classify them before entering a count; the calculator cannot verify identities or reactivations from aggregates. Do not promise a monthly rate by default, an annualized conversion, billing import, date-labeled record, revenue churn, or benchmark. Compare periods only with a consistent interval and paying-account policy. `/net-revenue-retention-calculator` answers a related revenue-retention question; `/saas-metrics-calculator` gives a broader monthly snapshot requiring MRR. The direct revenue-churn follow-up may link to `/revenue-churn-calculator` only after its integrated development route resolves and the target environment publishes it. Apply the same publication check to those tools and `/saas-tools`.
+Ground the guide in one billing report. If the report supplies cancel events rather than distinct opening accounts still lost at close, the reader must classify them before entering a count; the calculator cannot verify identities or reactivations from aggregates. Do not promise a monthly rate by default, an annualized conversion, billing import, date-labeled record, revenue churn, or benchmark. Compare periods only with a consistent interval and paying-account policy. `/net-revenue-retention-calculator` answers a related revenue-retention question; `/saas-metrics-calculator` gives a broader monthly snapshot requiring MRR. Link those tools and `/saas-tools` only once the target environment publishes them.
 
 ### Source roles and links
 

@@ -673,4 +673,4 @@ Avoid: typical times to $10k MRR, community averages, good or bad rates, calling
 - VisitTrack's 7,919 comes from the research's competitor review.
 - Founder threads in research show the question, not a typical time. They aren't linked.
 
-Next stack127 pages: `/mrr-calculator`, `/arpu-arpa-calculator`, `/customer-churn-calculator`, `/churn-rate-converter`, `/free-trial-conversion-calculator`, `/break-even-mrr-calculator`.
+Next stack127 pages: `/mrr-calculator`, `/customer-churn-calculator`, `/churn-rate-converter`, `/free-trial-conversion-calculator`, `/break-even-mrr-calculator`.

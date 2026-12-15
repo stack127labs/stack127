@@ -210,7 +210,7 @@ The table compares five of the most varied tested tools. The Pilot and Futurepro
 - Let a founder use one expense total. Give examples that fit a solo SaaS business, including founder pay, contractors, hosting and API use, subscriptions, payment fees, marketing, and taxes. Avoid hardcoded cost or payment-fee assumptions.
 - Make the forecast honest about missing events. A monthly expense-growth rate will not capture a hire that starts in month 4, an annual bill, or a large tax payment. Support a planned cash event if scope allows, or name this limit next to the projection.
 - Show a worked example and the formula. Explain that growth rates stay constant in the model and do not predict real sales. Offer a downside assumption so founders can see how a slower revenue path changes the date.
-- Link the related tools by their actual job: [burn multiple](/burn-multiple-calculator) for cash spent per new ARR, [break-even MRR](/break-even-mrr-calculator) for the monthly recurring revenue needed to cover a cost list, and [SaaS metrics](/saas-metrics-calculator) for one month's MRR and retention picture.
+- Link the related tools by their actual job: [break-even MRR](/break-even-mrr-calculator) for the monthly recurring revenue needed to cover a cost list, and [SaaS metrics](/saas-metrics-calculator) for one month's MRR, retention, and burn multiple.
 
 ## Blockers
 

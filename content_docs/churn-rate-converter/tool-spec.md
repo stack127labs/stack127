@@ -43,7 +43,7 @@ Launch scope:
 Exclusions:
 
 - Calculating churn from customer counts. `/customer-churn-calculator` does that, and the page links to it.
-- Revenue churn, gross or net. A revenue mode would need its own labels: negative net churn is revenue growth, and it has no customer lifetime or 100-customer view. The article explains the boundary and links to `/revenue-churn-calculator` and `/net-revenue-retention-calculator`. No revenue toggle.
+- Revenue churn, gross or net. A revenue mode would need its own labels: negative net churn is revenue growth, and it has no customer lifetime or 100-customer view. The article explains the boundary and links to `/net-revenue-retention-calculator`. No revenue toggle.
 - Custom period lengths, such as 6 months or 2 years. They're rare in the research and would turn three plain choices into a number field.
 - Cohort curves, renewal-date analysis, and churn that changes with customer age.
 - Grades, benchmark bands, recommendations, LTV, money, URL sharing, saved scenarios, and export.
@@ -460,4 +460,4 @@ The searcher has one customer churn rate and needs it for another period, most o
 
 ### Next step
 
-Link `/customer-churn-calculator` for counts, `/customer-lifetime-value-calculator` for lifetime value, `/revenue-churn-calculator` and `/net-revenue-retention-calculator` for revenue. Link `/annual-plan-discount-calculator` from the annual-plan section and `/mrr-goal-calculator` from the lifetime section, since both take churn in a set period.
+Link `/customer-churn-calculator` for counts, `/customer-lifetime-value-calculator` for lifetime value, `/net-revenue-retention-calculator` for revenue. Link `/annual-plan-discount-calculator` from the annual-plan section and `/mrr-goal-calculator` from the lifetime section, since both take churn in a set period.
