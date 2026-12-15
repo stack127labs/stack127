@@ -17,7 +17,6 @@ The route is planned, not present in the current app or page registry. Roadmap i
 The existing tools leave a distinct job for this route:
 
 - `/customer-churn-calculator` takes opening accounts and lost opening accounts. It returns churn for that one reporting period and retained accounts. Its article already explains that 5% monthly churn compounds to about 46% annual churn, but its calculator does not convert a rate the user already knows.
-- `/revenue-churn-calculator` uses opening MRR, canceled MRR, and reduced MRR to calculate gross revenue churn for a month. It does not convert a supplied percentage.
 - `/customer-lifetime-value-calculator` takes customer churn with ARPA and margin. The selected basis can be month or year, but the user must supply churn on that basis. Its lifetime model uses `1 ÷ churn` and does not convert rates.
 - `/saas-metrics-calculator` also lists annualized churn conversion as out of scope in its tool spec.
 

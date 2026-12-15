@@ -21,9 +21,9 @@ Research: [research.md](research.md)
   - **Monthly royalty goal**, for publishers planning income or several editions. It turns the per-copy royalty into copies a month. The old tool had it. Empty means not used.
 - Left out:
   - **Other Amazon stores and currencies.** Each store has its own print cost table, VAT, and price rules, and the research only verified Amazon.com. A wrong UK or EU number is worse than none.
-  - **Profit after editing, covers, ads, and tax.** The research's top confusion is royalty versus profit. This page answers one number, what KDP pays per copy, and labels it that way. The KDP price and profit calculator handles per-sale and one-time costs.
+  - **Profit after editing, covers, ads, and tax.** The research's top confusion is royalty versus profit. This page answers one number, what KDP pays per copy, and labels it that way.
   - **Kindle Unlimited page reads.** Paid from a monthly pool per page read, not per sale, with a different set of inputs. The Kindle Unlimited KENP earnings calculator covers it.
-  - **Price from a target royalty.** The reverse question, "what price earns me $3?", is the KDP minimum list price calculator's job. The chart here still shows the royalty at every nearby price.
+  - **Price from a target royalty.** The reverse question, "what price earns me $3?", is out of scope. The chart here still shows the royalty at every nearby price.
   - **Ad spend.** The break-even ACoS is a hint on "Share of list price", since it is the same number. Bids and targets stay with the KDP book ads bid check.
 - Opens with: a 200-page, 6 × 9 in, black-and-white paperback on white paper at $12.99. It earns $4.39, the same as the official KDP calculator and five competitors in the research. Typical for a novel, and a verified answer for the first thing people see.
 - Published comparison: none. The research found no source measuring a typical royalty, so the result shows no range.
@@ -403,4 +403,4 @@ Left out: input format rules and limits (field errors cover them), odd-page roun
 
 ### Next step
 
-`/kdp-price-profit-calculator` (costs and profit), `/kdp-minimum-list-price-calculator` (price for a target royalty), `/kdp-break-even-acos-calculator` (ad bids), `/kindle-unlimited-kenp-earnings-calculator` (page reads), `/kdp-page-count-estimator` (page count before the final file).
+`/kdp-break-even-acos-calculator` (ad bids), `/kindle-unlimited-kenp-earnings-calculator` (page reads), `/kdp-page-count-estimator` (page count before the final file).

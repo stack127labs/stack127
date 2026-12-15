@@ -5,7 +5,7 @@ Rewrite every tool page in the new writing style, one catalog at a time. Follow 
 - Drafts go in `/home/teja/stack127-drafts/tool-rewrites/<slug>/`.
 - Each catalog section also lists the catalog page itself, for its intro and card copy.
 - Mark an item done only after its copy is applied to development and checked on the page.
-- The KDP catalog and its 15 tools are applied to development and checked.
+- The KDP catalog and its tools are applied to development and checked.
 - `net-revenue-retention-calculator` and `dns-lookup` have drafts awaiting integration. The `dns-lookup` draft still needs its title, SEO text, and card copy.
 
 ## kdp-tools
@@ -19,12 +19,9 @@ Rewrite every tool page in the new writing style, one catalog at a time. Follow 
 - [x] `kdp-page-count-estimator`
 - [x] `kdp-payment-date-calculator`
 - [x] `pixels-to-print-size-calculator`
-- [x] `kdp-minimum-list-price-calculator`
 - [x] `kindle-unlimited-kenp-earnings-calculator`
-- [x] `kdp-price-profit-calculator`
 - [x] `kdp-break-even-acos-calculator`
 - [x] `kdp-backend-keywords-builder`
-- [x] `kdp-book-title-analyzer`
 - [x] `kdp-book-description-formatter`
 
 ## saas-tools
@@ -34,12 +31,9 @@ Rewrite every tool page in the new writing style, one catalog at a time. Follow 
 - [ ] `mrr-calculator`
 - [ ] `arr-calculator`
 - [ ] `mrr-waterfall-calculator`
-- [ ] `arpu-arpa-calculator`
 - [ ] `saas-gross-margin-calculator`
 - [ ] `net-revenue-retention-calculator` (draft exists)
 - [ ] `customer-churn-calculator`
-- [ ] `revenue-churn-calculator`
-- [ ] `burn-multiple-calculator`
 
 ## dns-tools
 

@@ -655,4 +655,4 @@ Written with `skills/stack127/tools/stack127-tool-writing/SKILL.md` and `stack12
 
 Claims to avoid: "infinite", "default alive" as a label, any healthy runway number, built-in fees, predictions of real sales.
 
-Links: `/break-even-mrr-calculator`, `/mrr-goal-calculator`, `/burn-multiple-calculator`, `/saas-metrics-calculator`.
+Links: `/break-even-mrr-calculator`, `/mrr-goal-calculator`, `/saas-metrics-calculator`.

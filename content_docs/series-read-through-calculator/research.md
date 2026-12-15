@@ -55,14 +55,13 @@ In scope:
 - The ad spend ceiling per new reader, and the CPC or ACoS that matches it.
 - Free and discounted book 1 as scenarios: free days, price matching, and Countdown Deals.
 
-Out of scope, or Advanced at most: print profit (see `/kdp-price-profit-calculator`), profit after covers and editing, other retailers, audio, time discounting, brand halo effects, and a live feed of KENP rates.
+Out of scope, or Advanced at most: print profit, profit after covers and editing, other retailers, audio, time discounting, brand halo effects, and a live feed of KENP rates.
 
 Related stack127 tools, and how this one stays distinct:
 
 - `/kdp-royalty-calculator` gives the royalty per copy for one book. This tool multiplies that across the series and should link to it for the per-sale figure.
 - `/kdp-break-even-acos-calculator` gives the highest CPC for one book. This tool gives the series-level ceiling, which is higher, and should link to the CPC check.
 - `/kindle-unlimited-kenp-earnings-calculator` gives KU earnings for one title from pages and a rate. This tool uses the same KENP rules for a series of readers, including the 3,000 cap.
-- `/kdp-price-profit-calculator` compares print setups and cost-covering prices. Out of scope here.
 
 Queries tried, each followed by reading the top pages:
 
@@ -394,4 +393,4 @@ Repo files used:
 
 - `lib/kdp/royalty-calculator.ts` (the $2.99 to $12.99 band).
 - `lib/kdp/kenp.ts` (`KDP_KENP_SOURCES`, `rateBasis`).
-- `content_docs/kdp-royalty-calculator/tool-spec.md`, `content_docs/kindle-unlimited-kenp-earnings-calculator/tool-spec.md`, `content_docs/kdp-break-even-acos-calculator/tool-spec.md`, `content_docs/kdp-price-profit-calculator/tool-spec.md`, and `content_docs/kdp-tools/brief.md` (related tool jobs and the catalog brief).
+- `content_docs/kdp-royalty-calculator/tool-spec.md`, `content_docs/kindle-unlimited-kenp-earnings-calculator/tool-spec.md`, `content_docs/kdp-break-even-acos-calculator/tool-spec.md`, and `content_docs/kdp-tools/brief.md` (related tool jobs and the catalog brief).

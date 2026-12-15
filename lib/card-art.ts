@@ -6,10 +6,8 @@ import { siteSpotCourseArt } from "@/app/(site)/art/site--spot-course";
 import { adNetworkCheckerArt } from "@/app/ui/art/ad-network-checker";
 import { adNetworkRequirementsCheckerArt } from "@/app/ui/art/ad-network-requirements-checker";
 import { adRevenueCalculatorArt } from "@/app/ui/art/ad-revenue-calculator";
-import { arpuArpaCalculatorArt } from "@/app/ui/art/arpu-arpa-calculator";
 import { arrCalculatorArt } from "@/app/ui/art/arr-calculator";
 import { backup321Art } from "@/app/ui/art/backup-321";
-import { burnMultipleCalculatorArt } from "@/app/ui/art/burn-multiple-calculator";
 import { caaArt } from "@/app/ui/art/caa";
 import { cephArt } from "@/app/ui/art/ceph";
 import { chmodCalculatorArt } from "@/app/ui/art/chmod-calculator";
@@ -32,15 +30,12 @@ import { isbnBarcodeGeneratorArt } from "@/app/ui/art/isbn-barcode-generator";
 import { kdpBackendKeywordsBuilderArt } from "@/app/ui/art/kdp-backend-keywords-builder";
 import { kdpBookDescriptionFormatterArt } from "@/app/ui/art/kdp-book-description-formatter";
 import { kdpBookSetupCalculatorArt } from "@/app/ui/art/kdp-book-setup-calculator";
-import { kdpBookTitleAnalyzerArt } from "@/app/ui/art/kdp-book-title-analyzer";
 import { kdpBreakEvenAcosCalculatorArt } from "@/app/ui/art/kdp-break-even-acos-calculator";
 import { kdpImageDpiCheckerArt } from "@/app/ui/art/kdp-image-dpi-checker";
 import { kdpMetadataCheckerArt } from "@/app/ui/art/kdp-metadata-checker";
-import { kdpMinimumListPriceCalculatorArt } from "@/app/ui/art/kdp-minimum-list-price-calculator";
 import { kdpPageCountEstimatorArt } from "@/app/ui/art/kdp-page-count-estimator";
 import { kdpPaymentDateCalculatorArt } from "@/app/ui/art/kdp-payment-date-calculator";
 import { kdpPdfPreflightCheckerArt } from "@/app/ui/art/kdp-pdf-preflight-checker";
-import { kdpPriceProfitCalculatorArt } from "@/app/ui/art/kdp-price-profit-calculator";
 import { kdpRoyaltyCalculatorArt } from "@/app/ui/art/kdp-royalty-calculator";
 import { kdpToolsArt } from "@/app/ui/art/kdp-tools";
 import { kindleUnlimitedKenpEarningsCalculatorArt } from "@/app/ui/art/kindle-unlimited-kenp-earnings-calculator";
@@ -57,7 +52,6 @@ import { raidArt } from "@/app/ui/art/raid";
 import { raidzExpansionArt } from "@/app/ui/art/raidz-expansion";
 import { rebuildArt } from "@/app/ui/art/rebuild";
 import { resticRetentionSimulatorArt } from "@/app/ui/art/restic-retention-simulator";
-import { revenueChurnCalculatorArt } from "@/app/ui/art/revenue-churn-calculator";
 import { rsyncFilterTesterArt } from "@/app/ui/art/rsync-filter-tester";
 import { selfHostedAppResourcePlannerArt } from "@/app/ui/art/self-hosted-app-resource-planner";
 import { seriesReadThroughCalculatorArt } from "@/app/ui/art/series-read-through-calculator";
@@ -108,11 +102,9 @@ const art: Record<string, string> = {
   "ad-network-requirements-checker": adNetworkRequirementsCheckerArt,
   "ad-revenue-calculator": adRevenueCalculatorArt,
   "annual-plan-discount-calculator": annualPlanDiscountCalculatorArt,
-  "arpu-arpa-calculator": arpuArpaCalculatorArt,
   "arr-calculator": arrCalculatorArt,
   "backup-321": backup321Art,
   "break-even-mrr-calculator": breakEvenMrrCalculatorArt,
-  "burn-multiple-calculator": burnMultipleCalculatorArt,
   "cac-payback-calculator": cacPaybackCalculatorArt,
   "caa": caaArt,
   "ceph": cephArt,
@@ -145,15 +137,12 @@ const art: Record<string, string> = {
   "kdp-backend-keywords-builder": kdpBackendKeywordsBuilderArt,
   "kdp-book-description-formatter": kdpBookDescriptionFormatterArt,
   "kdp-book-setup-calculator": kdpBookSetupCalculatorArt,
-  "kdp-book-title-analyzer": kdpBookTitleAnalyzerArt,
   "kdp-break-even-acos-calculator": kdpBreakEvenAcosCalculatorArt,
   "kdp-image-dpi-checker": kdpImageDpiCheckerArt,
   "kdp-metadata-checker": kdpMetadataCheckerArt,
-  "kdp-minimum-list-price-calculator": kdpMinimumListPriceCalculatorArt,
   "kdp-page-count-estimator": kdpPageCountEstimatorArt,
   "kdp-payment-date-calculator": kdpPaymentDateCalculatorArt,
   "kdp-pdf-preflight-checker": kdpPdfPreflightCheckerArt,
-  "kdp-price-profit-calculator": kdpPriceProfitCalculatorArt,
   "kdp-royalty-calculator": kdpRoyaltyCalculatorArt,
   "kdp-tools": kdpToolsArt,
   "kindle-unlimited-kenp-earnings-calculator": kindleUnlimitedKenpEarningsCalculatorArt,
@@ -175,7 +164,6 @@ const art: Record<string, string> = {
   "raidz-expansion": raidzExpansionArt,
   "rebuild": rebuildArt,
   "restic-retention-simulator": resticRetentionSimulatorArt,
-  "revenue-churn-calculator": revenueChurnCalculatorArt,
   "rsync-filter-tester": rsyncFilterTesterArt,
   "saas-gross-margin-calculator": saasGrossMarginCalculatorArt,
   "saas-metrics-calculator": saasMetricsCalculatorArt,

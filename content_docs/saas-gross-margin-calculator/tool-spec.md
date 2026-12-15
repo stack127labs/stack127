@@ -89,7 +89,7 @@ Do not send entered period labels, scope names, or financial values to a server,
 
 ### Catalog placement and card art
 
-Primary and only catalog: `/saas-tools`, where a reader choosing among SaaS financial calculators can find a dedicated revenue-to-delivery-cost calculation next to the broader snapshot. The catalog exists in development. Reserve display order 6 after `/arpu-arpa-calculator` at order 5; the earlier cards are SaaS Metrics (1), MRR (2), ARR (3), and MRR Waterfall (4). Confirm the full ordered membership list during integration. No secondary catalog fits this task.
+Primary and only catalog: `/saas-tools`, where a reader choosing among SaaS financial calculators can find a dedicated revenue-to-delivery-cost calculation next to the broader snapshot. The catalog exists in development. Reserve display order 6; the earlier cards are SaaS Metrics (1), MRR (2), ARR (3), and MRR Waterfall (4). Confirm the full ordered membership list during integration. No secondary catalog fits this task.
 
 Catalog `toolSpot` key: `saas-gross-margin-calculator`. Visual takeaway: gross margin compares recognized revenue with service delivery cost. Focal subject: a clear pair of adjacent columns, one solid revenue and one hatched delivery cost. One supporting relationship: a thin difference bracket between their tops. Keep it wordless, calm, and legible at card size in both themes, without numbers, currency signs, a benchmark band, a generic calculator icon, or a claim that the revenue column is always taller. This cost comparison must read differently from the SaaS Metrics card's stacked monthly movement column.
 
