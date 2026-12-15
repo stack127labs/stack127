@@ -141,7 +141,7 @@ Run one app instance. Its Next.js cache and bounded query cache live in that ins
 
 ### Cache worker
 
-Database triggers collect publication, tool, app, category, GitHub, and CLI changes in `public.stack127_revalidation_events`. The Supabase `cache-worker` handles each captured change in this order:
+Database triggers collect publication, tool, app, category, and GitHub changes in `public.stack127_revalidation_events`. The Supabase `cache-worker` handles each captured change in this order:
 
 1. Invalidate the matching Next.js tags, paths, and query results.
 2. Call the signed `/api/cache/refresh` endpoint. It loads pages inside the same app instance and checks their registry revision or current API data. It accepts a removed page only when it returns 404.

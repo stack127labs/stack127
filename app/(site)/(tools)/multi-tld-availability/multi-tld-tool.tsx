@@ -105,7 +105,7 @@ function ResultCell({ retryingTld, row, onRetry }: { retryingTld: string | null;
       <strong data-state={row.state}>{stateLabel(row.state)}</strong>
       {detail ? <span>{detail}</span> : null}
       <RegisteredDetails row={row} />
-      {row.state === "cannot_check" ? <Link href="/tld-directory">Open TLD directory</Link> : null}
+      {row.state === "cannot_check" ? <a href="https://www.iana.org/domains/root/db" rel="noreferrer" target="_blank">Find the registry at IANA</a> : null}
       {row.state === "check_failed" ? (
         <UiButton isDisabled={Boolean(retryingTld)} onPress={() => onRetry(row)} variant="secondary">
           {retryingTld === row.tld ? `Retrying .${row.tld}...` : `Retry .${row.tld}`}

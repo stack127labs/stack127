@@ -3,7 +3,6 @@ import { siteSpotPlatformFeesArt } from "@/app/(site)/art/site--spot-platform-fe
 import { siteSpotLaunchDirectoriesArt } from "@/app/(site)/art/site--spot-launch-directories";
 import { siteSpotLicensesArt } from "@/app/(site)/art/site--spot-licenses";
 import { siteSpotCourseArt } from "@/app/(site)/art/site--spot-course";
-import { siteSpotCliAppsArt } from "@/app/(site)/art/site--spot-cli-apps";
 import { adNetworkCheckerArt } from "@/app/ui/art/ad-network-checker";
 import { adNetworkRequirementsCheckerArt } from "@/app/ui/art/ad-network-requirements-checker";
 import { adRevenueCalculatorArt } from "@/app/ui/art/ad-revenue-calculator";
@@ -28,7 +27,6 @@ import { domainOwnerArt } from "@/app/ui/art/domain-owner";
 import { domainRegistrarArt } from "@/app/ui/art/domain-registrar";
 import { domainReportArt } from "@/app/ui/art/domain-report";
 import { driveReliabilityArt } from "@/app/ui/art/drive-reliability";
-import { eppStatusArt } from "@/app/ui/art/epp-status";
 import { ipAsnLookupArt } from "@/app/ui/art/ip-asn-lookup";
 import { isbnBarcodeGeneratorArt } from "@/app/ui/art/isbn-barcode-generator";
 import { kdpBackendKeywordsBuilderArt } from "@/app/ui/art/kdp-backend-keywords-builder";
@@ -69,7 +67,6 @@ import { snapraidMergerfsArt } from "@/app/ui/art/snapraid-mergerfs";
 import { soaArt } from "@/app/ui/art/soa";
 import { storageGrowthArt } from "@/app/ui/art/storage-growth";
 import { storageLayoutArt } from "@/app/ui/art/storage-layout";
-import { tldDirectoryArt } from "@/app/ui/art/tld-directory";
 import { transferReadinessArt } from "@/app/ui/art/transfer-readiness";
 import { unraidArt } from "@/app/ui/art/unraid";
 import { zfsCapacityArt } from "@/app/ui/art/zfs-capacity";
@@ -100,9 +97,6 @@ import { siteSpotStorageToolsArt } from "@/app/(site)/art/site--spot-storage-too
 /** Approved generated SVGs keyed by references stored in the content tables. */
 const art: Record<string, string> = {
   "ad-networks": siteSpotAdNetworksArt,
-  "cli-apps": siteSpotCliAppsArt,
-  "epp-status-codes": eppStatusArt,
-  "keyboard-shortcuts": siteSpotKeyboardShortcutsArt,
   "labs": siteSpotLabsArt,
   "launch-directories": siteSpotLaunchDirectoriesArt,
   "platform-fees": siteSpotPlatformFeesArt,
@@ -144,7 +138,6 @@ const art: Record<string, string> = {
   "domain-report": domainReportArt,
   "domain-tools": siteSpotDomainToolsArt,
   "drive-reliability": driveReliabilityArt,
-  "epp-status": eppStatusArt,
   "free-trial-conversion-calculator": freeTrialConversionCalculatorArt,
   "hosting-cloud-tools": siteSpotSelfHostAppsArt,
   "ip-asn-lookup": ipAsnLookupArt,
@@ -197,7 +190,6 @@ const art: Record<string, string> = {
   "storage-layout": storageLayoutArt,
   "startup-runway-calculator": startupRunwayCalculatorArt,
   "storage-tools": siteSpotStorageToolsArt,
-  "tld-directory": tldDirectoryArt,
   "transfer-readiness": transferReadinessArt,
   "unraid": unraidArt,
   "zfs-capacity": zfsCapacityArt,

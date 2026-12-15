@@ -42,7 +42,7 @@ The first tool-page rollout keeps the old `created_at` column so the previous ap
 
 ## Indexing
 
-Keyboard shortcut app pages (`keyboard-shortcuts/<app>`) use `is_indexable = false`: they stay published with `noindex, follow`, no JSON-LD, and no sitemap entry. Keep `/keyboard-shortcuts` and `/shortcuts-cheatsheet-generator` indexable.
+Pages with `is_indexable = false` stay published with `noindex, follow`, no JSON-LD, and no sitemap entry.
 
 Follow these route rules:
 
@@ -57,7 +57,7 @@ Follow these route rules:
 | Exact published child slug in `stack127_pages` | Render; its `is_indexable` value controls indexing and sitemap inclusion |
 | Route outside a published root, for example `/random-test-page` | `404`, even if code exists |
 
-Tracking-only URLs rely on their clean canonical, following [Google’s duplicate URL guidance](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls). They get no query-based `noindex` header. Search, filters, sort, pagination, tool state, unknown parameters, and any mix of those with tracking still get `noindex, follow`. Only clean published URLs enter the sitemap. To index a category or other view, give it its own path, such as `/self-host-apps/categories/<name>` or `/cli-apps/categories/<name>`. Publish that exact slug. See [caching.md](caching.md) for why pages never read the query on the server.
+Tracking-only URLs rely on their clean canonical, following [Google’s duplicate URL guidance](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls). They get no query-based `noindex` header. Search, filters, sort, pagination, tool state, unknown parameters, and any mix of those with tracking still get `noindex, follow`. Only clean published URLs enter the sitemap. To index a category or other view, give it its own path, such as `/self-host-apps/categories/<name>`. Publish that exact slug. See [caching.md](caching.md) for why pages never read the query on the server.
 
 Self-host and CLI category pages require at least 15 published apps. Each eligible child has its own directory row, reviewed search fields, and MDX intro. The hub and sibling links include only exact published categories. The `categories` segment has no landing page or registry row: breadcrumbs skip it and show home, the directory, and the category. Draft copy previews stay `is_indexable = false`; reviewed pages can become indexable through the directory publisher. Their canonical, sitemap entry, and breadcrumb JSON-LD all come from the shared registry helpers.
 
@@ -93,7 +93,7 @@ The approved routes and their metadata come from `public.stack127_pages`. The sh
 
 - core, legal, and collection pages: `/`, `/about`, `/privacy`, `/terms`, `/self-host-apps`, `/dns-tools`, `/domain-tools`, and `/software-licenses-for-self-hosting`;
 - flat DNS tools: `/dns-lookup`, `/dns-trace`, `/dns-change-checker`, `/nameserver-checker`, `/dnssec-checker`, `/soa-checker`, and `/caa-checker`;
-- flat domain tools and references: `/domain-age`, `/domain-availability`, `/domain-expiry`, `/domain-lookup`, `/domain-owner`, `/domain-registrar`, `/domain-report`, `/epp-status-codes`, `/multi-tld-availability`, `/punycode-converter`, `/tld-directory`, and `/transfer-readiness`;
+- flat domain tools: `/domain-age`, `/domain-availability`, `/domain-expiry`, `/domain-lookup`, `/domain-owner`, `/domain-registrar`, `/domain-report`, `/multi-tld-availability`, `/punycode-converter`, and `/transfer-readiness`;
 - standalone technical tools: `/dockerignore-tester`, `/nginx-proxy-pass-calculator`, and `/nfs-firewall-rules`;
 - the `/self-hosting-for-beginners` course root and its exact published lesson routes.
 

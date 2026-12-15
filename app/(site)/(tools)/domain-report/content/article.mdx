@@ -1,6 +1,6 @@
 ## Why is my domain registered but not resolving?
 
-Usually a hold status or a nameserver problem. A `clientHold` or `serverHold` status tells the registry to stop publishing the domain, so nothing under it resolves while the registration stays valid. The report flags a hold under `Needs attention`. The [EPP status codes](/epp-status-codes) page says who can remove each one.
+Usually a hold status or a nameserver problem. A `clientHold` or `serverHold` status tells the registry to stop publishing the domain, so nothing under it resolves while the registration stays valid. The report flags a hold under `Needs attention`. The [domain lookup](/domain-lookup) shows who set it and how to get it removed.
 
 If there's no hold, look at the nameserver chain. Missing nameservers, or ones that don't answer, also stop a domain from resolving. If DNS answers correctly and the site still fails, the problem is the web host, which this report doesn't test.
 

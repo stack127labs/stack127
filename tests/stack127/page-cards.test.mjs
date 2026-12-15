@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
+import * as currentText from '../../lib/current-text.mjs';
 import { validateCardKey } from '../../scripts/stack127/card-keys.mjs';
 
 function load(file, imports) {
@@ -52,7 +53,7 @@ test('directory Data API reads include nullable card assets and respect publicat
   const { getPublishedDirectoryPage } = load('directory-pages', {
     react: { cache: fn => fn }, 'next/cache': { unstable_cache: fn => fn },
     'next/navigation': { notFound() { throw new Error('404'); } },
-    './cache-tags': { DIRECTORY_PAGES_TAG: 'directory' }, './db': {},
+    './current-text.mjs': currentText, './cache-tags': { DIRECTORY_PAGES_TAG: 'directory' }, './db': {},
     './page-registry': { getPublishedPage: async () => published ? { id: 1, slug: 'platform-fees/books', page_family: 'directory' } : null },
     './public-data-api': {
       readPublicData: options => options.dataApiRead(),
@@ -71,13 +72,17 @@ test('directory Data API reads include nullable card assets and respect publicat
 });
 
 test('directory, course, and labs keys resolve in both registries and existing tool keys remain valid', () => {
-  for (const key of ['cli-apps', 'epp-status-codes', 'keyboard-shortcuts', 'labs', 'launch-directories',
-    'platform-fees', 'self-host-apps', 'self-hosting-for-beginners', 'software-licenses-for-self-hosting', 'tld-directory']) {
+  for (const key of ['labs', 'launch-directories', 'platform-fees', 'self-host-apps',
+    'self-hosting-for-beginners', 'software-licenses-for-self-hosting']) {
     assert.equal(validateCardKey('card_icon_key', key), key);
     assert.equal(validateCardKey('card_art_key', key), key);
   }
   assert.equal(validateCardKey('card_icon_key', 'wrench'), 'wrench');
-  assert.equal(validateCardKey('card_art_key', 'epp-status'), 'epp-status');
+  assert.equal(validateCardKey('card_art_key', 'dns-tools'), 'dns-tools');
+  for (const key of ['cli-apps', 'epp-status-codes', 'keyboard-shortcuts', 'tld-directory']) {
+    assert.throws(() => validateCardKey('card_icon_key', key), /Unknown card_icon_key/);
+    assert.throws(() => validateCardKey('card_art_key', key), /Unknown card_art_key/);
+  }
   assert.throws(() => validateCardKey('card_icon_key', 'missing-icon'), /Unknown card_icon_key/);
   assert.throws(() => validateCardKey('card_art_key', 'missing-art'), /Unknown card_art_key/);
 });

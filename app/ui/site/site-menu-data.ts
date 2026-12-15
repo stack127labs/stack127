@@ -6,7 +6,6 @@ import { labProjects } from "@/app/(site)/(site-pages)/labs/projects";
 import type { PageCardCount } from "@/app/ui/cards/page-card";
 import {
   AD_NETWORKS_TAG,
-  CLI_APPS_TAG,
   COURSE_PAGES_TAG,
   HOME_PAGES_TAG,
   LAUNCH_DIRECTORIES_TAG,
@@ -72,7 +71,6 @@ const loadSiteMenus = unstable_cache(async (): Promise<SiteMenus> => {
     SITEMAP_TAG,
     COURSE_PAGES_TAG,
     SELF_HOST_INDEX_TAG,
-    CLI_APPS_TAG,
     AD_NETWORKS_TAG,
     LAUNCH_DIRECTORIES_TAG,
     PLATFORM_FEES_TAG,

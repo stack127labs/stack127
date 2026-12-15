@@ -18,21 +18,13 @@ test("a page change invalidates its document, homepage, and sitemap", () => {
 });
 
 
-test("CLI app data and publication changes invalidate the static index and purge its edge cache", () => {
-  for (const event of [
-    { entity_type: "cli_apps", slug: "all" },
-    { entity_type: "self_host_catalog", slug: "all" },
-    { entity_type: "page", slug: "cli-apps" },
-  ]) {
-    const targets = targetsForEvents([event]);
-    assert.ok(targets.paths.includes("/cli-apps"));
-    assert.ok(targets.paths.includes("/api/cli-apps/index"));
-    assert.ok(targets.edgeTags.includes("page:api:cli-apps:index"));
-    assert.ok(targets.edgeTags.includes("cli-apps-catalog"));
-    assert.ok(targets.verifyPaths.includes("/api/cli-apps/index"));
-    assert.ok(!targets.warmPaths.includes("/api/cli-apps/index"));
-    if (event.entity_type !== "page") assert.ok(targets.nextTags.includes("stack127-terminal-apps"));
-  }
+test("retired cli_apps events resolve to empty targets and self_host_catalog skips cli-apps", () => {
+  assert.deepEqual(
+    targetsForEvents([{ entity_type: "cli_apps", slug: "cli-apps" }]),
+    { verifyPaths: [], paths: [], nextTags: [], edgeTags: [], warmPaths: [] },
+  );
+  const targets = targetsForEvents([{ entity_type: "self_host_catalog", slug: "all" }]);
+  assert.ok(![...targets.paths, ...targets.edgeTags].some(value => value.includes("cli-apps")));
 });
 
 test("an app change invalidates both directory views and its detail APIs", () => {
@@ -110,13 +102,11 @@ test("app, shared catalog, and publication edits purge every search query varian
 
 
 test("parent directory copy changes purge inherited child icons at the edge", () => {
-  for (const slug of ["keyboard-shortcuts", "ad-networks"]) {
-    const targets = targetsForEvents([{ entity_type: "page", slug }]);
-    assert.ok(targets.edgeTags.includes(`${slug}-catalog`));
-    assert.ok(targets.nextTags.includes(`stack127-directory-page:${slug}`));
-    const childOnly = targetsForEvents([{ entity_type: "page", slug: `${slug}/example` }]);
-    assert.equal(childOnly.edgeTags.includes(`${slug}-catalog`), slug === "ad-networks");
-  }
+  const targets = targetsForEvents([{ entity_type: "page", slug: "ad-networks" }]);
+  assert.ok(targets.edgeTags.includes("ad-networks-catalog"));
+  assert.ok(targets.nextTags.includes("stack127-directory-page:ad-networks"));
+  const childOnly = targetsForEvents([{ entity_type: "page", slug: "ad-networks/example" }]);
+  assert.ok(childOnly.edgeTags.includes("ad-networks-catalog"));
 });
 
 

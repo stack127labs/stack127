@@ -21,7 +21,7 @@ const fullLayouts = [
   { href: "/dns-lookup", label: "Tool page", detail: "ToolPageShell with the tool family sidebar" },
   { href: "/storage-tools", label: "Catalog page", detail: "EntryHero, card grid, and catalog sidebar" },
   { href: "/self-host-apps", label: "Directory with filters", detail: "Filters in the sidebar, record cards, and the detail drawer" },
-  { href: "/keyboard-shortcuts", label: "Reference sidebar", detail: "A long list of related pages in the sidebar" },
+  { href: "/platform-fees", label: "Reference sidebar", detail: "A long list of related pages in the sidebar" },
   { href: "/self-hosting-for-beginners", label: "Course lesson", detail: "CourseLessonPage with numbered lessons" },
   { href: "/about", label: "Site page", detail: "InfoPage with a reading-width article" },
 ];

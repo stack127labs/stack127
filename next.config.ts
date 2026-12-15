@@ -2,7 +2,6 @@ import path from "node:path";
 import type { NextConfig } from "next";
 import createMDX from "@next/mdx";
 import { collectAllowedDevOrigins } from "./lib/allowed-dev-origins";
-import { legacyShortcutRedirects } from "./lib/legacy-shortcut-redirects";
 
 const nextConfig: NextConfig = {
   // Keep normal development request logs, except the canonical private APIs.
@@ -42,7 +41,6 @@ const nextConfig: NextConfig = {
   async redirects() {
     if (process.env.STACK127_BUILD_TARGET === "frontend") return [];
     return [
-      ...legacyShortcutRedirects,
       { source: "/dns-tools/caa-checker", destination: "/caa-checker", permanent: true },
       { source: "/dns-tools/dns-change-checker", destination: "/dns-change-checker", permanent: true },
       { source: "/dns-tools/dns-lookup", destination: "/dns-lookup", permanent: true },
@@ -57,10 +55,8 @@ const nextConfig: NextConfig = {
       { source: "/domain-tools/domain-owner", destination: "/domain-owner", permanent: true },
       { source: "/domain-tools/domain-registrar", destination: "/domain-registrar", permanent: true },
       { source: "/domain-tools/domain-report", destination: "/domain-report", permanent: true },
-      { source: "/domain-tools/epp-status-codes", destination: "/epp-status-codes", permanent: true },
       { source: "/domain-tools/multi-tld-availability", destination: "/multi-tld-availability", permanent: true },
       { source: "/domain-tools/punycode-converter", destination: "/punycode-converter", permanent: true },
-      { source: "/domain-tools/tld-directory", destination: "/tld-directory", permanent: true },
       { source: "/domain-tools/transfer-readiness", destination: "/transfer-readiness", permanent: true },
       { source: "/storage-tools/raid-calculator", destination: "/raid-calculator", permanent: true },
       { source: "/storage-tools/raidz-expansion-planner", destination: "/raidz-expansion-planner", permanent: true },

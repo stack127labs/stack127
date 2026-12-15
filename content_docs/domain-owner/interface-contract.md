@@ -110,7 +110,7 @@ Read without internal reports, the result says: `The registrant of stack127.com 
 | Registered, identity absent without redaction declaration | Preserve input and re-enable the action | Show `Not published` and say that available responses did not publish an identity or declare why | Show other public fields, returned contact routes, provider map, source metadata, report, and raw evidence. Show RDRS only when the TLD is an eligible gTLD. | Do not use `Withheld`, GDPR, or policy as an explanation without provider evidence | Announce the lead once. |
 | Partial registrar hop | Preserve input and re-enable the action | Show `Cannot determine` when a failed registrar fetch could hide the only registrant response. Keep `Published` if another source already supplied a public identity. | Show registry fields and evidence that remain valid. Do not render an empty registrar node or table. | State that registrar-only contacts may be missing and offer retry through the same form | Announce the lead or qualification. Do not treat the empty hop as proof of privacy. |
 | Not registered | Preserve input and re-enable the action | Show `No registrant` and state that the registry has no current registration record | Omit contact routes, entity fields, and redactions. Keep registry freshness, report, and raw evidence. | Do not call the domain available to buy | Announce the lead once without success-green styling. |
-| No RDAP service | Preserve input and re-enable the action | Show `Cannot determine` and name the TLD with no known service | Omit contact sections. Keep any structured report or raw fetch evidence. | Link to the TLD directory and keep the same form available | Announce the warning result once. |
+| No RDAP service | Preserve input and re-enable the action | Show `Cannot determine` and name the TLD with no known service | Omit contact sections. Keep any structured report or raw fetch evidence. | Link to IANA's root zone database and keep the same form available | Announce the warning result once. |
 | Provider limited, blocked, timed out, or failed | Preserve input and re-enable the same action | Show `Cannot determine` with the safest specific reason available | Omit contact sections. Preserve source evidence only when a structured response exists. | Give one retry instruction. Do not leak upstream implementation details. | Announce one warning or danger result. Keep focus in the retry flow. |
 | Client or network request failure | Preserve valid input and re-enable the primary action | Show `Cannot determine` for the submitted domain | Clear the previous record and do not show stale contact evidence | Show one request error and use the same action for retry | `ToolStatus` announces the failure once. Focus the input only for an input problem. |
 | Expanded notes or raw evidence | Input and lead remain above the disclosure | Remains visible | Open only the chosen disclosure. Long JSON stays contained. | The trigger closes it without losing the result | Native disclosure semantics announce expansion. Focus stays on the trigger unless the person tabs into content. |
@@ -278,7 +278,7 @@ example.com has no current registry record, so it has no current registrant.
 NO SERVICE OR FAILURE
 Public registrant information
 Cannot determine
-stack127 has no known RDAP service for .co. See the TLD directory.
+stack127 has no known RDAP service for .co. Find the registry's own lookup in IANA's root zone database.
 
 EXPANDED EVIDENCE
 v Registrar response from rdap.example

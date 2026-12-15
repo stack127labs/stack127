@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { directoryTitleParts } from '../../lib/directory-page-content.ts';
-import { keyboardShortcutPageCopy } from '../../scripts/stack127/directory-pages/lib.mjs';
 import { remapDevelopmentPageIds } from '../../scripts/stack127/database/rebuild-development.mjs';
 
 test('titles preserve their marked phrase and treat other HTML as text', () => {
@@ -9,12 +8,6 @@ test('titles preserve their marked phrase and treat other HTML as text', () => {
     { text: 'Check ', marked: false }, { text: 'apps', marked: true }, { text: ' today', marked: false },
   ]);
   assert.deepEqual(directoryTitleParts('<script>alert(1)</script>'), [{ text: '<script>alert(1)</script>', marked: false }]);
-});
-
-test('new keyboard child rows use record identity and leave words in MDX', () => {
-  assert.deepEqual(keyboardShortcutPageCopy({ slug: 'demo', name: 'Demo' }), {
-    slug: 'keyboard-shortcuts/demo', title: '<mark>Demo</mark> keyboard shortcuts',
-  });
 });
 
 test('development rebuild keeps child copy and memberships when page IDs change', () => {

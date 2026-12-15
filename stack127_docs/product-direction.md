@@ -24,7 +24,8 @@ stack127 started with a broad scope: smart home, homelab, self-hosting, open sou
 | --- | --- |
 | Home automation tools | Removed. |
 | Smart home and hardware directories | Removed on 2026-11-10. |
-| Self-host apps and CLI apps directories | Kept. Solo developers use both. |
+| Self-host apps directory | Kept. Solo developers use it. |
+| CLI apps, keyboard shortcuts, TLD, and EPP status code directories | Removed in December 2026. The shortcuts cheat sheet generator and domain tools stay. |
 | Self-hosting course and self-hosting references | Kept. They serve developers who run their own apps. |
 
 Don't plan new smart home or homelab resources.
@@ -51,7 +52,7 @@ Pick subjects the founder knows and uses, where indie hackers have a real, repea
 - SaaS metrics, such as MRR, churn, and margins
 - Platform fees and payouts
 - Domains and DNS
-- Developer, hosting, and storage tools, such as CLI apps, self-hosted apps, and config checkers
+- Developer, hosting, and storage tools, such as self-hosted apps and config checkers
 
 Launch directories and ad networks are in progress and not published yet.
 
@@ -93,7 +94,7 @@ Tools, directories, references, and course entry pages get short root URLs.
 | --- | --- |
 | Tool | `/dns-lookup` |
 | Directory | `/platform-fees` |
-| Reference | `/epp-status-codes` |
+| Reference | `/software-licenses-for-self-hosting` |
 | Course | `/self-hosting-for-beginners` |
 
 Don't add `/tools/`, `/directories/`, `/references/`, or `/courses/` prefixes. Route groups organize the code without changing public URLs.

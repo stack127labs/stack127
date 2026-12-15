@@ -113,7 +113,7 @@ Read without internal reports, the result says: `HOSTINGER operations, UAB manag
 | Registrar identity absent | Preserve input and re-enable the action | Show `Not published` and state that no available response identifies the registrar | Show registry node, dates, source metadata, report, and raw evidence. Omit empty contact rows. | Link to Domain Registration Lookup for the wider record. Retry remains available. | Announce the lead once. |
 | Conflicting IANA IDs | Preserve input and re-enable the action | Show `Cannot determine` and state that the responses identify different registrars | Show both sourced ID and name records, source metadata, report, and raw evidence. Suppress account guidance that chooses one provider. | Ask the person to inspect the raw evidence or retry. Keep abuse contacts sourced and separate. | Announce the warning result once. |
 | Not registered | Preserve input and re-enable the action | Show `No registrar` and state that the registry has no current record | Omit registrar contacts, role chain, dates, and next steps. Keep registry freshness, report, and raw evidence. | Do not call the domain available to buy | Announce the lead once without success-green styling. |
-| No RDAP service | Preserve input and re-enable the action | Show `Cannot determine` and name the TLD with no known service | Omit registrar sections. Keep any structured report or raw fetch evidence. | Link to the TLD directory and keep the same form available | Announce the warning result once. |
+| No RDAP service | Preserve input and re-enable the action | Show `Cannot determine` and name the TLD with no known service | Omit registrar sections. Keep any structured report or raw fetch evidence. | Link to IANA's root zone database and keep the same form available | Announce the warning result once. |
 | Provider limited, blocked, timed out, or failed | Preserve input and re-enable the same action | Show `Cannot determine` with the safest specific reason available | Omit registrar sections unless a registry result still identifies the registrar. Keep available source evidence. | Give one retry instruction. Do not leak upstream implementation details. | Announce one warning or danger result. Keep focus in the retry flow. |
 | Expanded notes or raw evidence | Input and lead remain above the disclosure | Remains visible | Open only the chosen disclosure. Long JSON stays contained. | The trigger closes it without losing the result | Native disclosure semantics announce expansion. Focus stays on the trigger unless the person tabs into content. |
 
@@ -289,7 +289,7 @@ example.com has no current registry record, so it has no current registrar.
 NO SERVICE OR FAILURE
 Registrar
 Cannot determine
-stack127 has no known RDAP service for .co. See the TLD directory.
+stack127 has no known RDAP service for .co. Find the registry's own lookup in IANA's root zone database.
 
 EXPANDED EVIDENCE
 v Registry response from rdap.example

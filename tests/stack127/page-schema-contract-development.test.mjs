@@ -110,7 +110,7 @@ test('release preparation preserves old words and lets the publisher create meta
           await client.query(`alter table public.stack127_${family}_pages ${fields.map(field=>`drop column ${field}`).join(',')}`);
         }
       }
-      for(const [family,source] of [['tool','dns-lookup'],['directory','tld-directory'],['catalog','dns-tools']]){
+      for(const [family,source] of [['tool','dns-lookup'],['directory','software-licenses-for-self-hosting'],['catalog','dns-tools']]){
         const [original]=await readStates(client,[{slug:source,family}]);
         const after={...original,slug:`compatibility-${family}-${present?'present':'absent'}`,
           registry:{...original.registry,is_published:false},...(family==='tool'?{catalogs:[]}:{}),

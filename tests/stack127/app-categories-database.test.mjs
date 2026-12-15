@@ -28,23 +28,6 @@ test('published self-host facts, category moves, and deletion touch their catego
   assert.notEqual((await readPage(db, category)).updated_at, before.updated_at);
 }));
 
-test('old and new CLI memberships refresh, and dropping below 15 retires the page', { skip: !enabled }, async () => transaction(async db => {
-  const oldSlug = 'cli-apps/categories/media-graphics';
-  const nextSlug = 'cli-apps/categories/development';
-  const apps = (await db.query("select slug from public.terminal_apps where published and 'media-graphics'=any(categories) limit 2")).rows;
-  assert.equal(apps.length, 2);
-  await reset(db, oldSlug); await reset(db, nextSlug);
-  const before = await readPage(db, oldSlug);
-  const nextBefore = await readPage(db, nextSlug);
-  await db.query("update public.terminal_apps set categories=array_remove(categories,'media-graphics') || array['development'] where slug=$1", [apps[0].slug]);
-  assert.notEqual((await readPage(db, oldSlug)).updated_at, before.updated_at);
-  assert.notEqual((await readPage(db, nextSlug)).updated_at, nextBefore.updated_at);
-  assert.equal((await readPage(db, oldSlug)).is_published, true);
-  await db.query('update public.terminal_apps set published=false where slug=$1', [apps[1].slug]);
-  assert.equal((await readPage(db, oldSlug)).is_published, false);
-  await assert.rejects(db.query('update public.stack127_pages set is_published=true where slug=$1', [oldSlug]), /at least 15/);
-}));
-
 test('self-host link moves, RAM facts, and linked GitHub facts use the existing category refresh pipeline', { skip: !enabled }, async () => transaction(async db => {
   const slug = 'self-host-apps/categories/ai-ml';
   const app = (await db.query(`select a.id,a.github_project_id,l.category_id from public.self_host_apps a

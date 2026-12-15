@@ -15,7 +15,7 @@ test("the index keeps published pages and drops the homepage, drafts, noindex ch
     page(4, "dns-lookup", "tool"),
     page(5, "ad-networks", "directory"),
     page(6, "ad-networks/adsense", "directory"),
-    page(7, "keyboard-shortcuts/figma", "directory", { is_indexable: false }),
+    page(7, "platform-fees/payments", "directory", { is_indexable: false }),
     page(8, "domain-registrars", "directory", { is_indexable: false }),
     page(9, "uncarded-tool", "tool"),
     page(10, "course/lesson", "course", { label: "meet <mark>Docker</mark>" }),
@@ -25,7 +25,7 @@ test("the index keeps published pages and drops the homepage, drafts, noindex ch
     ["4", { card_name: "DNS lookup", card_description: "Look up DNS records.", card_icon_key: "globe" }],
     ["5", { card_name: "Ad networks", card_description: "Compare ad networks.", card_icon_key: "ad-networks" }],
     ["6", { card_name: "AdSense", card_description: "Google's ad network.", card_icon_key: null }],
-    ["7", { card_name: "Figma", card_description: "Figma shortcuts.", card_icon_key: null }],
+    ["7", { card_name: "Payments", card_description: "Payment platform fees.", card_icon_key: null }],
     ["8", { card_name: "", card_description: "", card_icon_key: null }],
   ]);
   const entries = buildSiteSearchEntries(pages, cards, new Map([["10", "Install <mark>Docker</mark>"]]));

@@ -111,7 +111,7 @@ function AvailabilityResult({ result }: { result: DomainRegistration }) {
 
       {result.status === "no_service" ? (
         <p className={styles.recovery}>
-          See which endings we can check in the <Link href="/tld-directory">TLD directory</Link>.
+          Find the registry&apos;s own lookup in <a href="https://www.iana.org/domains/root/db" rel="noreferrer" target="_blank">IANA&apos;s root zone database</a>.
         </p>
       ) : null}
 

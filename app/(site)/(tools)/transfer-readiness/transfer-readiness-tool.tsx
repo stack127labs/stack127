@@ -51,7 +51,7 @@ function PublicChecks({ result }: { result: TransferReadiness }) {
             {finding.evidence ? (
               <p className={styles.evidence}>
                 <code>{finding.evidence}</code>
-                {["client-lock", "server-lock", "pending-transfer", "lifecycle"].includes(finding.id) ? <> · <Link href="/epp-status-codes">Explain this status</Link></> : null}
+                {["client-lock", "server-lock", "pending-transfer", "lifecycle"].includes(finding.id) ? <> · <Link href={`/domain-lookup?name=${encodeURIComponent(domain)}`}>Explain this status</Link></> : null}
               </p>
             ) : null}
             <FindingAction action={findingAction(finding, domain)} />
@@ -140,7 +140,7 @@ function TransferResult({ result }: { result: TransferReadiness }) {
           <AccountChecklist items={result.cannotCheck} />
         </>
       ) : result.registration.status === "no_service" || !transferPolicyApplies(result) ? (
-        <p className={styles.related}>Review this ending in the <Link href="/tld-directory">TLD directory</Link>.</p>
+        <p className={styles.related}>Find the registry for this ending in <a href="https://www.iana.org/domains/root/db" rel="noreferrer" target="_blank">IANA&apos;s root zone database</a>.</p>
       ) : null}
       <SourceMetadata result={result} />
       <RawEvidence result={result} />

@@ -295,7 +295,7 @@ stack127 isn't first here, and page copy must not suggest it is. Tools with over
 - `query.domains/tools` publishes a similar set split by intent.
 - `rdap.com` offers direct registry lookups.
 - ICANN publishes a good EPP status code explainer.
-- `deployment.rdap.org` tracks RDAP deployment across TLDs, which overlaps the TLD Directory.
+- `deployment.rdap.org` tracks RDAP deployment across TLDs, which overlaps our TLD data.
 
 Don't write "nobody else", "every other tool", "the only tool that", or "no one maintains". Those claims can't be defended, and they age badly. `stack127_docs/writing-style.md` already forbids claims stronger than the source proves.
 

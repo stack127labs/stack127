@@ -192,7 +192,6 @@ test("origin verification checks search against the source and rejects a stale r
     "@/scripts/stack127/cache/refresh.mjs": { cacheBodyDigest: async () => "digest" },
     "@/lib/cache-auth": { cacheAuthorized: async () => true },
     "@/lib/apps": { loadDirectoryAppsBySlugs: async () => { throw new Error("Search cannot be treated as an app slug"); } },
-    "@/lib/terminal-apps": {},
     "@/lib/self-host-apps-search-data": { loadSelfHostAppsSearch: async () => expected },
     "@/lib/self-host-apps-search": searchModule,
     "@/lib/self-hosted-app-resource-planner/data": {},
@@ -217,49 +216,6 @@ test("origin verification checks search against the source and rejects a stale r
   assert.equal((await removed.json()).verified[0].status, 404);
 });
 
-test("origin verification rejects stale CLI indexes and verifies unpublished 404s", async () => {
-  for (const [path, parent] of [
-    ["/api/cli-apps/index", "cli-apps"],
-  ]) {
-    const expected = [{ slug: "fresh" }];
-    let served = expected;
-    let published = true;
-    let status = 200;
-    const { POST } = await loadWithImports("../../app/api/cache/refresh/route.ts", {
-      "next/server": nextServer,
-      "@/scripts/stack127/cache/verify-origin-indexing.mjs": {inspectOriginIndexing:()=>{}},
-      "@/scripts/stack127/cache/refresh.mjs": { cacheBodyDigest: async () => "digest" },
-      "@/lib/cache-auth": { cacheAuthorized: async () => true },
-      "@/lib/apps": {},
-      "@/lib/terminal-apps": { loadTerminalApps: async () => expected },
-      "@/lib/self-host-apps-search-data": {},
-      "@/lib/self-host-apps-search": {},
-      "@/lib/self-hosted-app-resource-planner/data": {},
-      "@/lib/db": { getPool: () => ({ query: async (_sql, values) => {
-        assert.equal(values[0], parent);
-        return { rows: [{ is_published: published }] };
-      } }) },
-      "@/lib/page-source": {},
-      "@/lib/platform-fees/groups": {},
-      "@/lib/launch-directories-data": {},
-      "@/lib/indie-hacker-apps": {},
-      "@/lib/ad-networks-cache-verification": {adNetworkPageKind: () => "network"},
-    }, { fetch: async () => Response.json(served, { status }) });
-    const request = () => new Request("https://stack127.com/api/cache/refresh", {
-      method: "POST", body: JSON.stringify({ paths: [path] }),
-    });
-    assert.equal((await POST(request())).status, 200, path);
-    served = [{ slug: "stale" }];
-    assert.equal((await POST(request())).status, 503, path);
-    published = false;
-    assert.equal((await POST(request())).status, 503, path);
-    status = 404;
-    const removed = await POST(request());
-    assert.equal(removed.status, 200, path);
-    assert.equal((await removed.json()).verified[0].status, 404);
-  }
-});
-
 test("origin verification compares app directory indexes with the database and verifies unpublished 404s", async () => {
   const path = "/api/app-directories/file-storage/index";
   const expected = [{ slug: "r2", main: true }];
@@ -271,7 +227,7 @@ test("origin verification compares app directory indexes with the database and v
     "@/scripts/stack127/cache/verify-origin-indexing.mjs": {inspectOriginIndexing:()=>{}},
     "@/scripts/stack127/cache/refresh.mjs": { cacheBodyDigest: async () => "digest" },
     "@/lib/cache-auth": { cacheAuthorized: async () => true },
-    "@/lib/apps": {}, "@/lib/terminal-apps": {}, "@/lib/self-host-apps-search-data": {}, "@/lib/self-host-apps-search": {},
+    "@/lib/apps": {}, "@/lib/self-host-apps-search-data": {}, "@/lib/self-host-apps-search": {},
     "@/lib/self-hosted-app-resource-planner/data": {},
     "@/lib/db": { getPool: () => ({ query: async (_sql, values) => {
       assert.equal(values[0], "file-storage");
@@ -312,7 +268,7 @@ test("deleted directory detail sources accept only 404s even when their registry
       "@/scripts/stack127/cache/verify-origin-indexing.mjs": {inspectOriginIndexing:()=>{}},
       "@/scripts/stack127/cache/refresh.mjs": {},
       "@/lib/cache-auth": { cacheAuthorized: async () => true },
-      "@/lib/apps": {}, "@/lib/terminal-apps": {},
+      "@/lib/apps": {},
       "@/lib/self-host-apps-search-data": {}, "@/lib/self-host-apps-search": {},
       "@/lib/self-hosted-app-resource-planner/data": {},
       "@/lib/page-source": { sitePageAvailable: () => true },

@@ -531,7 +531,7 @@ test("catalog metadata is complete and retired Markdown fields are rejected", ()
 test("directory assets are complete managed state and restore exactly without writes on retries", async () => {
   const directory = state("directory", "directory", true);
   directory.content.card_icon_key = "book";
-  directory.content.card_art_key = "cli-apps";
+  directory.content.card_art_key = "launch-directories";
   const db = database([directory]);
   const refs = [{ slug: directory.slug, family: directory.family }];
   assert.deepEqual(await readStates(db.client, refs), [directory]);
@@ -565,7 +565,7 @@ test("restore returns directory assets to null and retries without writes", asyn
   const before = state("directory", "directory", true);
   const entry = change(before, after => {
     after.content.card_icon_key = "book";
-    after.content.card_art_key = "cli-apps";
+    after.content.card_art_key = "launch-directories";
   });
   const db = database([before]);
   await executeBatch(db.pool, [entry], { apply: true });
@@ -580,7 +580,7 @@ test("restore returns directory assets to null and retries without writes", asyn
 
 test("directory asset edits after prepare prevent apply and restore from overwriting them", async () => {
   const before = state("directory");
-  const entry = change(before, after => { after.content.card_art_key = "cli-apps"; });
+  const entry = change(before, after => { after.content.card_art_key = "launch-directories"; });
   for (const restore of [false, true]) {
     const current = structuredClone(restore ? entry.after : before);
     current.content.card_icon_key = "book";
@@ -604,7 +604,7 @@ test("directory assets accept null, reject invalid keys and timestamps, and requ
       assert.throws(() => validateState({ ...directory, content: { ...directory.content, [field]: value } }));
     }
     const db = database([directory]);
-    const entry = change(directory, after => { after.content[field] = "cli-apps"; });
+    const entry = change(directory, after => { after.content[field] = "launch-directories"; });
     entry.before = structuredClone(entry.before);
     delete entry.before.content[field];
     await assert.rejects(executeBatch(db.pool, [entry], { apply: true }), /Regenerate the plan/);
@@ -827,13 +827,13 @@ test("prepare freezes directory assets, preserves omitted values and supports ex
   const fixture = await repositoryFixture(t);
   const before = state("directory", "directory", true);
   before.content.card_icon_key = "book";
-  before.content.card_art_key = "cli-apps";
+  before.content.card_art_key = "launch-directories";
   const db = database([before]);
   const manifest = directoryManifest({ slug: before.slug, content: { card_description: "Reviewed description" } }, fixture.requirements());
   const plan = await preparePlan(db.pool, manifest, prepareOptions(fixture.root));
   assert.deepEqual(plan.pages[0].before, before);
   assert.equal(plan.pages[0].after.content.card_icon_key, "book");
-  assert.equal(plan.pages[0].after.content.card_art_key, "cli-apps");
+  assert.equal(plan.pages[0].after.content.card_art_key, "launch-directories");
   manifest.pages[0].content = { card_icon_key: null, card_art_key: null };
   const cleared = await preparePlan(db.pool, manifest, prepareOptions(fixture.root));
   assert.equal(cleared.pages[0].after.content.card_icon_key, null);
@@ -848,7 +848,7 @@ test("prepare freezes directory assets, preserves omitted values and supports ex
 
 test("new directory plans carry nullable asset defaults and persist explicit registered assets", async t => {
   const fixture = await repositoryFixture(t);
-  for (const assets of [{}, { card_icon_key: "book", card_art_key: "cli-apps" }]) {
+  for (const assets of [{}, { card_icon_key: "book", card_art_key: "launch-directories" }]) {
     const after = state("new-directory", "directory", true);
     const content = { ...after.content, ...assets };
     if (!Object.keys(assets).length) {
@@ -879,7 +879,7 @@ test("development-sourced prepare freezes reviewed directory assets and target b
   const fixture = await repositoryFixture(t);
   const target = state("directory");
   target.content.card_icon_key = "book";
-  target.content.card_art_key = "cli-apps";
+  target.content.card_art_key = "launch-directories";
   const reviewed = structuredClone(target);
   reviewed.content.card_icon_key = "globe";
   reviewed.content.card_art_key = "dns-tools";
@@ -899,7 +899,7 @@ test("readiness checks shared registry keys for directories, catalogs and tools"
   for (const family of ["directory", "catalog", "tool"]) {
     const page = state("example", family, true);
     page.content.card_icon_key = "book";
-    page.content.card_art_key = "cli-apps";
+    page.content.card_art_key = "launch-directories";
     await checkRepositoryRequirements(fixture.requirements(family), page, fixture.root);
     const fields = ["card_icon_key", "card_art_key"];
     for (const field of fields) {
@@ -914,21 +914,21 @@ test("readiness checks shared registry keys for directories, catalogs and tools"
 
 test("homepage directories require both registered assets while children can inherit null assets", async t => {
   const fixture = await repositoryFixture(t);
-  const page = state("cli-apps", "directory", true);
+  const page = state("launch-directories", "directory", true);
   for (const field of ["card_icon_key", "card_art_key"]) {
     const invalid = structuredClone(page);
-    invalid.content[field === "card_icon_key" ? "card_art_key" : "card_icon_key"] = "cli-apps";
+    invalid.content[field === "card_icon_key" ? "card_art_key" : "card_icon_key"] = "launch-directories";
     await assert.rejects(checkRepositoryRequirements(fixture.requirements(), invalid, fixture.root), /Homepage directory.*requires registered/);
   }
-  page.content.card_icon_key = "cli-apps";
-  page.content.card_art_key = "cli-apps";
+  page.content.card_icon_key = "launch-directories";
+  page.content.card_art_key = "launch-directories";
   await checkRepositoryRequirements(fixture.requirements(), page, fixture.root);
-  const child = state("cli-apps/item", "directory", true);
+  const child = state("launch-directories/item", "directory", true);
   await checkRepositoryRequirements(fixture.requirements(), child, fixture.root);
   const db = database([page]);
   await executeBatch(db.pool, [create(child)], { apply: true });
   assert.deepEqual(await readStates(db.client, [{ slug: child.slug, family: child.family }]), [child]);
-  const draft = state("cli-apps");
+  const draft = state("launch-directories");
   await checkRepositoryRequirements(fixture.requirements(), draft, fixture.root);
 });
 
@@ -945,12 +945,10 @@ test("prepare rejects invalid directory registry keys without writing pages", as
 });
 
 test('app category children require their hub, without a synthetic categories landing page', async () => {
-  for (const directory of ['self-host-apps', 'cli-apps']) {
-    const hub = state(directory, 'directory', true);
-    const child = state(`${directory}/categories/example`, 'directory', true);
-    const db = database([hub]);
-    await executeBatch(db.pool, [create(child)], { apply: true });
-    const missing = database([]);
-    await assert.rejects(executeBatch(missing.pool, [create(child)], { apply: true }), /requires published parent/);
-  }
+  const hub = state('self-host-apps', 'directory', true);
+  const child = state('self-host-apps/categories/example', 'directory', true);
+  const db = database([hub]);
+  await executeBatch(db.pool, [create(child)], { apply: true });
+  const missing = database([]);
+  await assert.rejects(executeBatch(missing.pool, [create(child)], { apply: true }), /requires published parent/);
 });

@@ -104,7 +104,6 @@ test('installed Next logger omits canonical private namespaces and still logs pu
     if(name==='node:path')return require('node:path');
     if(name==='@next/mdx')return ()=>config=>config;
     if(name==='./lib/allowed-dev-origins')return {collectAllowedDevOrigins:()=>[]};
-    if(name==='./lib/legacy-shortcut-redirects')return {legacyShortcutRedirects:[]};
     throw Error('Unexpected config import: '+name);
   }});
   const {logRequests}=require('next/dist/server/dev/log-requests.js');

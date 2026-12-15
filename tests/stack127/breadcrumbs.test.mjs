@@ -6,6 +6,7 @@ import ts from "typescript";
 import * as seo from "../../lib/seo.ts";
 import * as courses from "../../lib/courses.ts";
 import * as titles from "../../lib/directory-page-content.ts";
+import * as currentText from "../../lib/current-text.mjs";
 
 function load(file, imports) {
   const exports = {};
@@ -33,8 +34,6 @@ const pages = new Map([
   page("about", "site", "About"),
   page("directory", "directory", "Useful directory"),
   page("directory/child", "directory", "Child page"),
-  page("keyboard-shortcuts", "directory", "Keyboard shortcuts"),
-  page("keyboard-shortcuts/claude-code", "directory", "Claude Code keyboard shortcuts"),
 ].map(entry => [entry.slug, entry]));
 function breadcrumbs() {
   return load("lib/breadcrumbs.ts", {
@@ -44,7 +43,6 @@ function breadcrumbs() {
     "./courses": courses, "./directory-page-content": titles,
     "./tool-pages": { getRequiredToolPage: async () => ({ card_name: "DNS lookup" }) },
     "./course-pages": { getRequiredCourse: async () => course },
-    "./shortcuts/index": { loadShortcutApp: async () => ({ name: "Claude Code" }) },
   });
 }
 function registry(crumbs) {
@@ -52,7 +50,7 @@ function registry(crumbs) {
     react: { cache: fn => fn }, "next/cache": { unstable_cache: fn => fn },
     "next/navigation": { notFound() { throw new Error("404"); } },
     "./page-cards": {}, "./db": {}, "./public-data-api": {},
-    "./seo": seo, "./page-registry-helpers": {}, "./cache-tags": {}, "./breadcrumbs": crumbs,
+    "./current-text.mjs": currentText, "./seo": seo, "./page-registry-helpers": {}, "./cache-tags": {}, "./breadcrumbs": crumbs,
     "./platform-fees/queries": { getFeeDirectory: async () => ({ sections: [{ id: 1, group_name: "Creators" }],
       entries: [{ id: "one", section_id: 1, name: "Service", website_url: "https://example.com" }] }) },
     "./platform-fees/groups": { getFeeGroup: () => ({ name: "Creators" }), groupPath: () => "/platform-fees/creators" },
@@ -67,7 +65,6 @@ test("registry breadcrumbs use the page header's labels and links for each famil
     [pages.get("directory"), ["stack127", "Useful directory"], ["/", "/directory"]],
     [pages.get("directory/child"), ["stack127", "Useful directory", "Child page"], ["/", "/directory", "/directory/child"]],
     [page("dns-lookup", "tool", "DNS lookup tool"), ["stack127", "DNS tools", "DNS lookup"], ["/", "/dns-tools", "/dns-lookup"]],
-    [pages.get("keyboard-shortcuts/claude-code"), ["stack127", "Keyboard shortcuts", "Claude Code"], ["/", "/keyboard-shortcuts", "/keyboard-shortcuts/claude-code"]],
     [page("course", "course"), ["stack127", "Self-hosting for beginners"], ["/", "/course"]],
     [page("course/install", "course"), ["stack127", "Self-hosting for beginners", "Install Docker"], ["/", "/course", "/course/install"]],
   ]) {
@@ -134,16 +131,15 @@ test("parent layouts using page mode do not leak JSON-LD into child HTML", async
 
 
 test("category depth skips the non-page categories segment in visible and structured breadcrumbs", async () => {
-  for (const directory of ["self-host-apps", "cli-apps"]) {
-    const hub = page(directory, "directory", "Apps");
-    const child = page(`${directory}/categories/example`, "directory", "Example");
-    pages.set(hub.slug, hub); pages.set(child.slug, child);
-    const crumbs = breadcrumbs();
-    assert.deepEqual(plain(await crumbs.getBreadcrumbs(child.slug)).map(crumb => crumb.href), ["/", `/${directory}`, `/${child.slug}`]);
-    const { getRegistryPageStructuredData } = registry(crumbs);
-    const data = await getRegistryPageStructuredData({ kind: "exact", index: true, page: child });
-    const trail = data.find(item => item["@type"] === "BreadcrumbList");
-    assert.deepEqual(plain(trail.itemListElement).map(item => item.name), ["stack127", "Apps", "Example"]);
-    pages.delete(hub.slug); pages.delete(child.slug);
-  }
+  const directory = "self-host-apps";
+  const hub = page(directory, "directory", "Apps");
+  const child = page(`${directory}/categories/example`, "directory", "Example");
+  pages.set(hub.slug, hub); pages.set(child.slug, child);
+  const crumbs = breadcrumbs();
+  assert.deepEqual(plain(await crumbs.getBreadcrumbs(child.slug)).map(crumb => crumb.href), ["/", `/${directory}`, `/${child.slug}`]);
+  const { getRegistryPageStructuredData } = registry(crumbs);
+  const data = await getRegistryPageStructuredData({ kind: "exact", index: true, page: child });
+  const trail = data.find(item => item["@type"] === "BreadcrumbList");
+  assert.deepEqual(plain(trail.itemListElement).map(item => item.name), ["stack127", "Apps", "Example"]);
+  pages.delete(hub.slug); pages.delete(child.slug);
 });

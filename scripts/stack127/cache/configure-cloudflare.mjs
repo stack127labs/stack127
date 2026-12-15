@@ -67,12 +67,14 @@ responseRules = await save(responseSet.id, responseRules, {
 }, "Public successful document HTML") ?? responseRules;
 
 // Clauses for retired API routes stay in the installed rule unless removed here.
-const retiredJsonClauses = [' or starts_with(http.request.uri.path, "/api/hardware-directory/")'];
+const retiredJsonClauses = [
+  ' or starts_with(http.request.uri.path, "/api/hardware-directory/")',
+  ' or http.request.uri.path eq "/api/cli-apps/index"',
+];
 let detailExpression = retiredJsonClauses.reduce((expression, clause) => expression.replaceAll(clause, ""), detailRequest.expression);
 const detailAnchor = 'starts_with(http.request.uri.path, "/api/self-host-apps/")';
 const jsonRoutes = [
   ['"/api/resource-planner-index"', 'http.request.uri.path eq "/api/resource-planner-index"'],
-  ['"/api/cli-apps/index"', 'http.request.uri.path eq "/api/cli-apps/index"'],
   // The 12 app directories (payment providers, hosting, ...): index and side-panel detail JSON.
   ['"/api/app-directories/"', 'starts_with(http.request.uri.path, "/api/app-directories/")'],
 ];

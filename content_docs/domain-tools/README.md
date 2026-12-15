@@ -33,12 +33,10 @@ Do not duplicate a route or implementation. Link the same flat canonical tool fr
 | `/domain-availability` | Domain Availability Checker | `content_docs/domain-availability/` |
 | `/domain-owner` | Domain Registrant Lookup | `content_docs/domain-owner/` |
 | `/domain-registrar` | Registrar Lookup | `content_docs/domain-registrar/` |
-| `/epp-status-codes` | EPP Status Code Explainer | `content_docs/epp-status-codes/` |
 | `/transfer-readiness` | Domain Transfer Readiness | `content_docs/transfer-readiness/` |
 | `/domain-report` | Domain Registration Report | `content_docs/domain-report/` |
 | `/ip-asn-lookup` | IP and ASN Registration Lookup, planned | `content_docs/ip-asn-lookup/` |
 | `/punycode-converter` | Punycode and IDN Converter | `content_docs/punycode-converter/` |
-| `/tld-directory` | TLD Directory | `content_docs/tld-directory/` |
 | `/multi-tld-availability` | Multi-TLD Availability | `content_docs/multi-tld-availability/` |
 
 ## The Thin Page Problem
@@ -102,15 +100,13 @@ Each flat route also needs `tests/pages/<slug>/page.json` with at least one test
 ## Build Order
 
 1. `stack127_docs/rdap.md` engine, then Domain Registration Lookup. Everything else is a view on it.
-2. EPP Status Code Explainer and Punycode Converter. Neither needs the cache to be finished and both are self-contained reference value.
+2. Punycode Converter. It does not need the cache to be finished and is self-contained reference value.
 3. Age, expiry, availability, registrar, last update, registrant. Cheap once the engine exists, and this is where the search traffic is.
 4. Transfer Readiness and Domain Registration Report. These compose earlier work and are where the cross-engine value is.
-5. TLD Directory. Needs its own data pipeline and is closer to `/self-host-apps` in shape than to a tool.
-6. Multi-TLD Availability last, and deferred until the global per-registry limiter and circuit breaker in `lib/domain/throttle.ts` are built and proven. Per-visitor limiting does not protect our single outbound IP from many visitors each making one legitimate request. This tool is the one that turns that gap into an outage for every other domain tool.
+5. Multi-TLD Availability last, and deferred until the global per-registry limiter and circuit breaker in `lib/domain/throttle.ts` are built and proven. Per-visitor limiting does not protect our single outbound IP from many visitors each making one legitimate request. This tool is the one that turns that gap into an outage for every other domain tool.
 
 ## Open Decisions
 
 - **stack127 repo.** `stack127labs/dns-tools` is an independent repository tracked in `stack127_docs/stack127-repos.md`. The private site has no local copy or runtime dependency on it. Decide whether `domain-tools` should become its own independent stack127 repo before building, because that changes how `lib/domain/` is structured.
 - **IP and ASN collection placement.** Its canonical route is already planned as `/ip-asn-lookup`; decide which collections should link to it before publication.
-- **TLD Directory collection placement.** Its canonical route is `/tld-directory`; it may appear in both domain and reference collections without moving.
 - **Port 43 fallback.** Whether to build it at all. It closes part of the coverage gap and is the single largest piece of extra work in this plan. Decide once, in `stack127_docs/rdap.md`, not per tool.

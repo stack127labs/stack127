@@ -21,7 +21,7 @@
     "surface": "keyboard-shortcuts",
     "folder": "scripts/keyboard-shortcuts",
     "manifest": "scripts/keyboard-shortcuts/scripts.json",
-    "purpose": "Keeps compact app metadata, lazy loaders, and route wrappers aligned with verified keyboard shortcut records."
+    "purpose": "Keeps the compact app catalog and lazy loaders used by /shortcuts-cheatsheet-generator aligned with verified keyboard shortcut records."
   },
   {
     "surface": "stack127",
@@ -76,12 +76,6 @@
     "folder": "scripts/self-hosting-for-beginners",
     "manifest": null,
     "purpose": "Keeps the course page registry rows aligned with its repo-owned lesson routes."
-  },
-  {
-    "surface": "cli-apps",
-    "folder": "scripts/cli-apps",
-    "manifest": "scripts/cli-apps/scripts.json",
-    "purpose": "Discovery, dedupe, verification, curation, publishing, and coverage for /cli-apps."
   },
   {
     "surface": "restic-retention-simulator",

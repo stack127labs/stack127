@@ -58,23 +58,17 @@ The `options` JSON list keeps labels, support levels, image references, source l
 
 `github_projects` has one row per owner and repository pair. Stars, forks, languages, topics, releases, commits, license, and maintenance are refreshed there.
 
-`self_host_apps.github_project_id` and `terminal_apps.github_project_id` are nullable links. Duplicate app rows can point to the same repository, so the repository table isn't unique per app.
+`self_host_apps.github_project_id` is a nullable link. Duplicate app rows can point to the same repository, so the repository table isn't unique per app.
 
-The shared GitHub refresh combines self-host apps with published CLI apps,
-selects each linked project once, and preserves every self-host membership for
-updates. Unlinked self-host apps can join an existing matching GitHub project;
-unlinked CLI apps stay outside this job until their repository links are reviewed.
-The scheduled batch is 500 unique repositories twice a day. On 2026-11-02,
-4,429 self-host projects plus 248 CLI-only projects made 4,677 total: 10 batches,
-or about five days for one full pass. This is an attempt cycle; inaccessible
+The GitHub refresh selects each linked project once and preserves every
+self-host membership for updates. Unlinked apps can join an existing matching
+GitHub project. The scheduled batch is 500 unique repositories twice a day. On
+2026-11-02, 4,429 self-host projects made 9 batches, or about five days for one
+full pass. This is an attempt cycle; inaccessible
 repositories remain stale and appear in the failure summary.
 
-CLI maintenance uses the same helper as `scripts/cli-apps/build-curated-batch.mjs`:
-archived first, unknown when the push date is missing or invalid, active below
-110 days, slow below 395 days, then stale. Scheduled refreshes derive it from
-GitHub without a curated override. Only changed maintenance values are written.
-The existing terminal-app and GitHub-project triggers touch `/cli-apps` and queue
-its cache refresh; the job does not write public page dates by hand.
+The GitHub-project trigger touches `/self-host-apps` and queues its cache
+refresh; the job does not write public page dates by hand.
 
 `checked_at` records a successful GitHub refresh that changed facts. `last_attempt_at` records
 successful and failed attempts, and `consecutive_failures` resets after success.

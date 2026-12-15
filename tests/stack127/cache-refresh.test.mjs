@@ -18,7 +18,7 @@ test("related catalog updates rebuild their shared tool sidebars once", () => {
 test("the oldest ready source determines a bounded refresh batch", () => {
   for (const [entity_type, limit] of [["page", 8], ["platform_fees", 20], ["ad_networks", 20]]) {
     const events = Array.from({ length: 40 }, (_, index) => ({ entity_type, slug: String(index) }));
-    events.splice(2, 0, { entity_type: "cli_apps", slug: "cli-apps" });
+    events.splice(2, 0, { entity_type: "launch_directories", slug: "launch-directories" });
     const batch = selectRevalidationBatch(events);
     assert.equal(batch.length, limit);
     assert.equal(batch[0].slug, "0");
@@ -35,10 +35,10 @@ test("a changed app refreshes its facts, planner, license counts, and homepage",
   assert.ok(t.verifyPaths.includes("/api/self-host-apps/immich"));
 });
 
-test("shared GitHub facts also refresh CLI data and all cached app details", () => {
+test("shared GitHub facts also refresh license counts and all cached app details", () => {
   const t = targetsForEvents([{ entity_type: "self_host_catalog", slug: "all" }]);
-  assert.ok(t.paths.includes("/cli-apps"));
-  assert.ok(t.nextTags.includes("stack127-terminal-apps"));
+  assert.ok(t.paths.includes("/self-host-apps"));
+  assert.ok(t.paths.includes("/software-licenses-for-self-hosting"));
   assert.ok(t.nextTags.includes("stack127-self-host-details"));
   assert.ok(t.edgeTags.includes("self-host-detail"));
 });
@@ -78,10 +78,10 @@ test("a failed public refresh cannot be acknowledged as a successful update", as
 });
 
 test("directory copy changes invalidate the page reader and homepage cards", () => {
-  const targets = targetsForEvents([{ entity_type: "page", slug: "keyboard-shortcuts/vscode" }]);
-  assert.ok(targets.nextTags.includes("stack127-directory-page:keyboard-shortcuts/vscode"));
+  const targets = targetsForEvents([{ entity_type: "page", slug: "platform-fees/payments" }]);
+  assert.ok(targets.nextTags.includes("stack127-directory-page:platform-fees/payments"));
   assert.ok(targets.nextTags.includes("stack127-home-pages"));
-  assert.ok(targets.paths.includes("/keyboard-shortcuts/vscode"));
+  assert.ok(targets.paths.includes("/platform-fees/payments"));
   assert.ok(targets.paths.includes("/"));
 });
 

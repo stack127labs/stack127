@@ -6,7 +6,7 @@ Read [page-content.md](page-content.md) for the content files and how to move a 
 
 New tools, tools going public, and changes that touch several tables go through the tool publisher. See [page-publishing.md](page-publishing.md). The card, version, and repository commands below stay for development and small edits. The database content-update command and temporary tool previews have retired. Use the publisher for reviewed development previews too.
 
-This split applies only to interactive tools. Directories such as `/epp-status-codes` and `/tld-directory` use `stack127_directory_pages` instead. See [directory-pages.md](directory-pages.md).
+This split applies only to interactive tools. Directories such as `/ad-networks` and `/platform-fees` use `stack127_directory_pages` instead. See [directory-pages.md](directory-pages.md).
 
 ## Tables
 

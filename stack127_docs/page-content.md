@@ -7,9 +7,9 @@ Page content lives in code, beside the page's route. Data lives in the database.
 | In code, beside the route | In the database |
 | --- | --- |
 | The introduction, usage text, article content, and content blocks of tool, directory, catalog, and site pages | The publication registry, page titles, search metadata, card text, catalog memberships, versions, and dates |
-| | Every data record: self-host apps, TLDs, shortcuts, launch directories, and the rest |
+| | Every data record: self-host apps, launch directories, and the rest |
 
-Every page a visitor can land on gets its own words: tools, directories, catalogs, and child pages such as `/keyboard-shortcuts/figma`. Only pagination pages don't. The content can be two lines or a long article, but a reader landing on any page should understand at once what it is and how to use it. The route's template lays out the records; the page's content files say what the page is about.
+Every page a visitor can land on gets its own words: tools, directories, catalogs, and child pages such as `/launch-directories/compare`. Only pagination pages don't. The content can be two lines or a long article, but a reader landing on any page should understand at once what it is and how to use it. The route's template lays out the records; the page's content files say what the page is about.
 
 Large record sets that a pipeline grows on its own, such as self-host apps, keep one shared template for their words, filled from the records.
 
@@ -39,9 +39,9 @@ import Article from "./content/article.mdx";
 <ToolPageArticle><Article /></ToolPageArticle>
 ```
 
-A directory imports each section file where the section goes, as `/epp-status-codes` does.
+A directory imports each section file where the section goes, as `/software-licenses-for-self-hosting` does.
 
-A child page with its own route folder, such as `/keyboard-shortcuts/figma`, keeps its `content/` folder beside its own `page.tsx` and passes the files to the shared template.
+A child page with its own route folder, such as `/launch-directories/compare`, keeps its `content/` folder beside its own `page.tsx` and passes the files to the shared template.
 
 ### Pages that share one route
 
@@ -49,7 +49,7 @@ Catalogs share `app/(site)/(catalogs)/[slug]/`, and platform fee categories shar
 
 MDX renders on the server, so pages stay static and send no extra script.
 
-`mdx-components.tsx` and the course-only `ContentMarkdown` use the same functions in `app/ui/content-elements.tsx`. When one file needs a page-specific element, the route passes it, such as `<ClientAndServer components={{ p: SourcePathParagraph }} />` in `/epp-status-codes`.
+`mdx-components.tsx` and the course-only `ContentMarkdown` use the same functions in `app/ui/content-elements.tsx`. When one file needs a page-specific element, the route passes it, such as `<FreeListings components={{ a }} />` in `/launch-directories`.
 
 ## Writing in MDX
 

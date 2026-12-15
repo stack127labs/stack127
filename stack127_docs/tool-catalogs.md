@@ -98,7 +98,7 @@ For production, put the same card fields and catalog list in the tool's publishe
 
 After applying, look at the actual catalog cards and links.
 
-The domain catalog has a separate reference article that explains it. EPP status codes and the TLD directory stay reference pages in the publication registry. They aren't tool rows.
+The domain catalog has a separate reference article that explains it.
 
 ## Freshness
 

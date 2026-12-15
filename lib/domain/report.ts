@@ -165,7 +165,7 @@ export async function buildDomainReport(rawInput: string, signal?: AbortSignal):
         detail:
           "A hold status tells the registry to stop publishing the domain, so nothing under it resolves even though the registration is valid. This is the explanation when a domain looks registered but the site is dark.",
         evidence: holds.map((status) => status.rdap).join(", "),
-        tool: { label: "Domain status codes", href: "/epp-status-codes" },
+        tool: { label: "Domain Registration Lookup", href: "/domain-lookup" },
       });
     }
 

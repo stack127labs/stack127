@@ -5,7 +5,6 @@ import test from "node:test";
 
 const root = new URL("../../../../", import.meta.url);
 const appRoot = new URL("lib/shortcuts/apps/", root);
-const routeRoot = new URL("app/(site)/(directories)/keyboard-shortcuts/", root);
 
 function appSlugs() {
   return readdirSync(appRoot)
@@ -53,15 +52,10 @@ test("the generated lazy registry loads one app without an eager full-app array"
   assert.equal(await loadShortcutApp("missing"), undefined);
 });
 
-test("the sync script keeps generated routes aligned with app records", () => {
+test("the sync script keeps the catalog and loaders aligned with app records", () => {
   const result = spawnSync(process.execPath, ["scripts/keyboard-shortcuts/sync-pages.mjs", "--check"], {
     cwd: root,
     encoding: "utf8",
   });
   assert.equal(result.status, 0, result.stderr || result.stdout);
-
-  for (const slug of appSlugs()) {
-    const route = readFileSync(new URL(`${slug}/page.tsx`, routeRoot), "utf8");
-    assert.match(route, new RegExp(`@/lib/shortcuts/apps/${slug}`));
-  }
 });
