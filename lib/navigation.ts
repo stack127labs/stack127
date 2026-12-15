@@ -42,14 +42,20 @@ export const mainNav: NavItem[] = [
     label: "Ad networks",
     icon: Network,
     tab: true,
-    also: ["/ad-network-checker", "/ad-network-requirements-checker", "/ad-revenue-calculator"],
+    also: [
+      "/publisher-tools",
+      "/ad-network-checker",
+      "/ad-network-requirements-checker",
+      "/ad-revenue-calculator",
+    ],
   },
   {
-    href: "/dns-lookup",
+    href: "/dns-tools",
     label: "DNS tools",
     icon: Globe,
     tab: true,
     also: [
+      "/dns-lookup",
       "/dns-trace",
       "/dns-change-checker",
       "/dnssec-checker",
@@ -59,10 +65,11 @@ export const mainNav: NavItem[] = [
     ],
   },
   {
-    href: "/domain-lookup",
+    href: "/domain-tools",
     label: "Domain tools",
     icon: Bookmark,
     also: [
+      "/domain-lookup",
       "/domain-availability",
       "/multi-tld-availability",
       "/domain-registrar",
@@ -75,10 +82,12 @@ export const mainNav: NavItem[] = [
     ],
   },
   {
-    href: "/chmod-calculator",
+    href: "/developer-tools",
     label: "Dev tools",
     icon: Code2,
     also: [
+      "/productivity-tools",
+      "/chmod-calculator",
       "/docker-compose-checker",
       "/dockerignore-tester",
       "/nginx-proxy-pass-calculator",
@@ -88,16 +97,22 @@ export const mainNav: NavItem[] = [
     ],
   },
   {
-    href: "/ip-asn-lookup",
+    href: "/hosting-cloud-tools",
     label: "Hosting",
     icon: Server,
-    also: ["/lxc-idmap-checker", "/nfs-firewall-rules", "/self-hosted-app-resource-planner"],
+    also: [
+      "/ip-asn-lookup",
+      "/lxc-idmap-checker",
+      "/nfs-firewall-rules",
+      "/self-hosted-app-resource-planner",
+    ],
   },
   {
-    href: "/raid-calculator",
+    href: "/storage-tools",
     label: "Storage",
     icon: HardDrive,
     also: [
+      "/raid-calculator",
       "/zfs-capacity-calculator",
       "/zfs-padding-calculator",
       "/raidz-expansion-planner",
@@ -113,10 +128,11 @@ export const mainNav: NavItem[] = [
     ],
   },
   {
-    href: "/mrr-calculator",
+    href: "/saas-tools",
     label: "SaaS tools",
     icon: ChartColumn,
     also: [
+      "/mrr-calculator",
       "/arr-calculator",
       "/mrr-waterfall-calculator",
       "/mrr-goal-calculator",
@@ -136,10 +152,11 @@ export const mainNav: NavItem[] = [
     ],
   },
   {
-    href: "/kdp-royalty-calculator",
+    href: "/kdp-tools",
     label: "KDP tools",
     icon: BookOpen,
     also: [
+      "/kdp-royalty-calculator",
       "/kdp-break-even-acos-calculator",
       "/kindle-unlimited-kenp-earnings-calculator",
       "/series-read-through-calculator",

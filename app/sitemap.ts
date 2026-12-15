@@ -7,6 +7,7 @@ import { allNav, sitePages } from "@/lib/navigation";
 import { getSitemapPages, pathFromSlug } from "@/lib/pages/registry";
 import { getPublishedSelfHostCategories } from "@/lib/self-host-apps/data";
 import { absoluteUrl } from "@/lib/site";
+import { TOOL_CATALOG_SLUGS } from "@/lib/tool-catalogs/copy";
 
 export const dynamic = "force-static";
 export const revalidate = false;
@@ -103,6 +104,7 @@ async function movedSlugs() {
     "kdp-backend-keywords-builder",
     "kdp-book-description-formatter",
     ...SELF_HOSTING_REGISTRY_SLUGS,
+    ...TOOL_CATALOG_SLUGS,
     "self-host-apps",
     ...selfHostCategories.map((cat) => `self-host-apps/categories/${cat.slug}`),
     "software-licenses-for-self-hosting",

@@ -59,8 +59,9 @@ export const sectionBars: Record<string, SectionBar> = {
   // The seven live DNS lookup and diagnostics tools.
   dns: {
     label: "DNS tools",
-    href: "/dns-lookup",
+    href: "/dns-tools",
     links: [
+      { label: "All tools", href: "/dns-tools" },
       { label: "Lookup", href: "/dns-lookup" },
       { label: "Trace", href: "/dns-trace" },
       { label: "Propagation", href: "/dns-change-checker" },
@@ -73,8 +74,9 @@ export const sectionBars: Record<string, SectionBar> = {
   // The ten live RDAP, WHOIS, availability, transfer, and IDN domain tools.
   domain: {
     label: "Domain tools",
-    href: "/domain-lookup",
+    href: "/domain-tools",
     links: [
+      { label: "All tools", href: "/domain-tools" },
       { label: "Lookup", href: "/domain-lookup" },
       { label: "Availability", href: "/domain-availability" },
       { label: "Multi-TLD", href: "/multi-tld-availability" },
@@ -90,8 +92,9 @@ export const sectionBars: Record<string, SectionBar> = {
   // Developer, Docker, NGINX, backup, and keyboard shortcut tools.
   devTools: {
     label: "Dev tools",
-    href: "/chmod-calculator",
+    href: "/developer-tools",
     links: [
+      { label: "All tools", href: "/developer-tools" },
       { label: "Chmod", href: "/chmod-calculator" },
       { label: "Compose", href: "/docker-compose-checker" },
       { label: ".dockerignore", href: "/dockerignore-tester" },
@@ -104,8 +107,9 @@ export const sectionBars: Record<string, SectionBar> = {
   // Hosting, self-hosting, and network infrastructure tools.
   hosting: {
     label: "Hosting",
-    href: "/ip-asn-lookup",
+    href: "/hosting-cloud-tools",
     links: [
+      { label: "All tools", href: "/hosting-cloud-tools" },
       { label: "IP & ASN", href: "/ip-asn-lookup" },
       { label: "LXC IDMap", href: "/lxc-idmap-checker" },
       { label: "NFS firewall", href: "/nfs-firewall-rules" },
@@ -115,8 +119,9 @@ export const sectionBars: Record<string, SectionBar> = {
   // RAID, ZFS, NAS, Ceph, backup, rebuild, and drive reliability storage tools.
   storage: {
     label: "Storage",
-    href: "/raid-calculator",
+    href: "/storage-tools",
     links: [
+      { label: "All tools", href: "/storage-tools" },
       { label: "RAID", href: "/raid-calculator" },
       { label: "ZFS", href: "/zfs-capacity-calculator" },
       { label: "ZFS padding", href: "/zfs-padding-calculator" },
@@ -135,8 +140,9 @@ export const sectionBars: Record<string, SectionBar> = {
   // SaaS MRR, ARR, churn, retention, trial, margin, unit economics, metrics hub, and runway tools.
   saas: {
     label: "SaaS tools",
-    href: "/mrr-calculator",
+    href: "/saas-tools",
     links: [
+      { label: "All tools", href: "/saas-tools" },
       { label: "MRR", href: "/mrr-calculator" },
       { label: "ARR", href: "/arr-calculator" },
       { label: "Waterfall", href: "/mrr-waterfall-calculator" },
@@ -159,8 +165,9 @@ export const sectionBars: Record<string, SectionBar> = {
   // Amazon KDP royalties, ads, print setup, PDF preflight, DPI, barcodes, and listing tools.
   kdp: {
     label: "KDP tools",
-    href: "/kdp-royalty-calculator",
+    href: "/kdp-tools",
     links: [
+      { label: "All tools", href: "/kdp-tools" },
       { label: "Royalty", href: "/kdp-royalty-calculator" },
       { label: "Break-even ACoS", href: "/kdp-break-even-acos-calculator" },
       { label: "KENP", href: "/kindle-unlimited-kenp-earnings-calculator" },

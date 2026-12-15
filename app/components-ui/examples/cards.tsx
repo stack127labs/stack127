@@ -1,3 +1,4 @@
+import { siteSpotDnsToolsArt } from "@/art/site--spot-dns-tools";
 import { BookOpen, FolderTree, Globe, Wrench } from "@/components/icons";
 import { BarList } from "@/components/ui/bars";
 import { LinkCard } from "@/components/ui/link-card";
@@ -47,6 +48,12 @@ export function CardsExamples() {
             href="#"
             icon={<BookOpen strokeWidth={1.75} />}
             title="Self-hosting for beginners"
+          />
+          <LinkCard
+            art={siteSpotDnsToolsArt}
+            description="Check DNS records, trace delegation, and inspect DNSSEC."
+            href="#"
+            title="DNS tools (marker art)"
           />
         </div>
       </Example>
