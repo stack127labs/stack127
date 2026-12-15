@@ -84,9 +84,17 @@ export function SelfHostInstallSidebar({
 }) {
   if (options.length === 0 && !dockerImage) return null;
 
-  const effectivePulls = dockerPullCount ?? unraidDownloads ?? null;
-  const pullsLabel =
-    effectivePulls !== null && effectivePulls > 0 ? formatCompactCount(effectivePulls) : null;
+  const dockerPullsLabel =
+    dockerPullCount !== null && dockerPullCount !== undefined && dockerPullCount > 0
+      ? formatCompactCount(dockerPullCount)
+      : null;
+  const unraidDownloadsLabel =
+    dockerPullsLabel === null &&
+    unraidDownloads !== null &&
+    unraidDownloads !== undefined &&
+    unraidDownloads > 0
+      ? formatCompactCount(unraidDownloads)
+      : null;
   const versionBySource = new Map(catalogVersions.map((entry) => [entry.source, entry]));
 
   return (
@@ -100,7 +108,9 @@ export function SelfHostInstallSidebar({
             {options.map((option) => {
               const catalogSource = METHOD_TO_CATALOG_SOURCE[option.method];
               const storePkg = catalogSource ? (versionBySource.get(catalogSource) ?? null) : null;
-              const showPulls = option.method === "docker" && pullsLabel !== null;
+              const showDockerPulls = option.method === "docker" && dockerPullsLabel !== null;
+              const showUnraidDownloads =
+                option.method === "unraid" && unraidDownloadsLabel !== null;
 
               return (
                 <li key={`${option.method}-${option.url}`}>
@@ -130,9 +140,13 @@ export function SelfHostInstallSidebar({
                       </span>
                       <span className="min-w-0">
                         <span className="block truncate leading-snug">{option.label}</span>
-                        {showPulls ? (
+                        {showDockerPulls ? (
                           <span className="tabular mt-0.5 block font-mono text-[0.6875rem] leading-tight text-muted">
-                            {pullsLabel} pulls
+                            {dockerPullsLabel} pulls
+                          </span>
+                        ) : showUnraidDownloads ? (
+                          <span className="tabular mt-0.5 block font-mono text-[0.6875rem] leading-tight text-muted">
+                            {unraidDownloadsLabel} downloads
                           </span>
                         ) : storePkg ? (
                           <span className="mt-0.5 inline-flex items-center gap-1.5 text-[0.6875rem] leading-tight text-muted">

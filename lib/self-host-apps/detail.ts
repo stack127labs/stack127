@@ -537,7 +537,6 @@ export async function getSelfHostAppDetail(slug: string): Promise<SelfHostAppDet
   type DailyMetricRow = {
     recorded_on: string;
     docker_pulls: number | string | null;
-    unraid_downloads: number | string | null;
     source_stars: number | string | null;
     source_forks: number | string | null;
     source_open_issues: number | string | null;
@@ -566,7 +565,6 @@ export async function getSelfHostAppDetail(slug: string): Promise<SelfHostAppDet
           select
             recorded_on::text as recorded_on,
             docker_pulls,
-            unraid_downloads,
             source_stars,
             source_forks,
             source_open_issues
@@ -590,7 +588,6 @@ export async function getSelfHostAppDetail(slug: string): Promise<SelfHostAppDet
   const dmSourceForks = toPoints(dailyMetricRows, (r) => r.source_forks);
   const dmSourceOpenIssues = toPoints(dailyMetricRows, (r) => r.source_open_issues);
   const dmDockerPulls = toPoints(dailyMetricRows, (r) => r.docker_pulls);
-  const dmUnraidDownloads = toPoints(dailyMetricRows, (r) => r.unraid_downloads);
 
   const pickPreferredSeries = (
     primary: SelfHostMetricPoint[],
@@ -604,7 +601,7 @@ export async function getSelfHostAppDetail(slug: string): Promise<SelfHostAppDet
     openIssues: pickPreferredSeries(ghOpenIssues, dmSourceOpenIssues),
     closedIssues: ghClosedIssues,
     mergedPrs: ghMergedPrs,
-    dockerPulls: pickPreferredSeries(dmDockerPulls, dmUnraidDownloads),
+    dockerPulls: dmDockerPulls,
   };
 
   const starHistory: SelfHostStarPoint[] = historySeries.stars.map((point) => ({

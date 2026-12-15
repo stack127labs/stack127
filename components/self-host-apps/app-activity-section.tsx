@@ -44,11 +44,11 @@ const LANG_COLORS = [
 ] as const;
 
 const HEATMAP_LEVEL_CLASSES = [
-  "bg-fg/[0.06] dark:bg-fg/[0.06]",
-  "bg-[#cbe49a] dark:bg-[#2a4014]",
-  "bg-[#9dd147] dark:bg-[#4d731c]",
-  "bg-[#63a40f] dark:bg-[#80bc25]",
-  "bg-[#3a7000] dark:bg-[#bafc3c]",
+  "bg-fg/[0.06]",
+  "bg-heatmap-1",
+  "bg-heatmap-2",
+  "bg-heatmap-3",
+  "bg-heatmap-4",
 ] as const;
 
 const MIN_TREND_POINTS = 7;

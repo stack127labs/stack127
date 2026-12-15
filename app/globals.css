@@ -58,6 +58,11 @@
   --data-6: #926cd0;
   --data-7: #3f8f52;
 
+  --heatmap-1: #cbe49a;
+  --heatmap-2: #9dd147;
+  --heatmap-3: #63a40f;
+  --heatmap-4: #3a7000;
+
   /* marker art tones (light). The art's SVGs read these; their fallbacks are the dark values. */
   --ma-ink: #141414;
   --ma-sub: #5f5d57;
@@ -104,6 +109,11 @@
   --data-6: #aa82df;
   --data-7: #65bd76;
 
+  --heatmap-1: #2a4014;
+  --heatmap-2: #4d731c;
+  --heatmap-3: #80bc25;
+  --heatmap-4: #bafc3c;
+
   --ma-ink: #f2f2ee;
   --ma-sub: #9d9c95;
   --ma-primary: #bafc3c;
@@ -119,6 +129,10 @@
 @theme inline {
   --color-bg: var(--bg);
   --color-sidebar: var(--sidebar);
+  --color-heatmap-1: var(--heatmap-1);
+  --color-heatmap-2: var(--heatmap-2);
+  --color-heatmap-3: var(--heatmap-3);
+  --color-heatmap-4: var(--heatmap-4);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-fg: var(--text);

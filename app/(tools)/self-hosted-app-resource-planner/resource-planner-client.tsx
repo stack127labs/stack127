@@ -94,11 +94,13 @@ export function ResourcePlannerClient({ initialCatalogue, starterApps, defaultSl
   // Preload curated apps when arriving from /apps/[slug]?apps=<slug>.
   useEffect(() => {
     if (prefilledFromQueryRef.current) return;
-    prefilledFromQueryRef.current = true;
 
     const params = new URLSearchParams(window.location.search);
     const raw = params.get("apps");
-    if (!raw) return;
+    if (!raw) {
+      prefilledFromQueryRef.current = true;
+      return;
+    }
 
     const requestedSlugs = [
       ...new Set(
@@ -108,27 +110,36 @@ export function ResourcePlannerClient({ initialCatalogue, starterApps, defaultSl
           .filter((item) => /^[a-z0-9][a-z0-9._-]*$/.test(item)),
       ),
     ].slice(0, 12);
-    if (requestedSlugs.length === 0) return;
+    if (requestedSlugs.length === 0) {
+      prefilledFromQueryRef.current = true;
+      return;
+    }
 
     let cancelled = false;
+    const controller = new AbortController();
     (async () => {
       const loaded: ResourcePlannerCatalogueEntry[] = [];
       for (const slug of requestedSlugs) {
+        if (cancelled) return;
         const existing = initialCatalogue[slug];
         if (existing) {
           loaded.push(existing);
           continue;
         }
         try {
-          const res = await fetch(`/api/resource-planner-app/${encodeURIComponent(slug)}`);
+          const res = await fetch(`/api/resource-planner-app/${encodeURIComponent(slug)}`, {
+            signal: controller.signal,
+          });
           if (!res.ok) continue;
           const entry = (await res.json()) as ResourcePlannerCatalogueEntry;
           if (!cancelled) loaded.push(entry);
         } catch {
-          // Ignore individual prefill lookup errors.
+          // Ignore individual prefill lookup errors and aborts.
         }
       }
-      if (cancelled || loaded.length === 0) return;
+      if (cancelled) return;
+      prefilledFromQueryRef.current = true;
+      if (loaded.length === 0) return;
       setCatalogue((prev) => {
         const next = { ...prev };
         for (const entry of loaded) next[entry.slug] = entry;
@@ -159,6 +170,7 @@ export function ResourcePlannerClient({ initialCatalogue, starterApps, defaultSl
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [initialCatalogue]);
 
