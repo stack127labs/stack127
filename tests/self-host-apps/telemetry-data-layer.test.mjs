@@ -6,11 +6,12 @@ import { refreshSourceHost } from "../../scripts/self-host-apps/refresh-source-h
 import { parseDockerTarget, sortArches, fetchDockerRegistryFacts } from "../../scripts/self-host-apps/lib/docker-registry.mjs";
 import { refreshDockerRegistry, dockerRefreshFailed, writeDockerFacts } from "../../scripts/self-host-apps/refresh-docker-registry.mjs";
 import { normalizeCommitActivity, parseContributorsCount, fetchRepoActivity, refreshGithubActivity } from "../../scripts/self-host-apps/refresh-github-activity.mjs";
-import { cleanVersion, isBehindUpstream, parseYunoHostCatalog, refreshCatalogSignals } from "../../scripts/self-host-apps/refresh-catalog-signals.mjs";
+import { cleanVersion, isBehindUpstream, parseCasaOsComposeVersion, parseUmbrelManifestVersion, parseYunoHostCatalog, refreshCatalogSignals } from "../../scripts/self-host-apps/refresh-catalog-signals.mjs";
 import { upsertApp } from "../../scripts/self-host-apps/apply-candidate-review.mjs";
 import { upsertApps } from "../../scripts/self-host-apps/sync-local-to-prod.mjs";
 import { readBoundedJson, readBoundedText } from "../../scripts/self-host-apps/lib/bounded-http.mjs";
 import {
+  backfillHomelabSpecs,
   parsePortFromUnraidWebUi,
   pickBestUnraidPort,
   parseComposeHomelabSpecs,
@@ -385,7 +386,7 @@ test("Fix 2: refreshGithubActivity stops before the next chunk after a 429 rate-
   assert.equal(report.rate_limit_remaining, 0);
 });
 
-test("Fix 3: refreshCatalogSignals reads only verified install_options (never self_host_app_candidates) and clears unverified catalog_versions", async () => {
+test("Fix 3: refreshCatalogSignals reads only verified install_options, fetches live Umbrel/CasaOS manifests, and clears unverified catalog_versions", async () => {
   let queriedCandidates = false;
   let writtenRows = [];
   const fakeClient = {
@@ -409,18 +410,22 @@ test("Fix 3: refreshCatalogSignals reads only verified install_options (never se
               docker_images: [],
               truenas_scale_urls: [],
               yunohost_urls: [],
+              umbrel_urls: [],
+              casaos_urls: [],
             },
             {
               id: "app-casa-verified",
               slug: "casa-verified",
               docker_image: null,
-              upstream_release: "v2.0.0",
+              upstream_release: "v2.1.0",
               unraid_downloads: null,
               catalog_versions: null,
-              catalog_sources: [{ source: "casaos_apps", payload: { metadata: { version: "2.0.0" } } }],
+              catalog_sources: [{ source: "casaos_apps", payload: { compose_url: "https://raw.githubusercontent.com/IceWhaleTech/CasaOS-AppStore/main/Apps/Sample/docker-compose.yml" } }],
               docker_images: [],
               truenas_scale_urls: [],
               yunohost_urls: [],
+              umbrel_urls: [],
+              casaos_urls: ["https://github.com/IceWhaleTech/CasaOS-AppStore/tree/main/Apps/Sample"],
             },
             {
               id: "app-strip-unverified",
@@ -430,12 +435,14 @@ test("Fix 3: refreshCatalogSignals reads only verified install_options (never se
               unraid_downloads: null,
               catalog_versions: {
                 casaos_apps: { version: "1.14.2", updated_at: "2026-12-13", behind_upstream: true },
-                umbrel_apps: { version: "1.21.0", updated_at: null, behind_upstream: false },
+                umbrel_apps: { version: "1.16.1", updated_at: null, behind_upstream: true },
               },
-              catalog_sources: [{ source: "umbrel_apps", payload: { version: "1.21.0" } }],
+              catalog_sources: [{ source: "umbrel_apps", payload: { app_id: "anything-llm", version: "1.16.1" } }],
               docker_images: [],
               truenas_scale_urls: [],
               yunohost_urls: [],
+              umbrel_urls: ["https://github.com/getumbrel/umbrel-apps/tree/master/anything-llm"],
+              casaos_urls: [],
             },
           ],
         };
@@ -448,40 +455,66 @@ test("Fix 3: refreshCatalogSignals reads only verified install_options (never se
   };
   await refreshCatalogSignals(fakeClient, { apply: true }, {
     fetchImpl: async (url) => {
-      if (String(url).includes("applicationFeed")) return Response.json({ applist: [] });
-      if (String(url).includes("truenas")) return Response.json({});
+      const s = String(url);
+      if (s.includes("applicationFeed")) return Response.json({ applist: [] });
+      if (s.includes("truenas")) return Response.json({});
+      if (s.includes("umbrel-app.yml")) return new Response("id: anything-llm\nversion: \"1.21.0\"\n");
+      if (s.includes("CasaOS-AppStore")) return new Response("services:\n  app:\n    image: acme/sample:v2.0.0\n");
       return Response.json({ apps: {} });
     },
   });
   assert.equal(queriedCandidates, false);
+  assert.equal(parseUmbrelManifestVersion('version: "1.21.0"\n'), "1.21.0");
+  assert.equal(parseCasaOsComposeVersion("services:\n  app:\n    image: acme/app:v2.0.0\n"), "2.0.0");
+  assert.equal(parseCasaOsComposeVersion("services:\n  app:\n    image: acme/app:latest\n"), null);
+
   const byId = Object.fromEntries(writtenRows.map((row) => [row.id, row]));
   assert.equal(byId["app-unverified-only"].catalog_versions, null);
   assert.equal(byId["app-unverified-only"].clear_catalog_versions, true);
   assert.equal(byId["app-casa-verified"].catalog_versions.casaos_apps.version, "2.0.0");
-  assert.equal(byId["app-casa-verified"].catalog_versions.casaos_apps.behind_upstream, false);
+  assert.equal(byId["app-casa-verified"].catalog_versions.casaos_apps.behind_upstream, true);
   assert.deepEqual(Object.keys(byId["app-strip-unverified"].catalog_versions), ["umbrel_apps"]);
-  assert.equal(byId["app-strip-unverified"].clear_catalog_versions, false);
+  assert.equal(byId["app-strip-unverified"].catalog_versions.umbrel_apps.version, "1.21.0");
+  assert.equal(byId["app-strip-unverified"].catalog_versions.umbrel_apps.behind_upstream, false);
 });
 
-test("Fix 3b: refreshCatalogSignals preserves verified TrueNAS catalog version during transient feed outage", async () => {
+test("Fix 3b: refreshCatalogSignals preserves verified TrueNAS and YunoHost entries during partial non-empty feeds", async () => {
   let writtenRows = [];
   const fakeClient = {
     async query(sql, params) {
       if (sql.includes("from pg_attribute")) return { rows: [{ app_columns: true, daily_metrics: true }] };
       if (sql.includes("from public.self_host_apps app")) {
         return {
-          rows: [{
-            id: "app-truenas",
-            slug: "truenas-app",
-            docker_image: null,
-            upstream_release: "v2.0.0",
-            unraid_downloads: null,
-            catalog_versions: { truenas_apps: { version: "2.0.0", updated_at: "2026-12-12", behind_upstream: false } },
-            catalog_sources: [{ source: "truenas_apps", payload: { train: "community", key: "truenas-app" } }],
-            docker_images: [],
-            truenas_scale_urls: ["https://apps.truenas.com/catalog/truenas-app_community/"],
-            yunohost_urls: [],
-          }],
+          rows: [
+            {
+              id: "app-truenas-partial",
+              slug: "truenas-app",
+              docker_image: null,
+              upstream_release: "v2.0.0",
+              unraid_downloads: null,
+              catalog_versions: { truenas_apps: { version: "2.0.0", updated_at: "2026-12-12", behind_upstream: false } },
+              catalog_sources: [{ source: "truenas_apps", payload: { train: "community", key: "truenas-app" } }],
+              docker_images: [],
+              truenas_scale_urls: ["https://apps.truenas.com/catalog/truenas-app_community/"],
+              yunohost_urls: [],
+              umbrel_urls: [],
+              casaos_urls: [],
+            },
+            {
+              id: "app-ynh-partial",
+              slug: "ynh-app",
+              docker_image: null,
+              upstream_release: "v1.5.0",
+              unraid_downloads: null,
+              catalog_versions: { yunohost_apps: { version: "1.5.0", updated_at: "2026-12-12", behind_upstream: false } },
+              catalog_sources: [{ source: "yunohost_apps", payload: { app_id: "ynh-app" } }],
+              docker_images: [],
+              truenas_scale_urls: [],
+              yunohost_urls: ["https://apps.yunohost.org/app/ynh-app"],
+              umbrel_urls: [],
+              casaos_urls: [],
+            },
+          ],
         };
       }
       if (sql.includes("update public.self_host_apps app")) {
@@ -492,12 +525,56 @@ test("Fix 3b: refreshCatalogSignals preserves verified TrueNAS catalog version d
   };
   await refreshCatalogSignals(fakeClient, { apply: true }, {
     fetchImpl: async (url) => {
-      if (String(url).includes("applicationFeed")) return Response.json({ applist: [] });
-      if (String(url).includes("truenas")) return Response.json({});
-      return Response.json({ apps: {} });
+      const s = String(url);
+      if (s.includes("applicationFeed")) return Response.json({ applist: [] });
+      // Non-empty partial feeds containing only an unrelated app
+      if (s.includes("truenas")) return Response.json({ community: { "other-app": { app_version: "1.0.0", last_update: "2026-12-14" } } });
+      return Response.json({ apps: { "other-ynh": { manifest: { version: "1.0.0~ynh1" }, lastUpdate: 1765670400 } } });
     },
   });
-  assert.equal(writtenRows.length, 0, "must not wipe verified TrueNAS version when remote feed returns empty");
+  assert.equal(writtenRows.length, 0, "must preserve verified TrueNAS and YunoHost versions even when remote feeds omit those apps");
+});
+
+test("Fix 3c: backfillHomelabSpecs reads only verified self_host_app_install_options and never queries self_host_app_candidates", async () => {
+  let queriedCandidates = false;
+  let written = [];
+  const fakeClient = {
+    async query(sql, params) {
+      if (sql.includes("self_host_app_candidates")) {
+        queriedCandidates = true;
+        throw new Error("backfillHomelabSpecs must never query self_host_app_candidates");
+      }
+      if (sql.includes("from pg_attribute")) return { rows: [{ available: true }] };
+      if (sql.includes("from public.self_host_apps a")) {
+        return {
+          rows: [{
+            id: "app-1",
+            slug: "sample",
+            summary: "Self-hosted dashboard with OIDC login",
+            compose_url: "https://raw.githubusercontent.com/acme/sample/main/docker-compose.yml",
+            github_topics: ["oidc"],
+            source_topics: [],
+            default_port: null,
+            gpu_support: null,
+            auth_methods: [],
+            compose_urls: [],
+            catalog_sources: [{ source: "casaos_apps", payload: { compose_url: "https://raw.githubusercontent.com/IceWhaleTech/CasaOS-AppStore/main/Apps/Sample/docker-compose.yml" } }],
+          }],
+        };
+      }
+      if (sql.includes("update public.self_host_apps a")) {
+        written = JSON.parse(params[0]);
+      }
+      return { rows: [], rowCount: 1 };
+    },
+  };
+  await backfillHomelabSpecs(fakeClient, { apply: true, "fetch-compose": true }, {
+    fetchImpl: async () => new Response("services:\n  app:\n    image: acme/sample:1.0\n    ports:\n      - '8080:3000'\n"),
+  });
+  assert.equal(queriedCandidates, false);
+  assert.equal(written.length, 1);
+  assert.equal(written[0].default_port, "8080");
+  assert.ok(written[0].auth_methods.includes("oidc"));
 });
 
 test("Fix 4: writeDockerFacts uses a 25-35d baseline window and clears stale 30d gain when absent", async () => {

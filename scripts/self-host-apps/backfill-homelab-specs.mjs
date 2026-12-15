@@ -248,9 +248,13 @@ export async function backfillHomelabSpecs(client, args, { fetchImpl = fetch } =
     const unraidWebUis = [];
     let casaosTargetPort = null;
 
+    const catalogComposeUrls = [];
     for (const entry of sources) {
       const payload = entry?.payload;
       if (!payload || typeof payload !== "object") continue;
+      if (typeof payload.compose_url === "string" && payload.compose_url.trim()) {
+        catalogComposeUrls.push(payload.compose_url.trim());
+      }
       if (entry.source === "unraid_apps") {
         const unraidApp = payload.app ?? payload;
         if (unraidApp?.WebUI) unraidWebUis.push(String(unraidApp.WebUI));
@@ -277,7 +281,11 @@ export async function backfillHomelabSpecs(client, args, { fetchImpl = fetch } =
     if (!gpu) gpu = extractGpuFromTextAndTopics({ topics, texts, extraParams });
     for (const a of extractAuthFromTextAndTopics({ topics, texts })) authSet.add(a);
 
-    const allComposeUrls = [app.compose_url, ...(Array.isArray(app.compose_urls) ? app.compose_urls : [])].filter(Boolean);
+    const allComposeUrls = [...new Set([
+      app.compose_url,
+      ...(Array.isArray(app.compose_urls) ? app.compose_urls : []),
+      ...catalogComposeUrls,
+    ].filter(Boolean))];
     const composeUrl = allComposeUrls.find((u) => !isApplianceCatalogComposeUrl(u)) ?? allComposeUrls[0] ?? null;
     if (fetchCompose && composeUrl && (!port || !gpu || authSet.size === 0)) {
       needComposeFetch.push({ app, port, casaosTargetPort, gpu, authSet, composeUrl });
