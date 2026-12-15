@@ -29,7 +29,7 @@ export function RelatedList({
           <li key={link.href}>
             <Link
               className={cx(
-                "py-2.5 text-[0.9375rem] text-fg transition-colors hover:text-accent-text",
+                "group py-2.5 text-[0.9375rem] text-fg transition-colors hover:text-accent-text",
                 link.icon ? "flex items-center gap-2.5" : "block",
               )}
               href={link.href}

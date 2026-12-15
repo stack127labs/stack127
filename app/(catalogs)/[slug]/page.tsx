@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import {
   Bookmark,
   BookOpen,
@@ -46,6 +47,21 @@ const CATALOG_ICONS: Record<ToolCatalogSlug, SketchIcon> = {
   "publisher-tools": Network,
   "productivity-tools": Keyboard,
 };
+
+const CATALOG_SIDEBAR_ICONS: Record<string, ReactNode> = Object.fromEntries(
+  TOOL_CATALOG_SLUGS.map((slug) => {
+    const Icon = CATALOG_ICONS[slug];
+    return [
+      slug,
+      <Icon
+        aria-hidden
+        className="size-4 shrink-0 text-muted transition-colors group-hover:text-accent-text"
+        key={slug}
+        strokeWidth={1.75}
+      />,
+    ];
+  }),
+);
 
 export async function generateStaticParams() {
   const catalogs = await getPublishedToolCatalogs();
@@ -114,6 +130,7 @@ export default async function ToolCatalogPage({ params }: Props) {
         </div>
         <aside className="lg:sticky lg:top-8 lg:self-start">
           <RelatedPages
+            icons={CATALOG_SIDEBAR_ICONS}
             labels={CATALOG_LABELS}
             slugs={catalog.otherCatalogSlugs}
             title="Other tool catalogs"
