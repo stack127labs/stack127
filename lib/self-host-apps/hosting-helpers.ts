@@ -9,6 +9,13 @@ export type RamCategoryBenchmark = {
   /** Visual 0..100 position along the category RAM distribution. */
   positionPercent: number;
   summary: string;
+  summaryBeforeCategory: string;
+  summaryAfterCategory: string;
+};
+
+export type DockerRegistryInfo = {
+  label: string;
+  description: string;
 };
 
 export type GpuSupportDisplay = {
@@ -42,13 +49,34 @@ const AUTH_METHOD_LABELS: Record<string, string> = {
   none: "None",
 };
 
-const DOCKER_REGISTRY_LABELS: Record<string, string> = {
-  docker_hub: "Docker Hub",
-  ghcr: "GHCR",
-  lscr: "LinuxServer",
-  quay: "Quay",
-  gitlab: "GitLab Registry",
-  codeberg: "Codeberg",
+const DOCKER_REGISTRY_INFO: Record<string, DockerRegistryInfo> = {
+  docker_hub: {
+    label: "Docker Hub",
+    description:
+      "Docker Hub (hub.docker.com): the default public registry for Docker container images.",
+  },
+  ghcr: {
+    label: "GHCR",
+    description: "GitHub Container Registry (ghcr.io): container images hosted on GitHub Packages.",
+  },
+  lscr: {
+    label: "LinuxServer",
+    description:
+      "LinuxServer Container Registry (lscr.io): community-maintained Docker images built by LinuxServer.io.",
+  },
+  quay: {
+    label: "Quay",
+    description: "Quay.io: Red Hat's public container image registry.",
+  },
+  gitlab: {
+    label: "GitLab Registry",
+    description:
+      "GitLab Container Registry: container images hosted alongside the project on GitLab.",
+  },
+  codeberg: {
+    label: "Codeberg",
+    description: "Codeberg Packages: container images hosted on Codeberg.",
+  },
 };
 
 function effectiveRamMb(app: Pick<SelfHostAppRecord, "ramMinMb" | "ramMaxMb">): number | null {
@@ -143,14 +171,19 @@ export function computeRamCategoryBenchmark(
   const lighterThanPct = Math.round((strictlyMore / values.length) * 100);
   const heavierThanPct = Math.round((strictlyLess / values.length) * 100);
 
-  let summary: string;
+  let summaryBeforeCategory: string;
+  let summaryAfterCategory: string;
   if (targetMb < medianMb && lighterThanPct >= 50) {
-    summary = `Lighter than ${lighterThanPct}% in ${categoryName}`;
+    summaryBeforeCategory = `Lighter than ${lighterThanPct}% in `;
+    summaryAfterCategory = "";
   } else if (targetMb > medianMb && heavierThanPct >= 50) {
-    summary = `Heavier than ${heavierThanPct}% in ${categoryName}`;
+    summaryBeforeCategory = `Heavier than ${heavierThanPct}% in `;
+    summaryAfterCategory = "";
   } else {
-    summary = `Near the ${categoryName} median`;
+    summaryBeforeCategory = "Near the ";
+    summaryAfterCategory = " median";
   }
+  const summary = `${summaryBeforeCategory}${categoryName}${summaryAfterCategory}`;
 
   return {
     categoryName,
@@ -159,6 +192,8 @@ export function computeRamCategoryBenchmark(
     medianLabel: `Median ${formatMbShort(medianMb)}`,
     positionPercent,
     summary,
+    summaryBeforeCategory,
+    summaryAfterCategory,
   };
 }
 
@@ -242,10 +277,22 @@ export function formatArchCompatibilityNote(arches: readonly string[]): string |
   return null;
 }
 
-export function formatDockerRegistryLabel(registry: string | null): string | null {
+export function formatDockerRegistryInfo(registry: string | null): DockerRegistryInfo | null {
   if (!registry) return null;
   const key = registry.trim().toLowerCase();
-  return DOCKER_REGISTRY_LABELS[key] ?? null;
+  return DOCKER_REGISTRY_INFO[key] ?? null;
+}
+
+export function formatDockerRegistryLabel(registry: string | null): string | null {
+  return formatDockerRegistryInfo(registry)?.label ?? null;
+}
+
+export function formatDockerPullCommand(image: string): string {
+  const clean = image
+    .trim()
+    .replace(/^docker\s+pull\s+/i, "")
+    .trim();
+  return `docker pull ${clean}`;
 }
 
 export function formatSurfacesList(surfaces: readonly string[]): string | null {

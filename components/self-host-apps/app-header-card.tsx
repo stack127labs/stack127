@@ -3,9 +3,9 @@ import { ArrowUpRight, BookOpen, Code2, Globe } from "@/components/icons";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/content";
-import { Breadcrumbs, type Crumb } from "@/components/ui/page-parts";
+import { Breadcrumbs, type Crumb, PageMeta } from "@/components/ui/page-parts";
 import { StatusDot } from "@/components/ui/results";
-import { resolveExactReleaseUrl } from "@/lib/self-host-apps/activity-helpers";
+import { formatUtcMediumDate, resolveExactReleaseUrl } from "@/lib/self-host-apps/activity-helpers";
 import type { SelfHostAppDetail } from "@/lib/self-host-apps/detail";
 import {
   formatDevelopmentSummary,
@@ -105,6 +105,7 @@ export function SelfHostAppHeaderCard({ app }: { app: SelfHostAppDetail }) {
     : null;
   const repoYear = app.repoCreatedAt ? new Date(app.repoCreatedAt).getUTCFullYear() : null;
   const docsLink = app.docsUrl ?? app.installDocsUrl;
+  const dataUpdatedLabel = formatUtcMediumDate(app.updatedAt);
 
   const kpiStrip = (
     <dl className="grid w-[min(28rem,calc(100vw-2*var(--gutter)))] grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line">
@@ -258,6 +259,17 @@ export function SelfHostAppHeaderCard({ app }: { app: SelfHostAppDetail }) {
                 </Button>
               ) : null}
             </div>
+
+            {dataUpdatedLabel && app.updatedAt ? (
+              <PageMeta
+                items={[
+                  <span key="data-updated">
+                    App data updated{" "}
+                    <time dateTime={app.updatedAt.slice(0, 10)}>{dataUpdatedLabel}</time>
+                  </span>,
+                ]}
+              />
+            ) : null}
           </div>
         }
         description={app.summary || undefined}

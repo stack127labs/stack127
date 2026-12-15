@@ -8,6 +8,7 @@ import {
   type SelfHostCatalogVersion,
 } from "@/lib/self-host-apps/activity-helpers";
 import type { SelfHostInstallOption } from "@/lib/self-host-apps/detail";
+import { formatDockerPullCommand } from "@/lib/self-host-apps/hosting-helpers";
 
 const METHOD_TO_CATALOG_SOURCE: Readonly<Record<string, string>> = {
   truenas_scale: "truenas_apps",
@@ -18,7 +19,7 @@ const METHOD_TO_CATALOG_SOURCE: Readonly<Record<string, string>> = {
 
 function DockerPullCopy({ image }: { image: string }) {
   const [copied, setCopied] = useState(false);
-  const command = `docker pull ${image}`;
+  const command = formatDockerPullCommand(image);
 
   useEffect(() => {
     if (!copied) return;
@@ -42,7 +43,7 @@ function DockerPullCopy({ image }: { image: string }) {
       </h3>
       <div className="flex items-center gap-1.5 rounded-md border border-line bg-surface p-1.5 pl-2.5">
         <code className="min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-nowrap text-fg">
-          {image}
+          {command}
         </code>
         <button
           aria-label={`Copy ${command}`}

@@ -14,6 +14,7 @@ import {
   formatShortUtcDate,
   formatSignedCompactDelta,
   formatTrendTickValue,
+  formatUtcMediumDate,
   parseCatalogVersions,
   parseCommitActivity,
   parseFundingLinks,
@@ -26,6 +27,8 @@ import {
   computeRamCategoryBenchmark,
   formatArchCompatibilityNote,
   formatAuthMethods,
+  formatDockerPullCommand,
+  formatDockerRegistryInfo,
   formatDockerRegistryLabel,
   formatGpuSupport,
   formatImageSizeMb,
@@ -820,6 +823,8 @@ test("hosting helpers compute category RAM benchmark, storage ranges, and catalo
   const light = computeRamCategoryBenchmark(peers[0], peers, "Photos & galleries");
   assert.ok(light);
   assert.match(light.summary, /^Lighter than \d+% in Photos & galleries$/);
+  assert.equal(light.summaryBeforeCategory, "Lighter than 80% in ");
+  assert.equal(light.summaryAfterCategory, "");
   assert.ok(light.positionPercent <= 20);
 
   assert.equal(
@@ -863,6 +868,11 @@ test("hosting helpers compute category RAM benchmark, storage ranges, and catalo
   assert.equal(formatDockerRegistryLabel("ghcr"), "GHCR");
   assert.equal(formatDockerRegistryLabel("docker_hub"), "Docker Hub");
   assert.equal(formatDockerRegistryLabel("other"), null);
+  assert.match(formatDockerRegistryInfo("ghcr")?.description ?? "", /GitHub Container Registry/i);
+  assert.equal(formatDockerPullCommand("mintplexlabs/anythingllm"), "docker pull mintplexlabs/anythingllm");
+  assert.equal(formatDockerPullCommand("docker pull mintplexlabs/anythingllm"), "docker pull mintplexlabs/anythingllm");
+  assert.equal(formatUtcMediumDate("2026-12-15T10:00:00Z"), "Dec 15, 2026");
+  assert.equal(formatUtcMediumDate(null), null);
 
   assert.equal(formatSurfacesList(["web", "ios", "android", "desktop"]), "Web · iOS · Android · Desktop");
 });

@@ -475,11 +475,18 @@ export async function getSelfHostAppDetail(slug: string): Promise<SelfHostAppDet
         coalesce(gp.topics, app.source_topics, app.github_topics) as topics,
         coalesce(cat_set.categories, '[]'::jsonb) as categories,
         app.github_project_id::text as github_project_id,
-        greatest(
-          coalesce(app.updated_at, '1970-01-01'::timestamptz),
-          coalesce(gp.row_updated_at, '1970-01-01'::timestamptz),
-          coalesce(re.updated_at, '1970-01-01'::timestamptz),
-          coalesce(io.updated_at, '1970-01-01'::timestamptz)
+        nullif(
+          greatest(
+            coalesce(app.updated_at, '1970-01-01'::timestamptz),
+            coalesce(app.data_checked_at, '1970-01-01'::timestamptz),
+            coalesce(app.docker_checked_at, '1970-01-01'::timestamptz),
+            coalesce(app.source_checked_at, '1970-01-01'::timestamptz),
+            coalesce(gp.checked_at, '1970-01-01'::timestamptz),
+            coalesce(gp.row_updated_at, '1970-01-01'::timestamptz),
+            coalesce(re.updated_at, '1970-01-01'::timestamptz),
+            coalesce(io.updated_at, '1970-01-01'::timestamptz)
+          ),
+          '1970-01-01'::timestamptz
         ) as latest_updated_at
       from public.self_host_apps app
       left join public.github_projects gp on gp.id = app.github_project_id

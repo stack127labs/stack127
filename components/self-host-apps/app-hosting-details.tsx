@@ -24,7 +24,7 @@ import type { SelfHostAppDetail } from "@/lib/self-host-apps/detail";
 import {
   formatArchCompatibilityNote,
   formatAuthMethods,
-  formatDockerRegistryLabel,
+  formatDockerRegistryInfo,
   formatDockerSummary,
   formatGpuSupport,
   formatImageSizeMb,
@@ -82,8 +82,14 @@ export function SelfHostHostingDetails({ app }: { app: SelfHostAppDetail }) {
 
   const archNote = formatArchCompatibilityNote(app.dockerArches);
   const imageSizeText = formatImageSizeMb(app.dockerImageSizeMb);
-  const registryLabel = formatDockerRegistryLabel(app.dockerRegistry);
+  const registryInfo = formatDockerRegistryInfo(app.dockerRegistry);
   const hasContainerStrip = app.dockerArches.length > 0 || imageSizeText !== null;
+  const primaryCategory = app.categories[0] ?? null;
+  const primaryCategoryHref = primaryCategory
+    ? app.publishedCategorySlugs.includes(primaryCategory.slug)
+      ? `/self-host-apps/categories/${primaryCategory.slug}`
+      : `/self-host-apps?category=${encodeURIComponent(primaryCategory.slug)}`
+    : null;
 
   const specRows: SpecRow[] = [
     ...(dbText && dbText !== "Not listed" && dbText !== "Unknown"
@@ -258,7 +264,21 @@ export function SelfHostHostingDetails({ app }: { app: SelfHostAppDetail }) {
                     {app.ramCategoryBenchmark ? (
                       <div className="pt-0.5">
                         <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs">
-                          <span className="text-fg">{app.ramCategoryBenchmark.summary}</span>
+                          <span className="text-fg">
+                            {app.ramCategoryBenchmark.summaryBeforeCategory}
+                            {primaryCategoryHref ? (
+                              <Link
+                                className="underline decoration-line-strong underline-offset-2 transition-colors hover:text-accent-text hover:decoration-current"
+                                href={primaryCategoryHref}
+                                prefetch={false}
+                              >
+                                {app.ramCategoryBenchmark.categoryName}
+                              </Link>
+                            ) : (
+                              app.ramCategoryBenchmark.categoryName
+                            )}
+                            {app.ramCategoryBenchmark.summaryAfterCategory}
+                          </span>
                           <span className="tabular shrink-0 font-mono text-faint">
                             {app.ramCategoryBenchmark.medianLabel}
                           </span>
@@ -416,18 +436,42 @@ export function SelfHostHostingDetails({ app }: { app: SelfHostAppDetail }) {
               ) : null}
             </div>
 
-            {archNote || imageSizeText ? (
+            {archNote || imageSizeText || registryInfo ? (
               <div className="inline-flex flex-wrap items-center gap-3 text-[0.8125rem] text-muted">
                 {archNote ? <span>{archNote}</span> : null}
-                {archNote && imageSizeText ? (
+                {archNote && (imageSizeText || registryInfo) ? (
                   <span aria-hidden className="text-line-strong">
                     |
                   </span>
                 ) : null}
-                {imageSizeText ? (
-                  <span className="tabular font-mono">
-                    <strong className="font-semibold text-fg">{imageSizeText}</strong>
-                    {registryLabel ? <> · {registryLabel}</> : null}
+                {imageSizeText || registryInfo ? (
+                  <span className="tabular inline-flex items-center gap-1.5 font-mono">
+                    {imageSizeText ? (
+                      <strong className="font-semibold text-fg">{imageSizeText}</strong>
+                    ) : null}
+                    {imageSizeText && registryInfo ? <span aria-hidden>·</span> : null}
+                    {registryInfo ? (
+                      <span className="inline-flex items-center gap-1">
+                        <span>{registryInfo.label}</span>
+                        <span className="group/tip relative inline-flex items-center">
+                          <button
+                            aria-describedby="docker-registry-tooltip"
+                            aria-label={`What is ${registryInfo.label}?`}
+                            className="inline-flex size-4 cursor-help items-center justify-center rounded-full text-faint transition-colors hover:text-fg focus-visible:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+                            type="button"
+                          >
+                            <Info aria-hidden className="size-3.5" />
+                          </button>
+                          <span
+                            className="pointer-events-none absolute right-0 bottom-full z-20 mb-2 w-64 rounded-md border border-line-strong bg-surface px-3 py-2 text-left font-sans text-xs leading-relaxed font-normal text-fg opacity-0 shadow-lg transition-opacity group-focus-within/tip:pointer-events-auto group-focus-within/tip:opacity-100 group-hover/tip:pointer-events-auto group-hover/tip:opacity-100"
+                            id="docker-registry-tooltip"
+                            role="tooltip"
+                          >
+                            {registryInfo.description}
+                          </span>
+                        </span>
+                      </span>
+                    ) : null}
                   </span>
                 ) : null}
               </div>
