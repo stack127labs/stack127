@@ -69,7 +69,14 @@ test("refresh-github normalizes recent_releases and funding_links and writes ext
   const client = {
     async query(sql, values) {
       if (sql.includes("from pg_attribute")) {
-        return { rows: [{ available: true, extended_telemetry: true, star_history_extra: true }] };
+        return {
+          rows: [{
+            available: true,
+            extended_telemetry: true,
+            star_history_extra: true,
+            star_history_issues_prs: true,
+          }],
+        };
       }
       if (sql.includes("to_regclass('public.github_project_star_history')")) {
         return { rows: [{ available: true }] };
@@ -86,6 +93,7 @@ test("refresh-github normalizes recent_releases and funding_links and writes ext
   assert.equal(report.refreshed, 1);
   assert.equal(report.extendedTelemetryAvailable, true);
   assert.equal(report.starHistoryExtraAvailable, true);
+  assert.equal(report.starHistoryIssuesPrsAvailable, true);
 
   const projectWrite = writes.find((w) => w.sql.includes("insert into public.github_projects"));
   assert.ok(projectWrite.sql.includes("recent_releases"));
@@ -94,6 +102,66 @@ test("refresh-github normalizes recent_releases and funding_links and writes ext
   assert.ok(projectWrite.values.includes(85));
 
   const historyWrite = writes.find((w) => w.sql.includes("insert into public.github_project_star_history"));
+  assert.ok(historyWrite.sql.includes("closed_issues, merged_prs"));
+  assert.ok(historyWrite.sql.includes("hist.closed_issues is distinct from excluded.closed_issues"));
+  assert.ok(historyWrite.sql.includes("hist.merged_prs is distinct from excluded.merged_prs"));
+  assert.deepEqual(historyWrite.values.slice(2, 8), [500, 40, 12, 15, 120, 85]);
+});
+
+test("refresh-github falls back cleanly when star_history closed_issues/merged_prs migration is pending", async (t) => {
+  const prev = process.env.GITHUB_TOKEN;
+  process.env.GITHUB_TOKEN = "test-token";
+  t.after(() => {
+    if (prev === undefined) delete process.env.GITHUB_TOKEN;
+    else process.env.GITHUB_TOKEN = prev;
+  });
+
+  t.mock.method(globalThis, "fetch", async () => Response.json({
+    data: {
+      repo0: {
+        nameWithOwner: "acme/app",
+        stargazerCount: 500,
+        forkCount: 40,
+        watchers: { totalCount: 15 },
+        issues: { totalCount: 12 },
+        issuesClosed: { totalCount: 120 },
+        prsMerged: { totalCount: 85 },
+      },
+    },
+  }));
+
+  const writes = [];
+  const client = {
+    async query(sql, values) {
+      if (sql.includes("from pg_attribute")) {
+        return {
+          rows: [{
+            available: true,
+            extended_telemetry: true,
+            star_history_extra: true,
+            star_history_issues_prs: false,
+          }],
+        };
+      }
+      if (sql.includes("to_regclass('public.github_project_star_history')")) {
+        return { rows: [{ available: true }] };
+      }
+      if (sql.includes("with memberships as")) {
+        return { rows: [{ slug: "acme", source_code_url: "https://github.com/acme/app" }] };
+      }
+      writes.push({ sql, values });
+      return { rows: [{ id: "proj-1" }], rowCount: 1 };
+    },
+  };
+
+  const report = await refreshGithub(client, {});
+  assert.equal(report.refreshed, 1);
+  assert.equal(report.starHistoryExtraAvailable, true);
+  assert.equal(report.starHistoryIssuesPrsAvailable, false);
+
+  const historyWrite = writes.find((w) => w.sql.includes("insert into public.github_project_star_history"));
+  assert.ok(!historyWrite.sql.includes("closed_issues"));
+  assert.ok(!historyWrite.sql.includes("merged_prs"));
   assert.deepEqual(historyWrite.values.slice(2, 6), [500, 40, 12, 15]);
 });
 
