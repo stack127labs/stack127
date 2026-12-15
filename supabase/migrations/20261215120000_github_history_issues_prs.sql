@@ -26,20 +26,6 @@ do $$ begin
   end if;
 end $$;
 
--- Seed same-day baseline counts where checked_at matches recorded_on.
-update public.github_project_star_history h
-set
-  closed_issues = coalesce(h.closed_issues, gp.closed_issues_count),
-  merged_prs = coalesce(h.merged_prs, gp.merged_prs_count)
-from public.github_projects gp
-where gp.id = h.github_project_id
-  and gp.checked_at is not null
-  and (gp.checked_at at time zone 'UTC')::date = h.recorded_on
-  and (
-    (h.closed_issues is null and gp.closed_issues_count is not null)
-    or (h.merged_prs is null and gp.merged_prs_count is not null)
-  );
-
 commit;
 
 begin;
