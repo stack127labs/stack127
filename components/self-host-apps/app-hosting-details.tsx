@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
+import { Button as AriaButton, Tooltip, TooltipTrigger } from "react-aria-components";
 import {
   Box,
   Cpu,
@@ -453,23 +454,21 @@ export function SelfHostHostingDetails({ app }: { app: SelfHostAppDetail }) {
                     {registryInfo ? (
                       <span className="inline-flex items-center gap-1">
                         <span>{registryInfo.label}</span>
-                        <span className="group/tip relative inline-flex items-center">
-                          <button
-                            aria-describedby="docker-registry-tooltip"
+                        <TooltipTrigger closeDelay={150} delay={150}>
+                          <AriaButton
                             aria-label={`What is ${registryInfo.label}?`}
-                            className="inline-flex size-4 cursor-help items-center justify-center rounded-full text-faint transition-colors hover:text-fg focus-visible:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
-                            type="button"
+                            className="inline-flex size-4 cursor-help items-center justify-center rounded-full text-faint outline-none transition-colors hover:text-fg data-focus-visible:text-fg data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent-text"
                           >
                             <Info aria-hidden className="size-3.5" />
-                          </button>
-                          <span
-                            className="pointer-events-none absolute right-0 bottom-full z-20 mb-2 w-64 rounded-md border border-line-strong bg-surface px-3 py-2 text-left font-sans text-xs leading-relaxed font-normal text-fg opacity-0 shadow-lg transition-opacity group-focus-within/tip:pointer-events-auto group-focus-within/tip:opacity-100 group-hover/tip:pointer-events-auto group-hover/tip:opacity-100"
-                            id="docker-registry-tooltip"
-                            role="tooltip"
+                          </AriaButton>
+                          <Tooltip
+                            className="z-30 max-w-64 rounded-md border border-line-strong bg-surface px-3 py-2 text-left font-sans text-xs leading-relaxed font-normal text-fg shadow-lg outline-none"
+                            offset={6}
+                            placement="top end"
                           >
                             {registryInfo.description}
-                          </span>
-                        </span>
+                          </Tooltip>
+                        </TooltipTrigger>
                       </span>
                     ) : null}
                   </span>
