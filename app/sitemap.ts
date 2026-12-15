@@ -3,6 +3,8 @@ import { listAdNetworks } from "@/lib/ad-networks/networks";
 import { publishedNichePages } from "@/lib/ad-networks/niche-pages";
 import { loadReportMetadata } from "@/lib/ad-networks/shared";
 import { SELF_HOSTING_REGISTRY_SLUGS } from "@/lib/courses/self-hosting";
+import { getLaunchDirectoryCatalog } from "@/lib/launch-directories/data";
+import { ALL_LAUNCH_GROUPS } from "@/lib/launch-directories/groups";
 import { allNav, sitePages } from "@/lib/navigation";
 import { getSitemapPages, pathFromSlug } from "@/lib/pages/registry";
 import { getPublishedSelfHostCategories } from "@/lib/self-host-apps/data";
@@ -108,12 +110,23 @@ async function movedSlugs() {
     "self-host-apps",
     ...selfHostCategories.map((cat) => `self-host-apps/categories/${cat.slug}`),
     "software-licenses-for-self-hosting",
+    "launch-directories",
+    "launch-directories/launch-list",
+    "launch-directories/compare",
+    ...ALL_LAUNCH_GROUPS.map((group) => group.href.slice(1)),
   ];
 }
 
 /** A data page's last change: its registry date, or its data's last check when newer. Network
  * pages use their own network's check; the rest of the ad-network section uses the whole market's. */
 async function lastChange(slug: string, stored: string) {
+  if (slug === "launch-directories" || slug.startsWith("launch-directories/")) {
+    const catalog = await getLaunchDirectoryCatalog();
+    return [stored, catalog.updatedAt]
+      .filter((date): date is string => !!date)
+      .sort()
+      .at(-1);
+  }
   if (
     slug !== "ad-networks" &&
     !slug.startsWith("ad-networks/") &&

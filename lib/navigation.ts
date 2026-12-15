@@ -15,6 +15,7 @@ import {
   HardDrive,
   House,
   Info,
+  Megaphone,
   Network,
   Server,
   type SketchIcon,
@@ -177,6 +178,11 @@ export const mainNav: NavItem[] = [
     label: "Self-hosting",
     icon: GraduationCap,
     also: ["/self-host-apps", "/apps", "/software-licenses-for-self-hosting"],
+  },
+  {
+    href: "/launch-directories",
+    label: "Launch directories",
+    icon: Megaphone,
   },
   { href: "/labs", label: "Labs", icon: FlaskConical },
 ];

@@ -26,7 +26,8 @@ export const searchIndex: SearchEntry[] = [
         item.href !== "/raid-calculator" &&
         item.href !== "/mrr-calculator" &&
         item.href !== "/kdp-royalty-calculator" &&
-        item.href !== "/self-hosting-for-beginners",
+        item.href !== "/self-hosting-for-beginners" &&
+        item.href !== "/launch-directories",
     )
     .map((item) => ({ title: item.label, href: item.href, kind: "Section" })),
   {
