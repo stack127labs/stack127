@@ -98,14 +98,16 @@ export function PageWithAside({ aside, children }: { aside: ReactNode; children:
 export function PageWithNav({
   header,
   nav,
+  width = "default",
   children,
 }: {
   header?: ReactNode;
   nav: ReactNode;
+  width?: "default" | "full";
   children: ReactNode;
 }) {
   return (
-    <div className={`${frame} max-w-content`}>
+    <div className={`${frame} ${widths[width]}`} data-width={width}>
       {header}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12">
         <nav aria-label="Section" className="lg:sticky lg:top-8 lg:self-start">

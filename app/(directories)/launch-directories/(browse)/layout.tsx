@@ -8,5 +8,9 @@ export default async function LaunchDirectoriesBrowseLayout({ children }: { chil
   const directories = await getPublishedLaunchDirectories();
   const sidebar = buildLaunchSidebarData(directories);
 
-  return <PageWithNav nav={<LaunchSidebar sidebar={sidebar} />}>{children}</PageWithNav>;
+  return (
+    <PageWithNav nav={<LaunchSidebar sidebar={sidebar} />} width="full">
+      {children}
+    </PageWithNav>
+  );
 }
