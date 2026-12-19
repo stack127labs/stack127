@@ -27,6 +27,10 @@ export type LaunchDirectoryRecord = {
   summary: string;
   bestFor: string;
   costKind: LaunchCostKind;
+  eligibility: string | null;
+  costLabel: string;
+  billing: string | null;
+  tierCount: number;
   costTag: string | null;
   lowestPaidPriceUsd: number | null;
   linkTypeKind: LaunchLinkType;
@@ -59,22 +63,21 @@ export type LaunchDirectoryFilterState = {
   page: number;
 };
 
-export type LaunchGroupKind = "collection" | "category";
-
 export type LaunchDirectoryGroup = {
   slug: string;
-  kind: LaunchGroupKind;
   label: string;
   href: string;
   /** Short search/SEO title fragment (count and year are added by copy.ts). */
   seoLabel: string;
   /** Highlighted phrase inside the H1 <mark>. */
   markPhrase: string;
+  /** Noun suffix placed after the highlighted phrase in the H1. */
+  h1Suffix: "launch directories" | "directories";
   /** Short one-line header description and meta summary. */
   description: string;
   /** Additional keywords for site search. */
   keywords: string;
-  /** Predicate deciding membership. Directories may match multiple collections and categories. */
+  /** Predicate deciding membership. Directories may match multiple categories. */
   matches: (directory: LaunchDirectoryRecord) => boolean;
 };
 
@@ -87,6 +90,5 @@ export type LaunchSidebarGroupItem = {
 
 export type LaunchSidebarData = {
   totalCount: number;
-  collections: LaunchSidebarGroupItem[];
   categories: LaunchSidebarGroupItem[];
 };

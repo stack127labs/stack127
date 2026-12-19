@@ -12,40 +12,32 @@ import {
   useState,
 } from "react";
 import { AhrefsCredit } from "@/components/ad-networks/ahrefs-credit";
-import { DrValue } from "@/components/ad-networks/sites-table";
-import { Check, Plus, X } from "@/components/icons";
+import { X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup, Switch } from "@/components/ui/choices";
-import { type Column, DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
 import { Select } from "@/components/ui/select";
-import { cx } from "@/components/ui/styles";
 import { TextField } from "@/components/ui/text-field";
 import {
   buildLaunchFilterQuery,
   countActiveLaunchFilters,
   DEFAULT_LAUNCH_FILTER_STATE,
   filterAndSortLaunchDirectories,
-  formatLaunchCost,
-  formatLaunchLink,
-  formatLaunchTraffic,
   LAUNCH_DR_STEPS,
   LAUNCH_PAGE_SIZE,
-  launchTrafficSteps,
   parseLaunchFilterParams,
 } from "@/lib/launch-directories/format";
-import { useLaunchList } from "@/lib/launch-directories/launch-list-store";
 import type {
   LaunchCostFilter,
   LaunchDirectoryFilterState,
   LaunchDirectoryRecord,
   LaunchDirectorySort,
   LaunchLinkType,
-  LaunchTrafficBucket,
   LaunchTrafficFilter,
 } from "@/lib/launch-directories/types";
+import { LaunchTable } from "./launch-table";
 
 const numberFormat = new Intl.NumberFormat("en-US");
 
@@ -97,28 +89,6 @@ function sameDrawerFilters(a: LaunchDirectoryFilterState, b: LaunchDirectoryFilt
   );
 }
 
-/** Five rising bars + traffic label, matching the ad networks SitesTable meter. */
-function LaunchTrafficMeter({ bucket }: { bucket: LaunchTrafficBucket | null }) {
-  const step = launchTrafficSteps(bucket);
-  const label = formatLaunchTraffic(bucket);
-  if (!step || !label) return <span className="whitespace-nowrap text-faint">Not listed</span>;
-  return (
-    <span className="inline-flex items-center gap-2 whitespace-nowrap">
-      <span
-        aria-hidden
-        className="inline-block h-3.5 w-6"
-        style={{
-          background: `linear-gradient(to right, var(--accent-text) ${step * 20}%, var(--surface-2) 0)`,
-          clipPath: "polygon(0 70%, 100% 0, 100% 100%, 0 100%)",
-          maskImage:
-            "repeating-linear-gradient(to right, var(--text) 0 3.8px, transparent 0 4.8px)",
-        }}
-      />
-      {label}
-    </span>
-  );
-}
-
 type ActiveChip = {
   id: string;
   label: string;
@@ -161,9 +131,6 @@ export function LaunchDirectoryBrowser({
   const searchInputId = useId();
   const topRef = useRef<HTMLDivElement>(null);
   const lastSyncedQueryRef = useRef<string>("");
-
-  const { saved, toggleSaved } = useLaunchList();
-  const savedSet = useMemo(() => new Set(saved), [saved]);
 
   const handleExternalSearchChange = useCallback((serialized: string) => {
     if (serialized === lastSyncedQueryRef.current) return;
@@ -285,97 +252,6 @@ export function LaunchDirectoryBrowser({
     }
     return chips;
   }, [state, update]);
-
-  const columns = useMemo<Column<LaunchDirectoryRecord>[]>(
-    () => [
-      {
-        key: "name",
-        label: "Name",
-        render: (row) => (
-          <a
-            className="font-medium text-fg hover:underline hover:underline-offset-3"
-            href={row.websiteUrl}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            {row.name}
-          </a>
-        ),
-      },
-      {
-        key: "cost",
-        label: "Cost",
-        render: (row) => {
-          const text = formatLaunchCost(row);
-          return text ? (
-            <span className="whitespace-nowrap">{text}</span>
-          ) : (
-            <span className="whitespace-nowrap text-faint">Not stated</span>
-          );
-        },
-      },
-      {
-        key: "link",
-        label: "Link",
-        hideBelow: "sm",
-        render: (row) => {
-          const text = formatLaunchLink(row);
-          return text ? (
-            <span className="whitespace-nowrap">{text}</span>
-          ) : (
-            <span className="whitespace-nowrap text-faint">Unknown</span>
-          );
-        },
-      },
-      {
-        key: "domainRating",
-        label: "DR",
-        type: "number",
-        render: (row) => <DrValue rating={row.domainRating} />,
-      },
-      {
-        key: "traffic",
-        label: "Traffic",
-        hideBelow: "md",
-        render: (row) => <LaunchTrafficMeter bucket={row.trafficBucket} />,
-      },
-      {
-        key: "list",
-        label: "List",
-        type: "number",
-        render: (row) => {
-          const added = savedSet.has(row.slug);
-          return (
-            <Button
-              aria-label={
-                added
-                  ? `Remove ${row.name} from My Launch List`
-                  : `Add ${row.name} to My Launch List`
-              }
-              aria-pressed={added}
-              className={cx(
-                "h-7 px-2.5 text-xs",
-                added && "border-line bg-surface-2 text-fg [&_svg]:text-accent-text",
-              )}
-              icon={
-                added ? (
-                  <Check aria-hidden className="size-3.5" />
-                ) : (
-                  <Plus aria-hidden className="size-3.5" />
-                )
-              }
-              onClick={() => toggleSaved(row.slug)}
-              size="sm"
-              variant="secondary"
-            >
-              {added ? "Added" : "Add"}
-            </Button>
-          );
-        },
-      },
-    ],
-    [savedSet, toggleSaved],
-  );
 
   const pageHref = (page: number) => {
     const query = buildLaunchFilterQuery(state, page);
@@ -528,7 +404,7 @@ export function LaunchDirectoryBrowser({
 
       {pageRows.length > 0 ? (
         <>
-          <DataTable columns={columns} label={label} rowKey="slug" rows={pageRows} />
+          <LaunchTable label={label} rows={pageRows} />
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <AhrefsCredit />
             <div className="max-sm:w-full" onClickCapture={onPagerClick}>

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { comparisonPicks, comparisonRows } from "../../lib/launch-directories/compare.ts";
 import {
   buildLaunchFilterQuery,
   countActiveLaunchFilters,
@@ -14,6 +15,7 @@ import {
   formatLaunchTraffic,
   formatPlainLaunchList,
   launchApplyUrl,
+  launchTablePrice,
   normalizeSafeHttpUrl,
   parseLaunchFilterParams,
 } from "../../lib/launch-directories/format.ts";
@@ -22,10 +24,17 @@ import {
   buildLaunchSidebarData,
   filterDirectoriesForGroup,
   findLaunchCategory,
-  findLaunchCollection,
+  formatLaunchGroupCopy,
   LAUNCH_CATEGORIES,
-  LAUNCH_COLLECTIONS,
+  LEGACY_LAUNCH_COLLECTION_REDIRECTS,
 } from "../../lib/launch-directories/groups.ts";
+import { recommendDirectories } from "../../lib/launch-directories/shortlist.ts";
+import { buildLaunchGroupManifest } from "../../scripts/launch-directories/prepare-group-manifest.mjs";
+import {
+  isPreservedLaunchSubpageSlug,
+  syncLaunchPages,
+} from "../../scripts/launch-directories/sync-pages.mjs";
+import { inspectPublishedHtml } from "../../scripts/stack127/publishing/verify.mjs";
 
 const SAMPLE = [
   {
@@ -126,22 +135,29 @@ const SAMPLE = [
   },
 ];
 
-describe("launch directories groups (collections and categories)", () => {
-  it("keeps collection and category slugs unique with clean routes", () => {
-    const collectionSlugs = new Set(LAUNCH_COLLECTIONS.map((g) => g.slug));
+describe("launch directories categories", () => {
+  it("keeps all 12 category slugs unique under /launch-directories/categories and provides legacy redirects", () => {
     const categorySlugs = new Set(LAUNCH_CATEGORIES.map((g) => g.slug));
-    assert.equal(collectionSlugs.size, LAUNCH_COLLECTIONS.length);
     assert.equal(categorySlugs.size, LAUNCH_CATEGORIES.length);
+    assert.equal(LAUNCH_CATEGORIES.length, 12);
+    assert.equal(ALL_LAUNCH_GROUPS.length, LAUNCH_CATEGORIES.length);
     for (const group of ALL_LAUNCH_GROUPS) {
-      assert.ok(group.href.startsWith(`/launch-directories/${group.kind === "collection" ? "collections" : "categories"}/`));
+      assert.equal(group.href, `/launch-directories/categories/${group.slug}`);
+    }
+    assert.equal(LEGACY_LAUNCH_COLLECTION_REDIRECTS.length, 5);
+    for (const redirect of LEGACY_LAUNCH_COLLECTION_REDIRECTS) {
+      assert.ok(redirect.source.startsWith("/launch-directories/collections/"));
+      assert.ok(redirect.destination.startsWith("/launch-directories/categories/"));
+      const slug = redirect.destination.slice("/launch-directories/categories/".length);
+      assert.ok(findLaunchCategory(slug), `Redirect destination missing category: ${slug}`);
     }
   });
 
-  it("supports multi-membership across collections and categories", () => {
-    const freeDofollow = findLaunchCollection("free-dofollow");
-    const highDr = findLaunchCollection("high-dr");
-    const fastReview = findLaunchCollection("fast-review");
-    const beforeLaunch = findLaunchCollection("before-you-launch");
+  it("supports multi-membership across trait and topic categories", () => {
+    const freeDofollow = findLaunchCategory("free-dofollow");
+    const highDr = findLaunchCategory("high-dr");
+    const fastReview = findLaunchCategory("fast-review");
+    const beforeLaunch = findLaunchCategory("before-you-launch");
     const launchBoards = findLaunchCategory("launch-boards");
     const startupSoftware = findLaunchCategory("startup-software");
 
@@ -171,9 +187,87 @@ describe("launch directories groups (collections and categories)", () => {
   it("computes accurate sidebar counts", () => {
     const sidebar = buildLaunchSidebarData(SAMPLE);
     assert.equal(sidebar.totalCount, 4);
-    assert.equal(sidebar.collections.find((c) => c.slug === "free-dofollow")?.count, 1);
-    assert.equal(sidebar.collections.find((c) => c.slug === "free-to-list")?.count, 2);
+    assert.equal(sidebar.categories.length, 12);
+    assert.equal(sidebar.categories.find((c) => c.slug === "free-dofollow")?.count, 1);
+    assert.equal(sidebar.categories.find((c) => c.slug === "free-to-list")?.count, 2);
     assert.equal(sidebar.categories.find((c) => c.slug === "ai-tools")?.count, 1);
+  });
+
+  it("aligns group publisher manifest copy with rendered HTML verification", () => {
+    const year = 2026;
+    const manifest = buildLaunchGroupManifest(SAMPLE, year);
+    assert.equal(manifest.pages.length, 12);
+
+    const freeDofollowPage = manifest.pages.find(
+      (page) => page.slug === "launch-directories/categories/free-dofollow",
+    );
+    const freeDofollowGroup = findLaunchCategory("free-dofollow");
+    assert.ok(freeDofollowPage && freeDofollowGroup);
+
+    const rendered = formatLaunchGroupCopy(freeDofollowGroup, 1, year);
+    const revision = "2026-12-19T00:00:00.000Z";
+    const escapeHtml = (value) =>
+      value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+    const html = `<!doctype html><html><head>
+      <title>${escapeHtml(rendered.title)}</title>
+      <meta name="description" content="${escapeHtml(rendered.description)}" />
+      <meta name="stack127-content-revision" content="${revision}" />
+      <link rel="canonical" href="https://stack127.com/${freeDofollowPage.slug}" />
+    </head><body><h1>${rendered.h1}</h1></body></html>`;
+
+    inspectPublishedHtml(html, freeDofollowPage, revision, "https://stack127.com");
+  });
+
+  it("preserves published category and launch-list pages during syncLaunchPages", async () => {
+    assert.equal(isPreservedLaunchSubpageSlug("launch-directories/categories/free-dofollow"), true);
+    assert.equal(isPreservedLaunchSubpageSlug("launch-directories/launch-list"), true);
+    assert.equal(isPreservedLaunchSubpageSlug("launch-directories/old-retired-site"), false);
+
+    const retiredParamCalls = [];
+    const existingRows = [
+      { id: 1, slug: "launch-directories/compare", page_family: "directory", is_published: true, has_directory: true },
+      { id: 2, slug: "launch-directories/launch-list", page_family: "directory", is_published: true, has_directory: true },
+      { id: 3, slug: "launch-directories/old-retired-site", page_family: "directory", is_published: true, has_directory: true },
+      ...LAUNCH_CATEGORIES.map((group, idx) => ({
+        id: 100 + idx,
+        slug: group.href.slice(1),
+        page_family: "directory",
+        is_published: true,
+        has_directory: true,
+      })),
+    ];
+
+    const fakeClient = {
+      async query(sql, params) {
+        if (sql.includes("where slug='launch-directories'")) {
+          return { rows: [{ page_family: "directory", is_published: true }] };
+        }
+        if (sql.includes("from public.launch_directories")) {
+          return { rows: [] };
+        }
+        if (sql.includes("where p.slug like 'launch-directories/%'")) {
+          return { rows: existingRows };
+        }
+        if (sql.includes("insert into public.stack127_pages")) {
+          return { rows: [], rowCount: 0 };
+        }
+        if (sql.includes("where p.slug=any($1::text[])")) {
+          return { rows: [existingRows[0]] };
+        }
+        if (sql.includes("set is_published=true")) {
+          return { rows: [], rowCount: 0 };
+        }
+        if (sql.includes("set is_published=false")) {
+          retiredParamCalls.push(params[0]);
+          return { rows: [], rowCount: params[0].length };
+        }
+        throw new Error(`Unexpected SQL: ${sql}`);
+      },
+    };
+
+    const result = await syncLaunchPages(fakeClient);
+    assert.equal(result.unpublished, 1);
+    assert.deepEqual(retiredParamCalls, [[3]]);
   });
 });
 
@@ -243,6 +337,17 @@ describe("launch directories filtering, sorting, and URL sync", () => {
 });
 
 describe("launch directories formatting and export helpers", () => {
+  it("shows the cheapest listing and the correct billing period", () => {
+    const paid = { ...SAMPLE[2], tierCount: 1, billing: "once", costLabel: "$99 once" };
+    assert.equal(launchTablePrice(SAMPLE[0]), "Free");
+    assert.equal(launchTablePrice(paid), "$99 once");
+    assert.equal(launchTablePrice({ ...paid, tierCount: 2 }), "From $99");
+    assert.equal(launchTablePrice({ ...paid, billing: "month" }), "From $99/mo");
+    assert.equal(launchTablePrice({ ...paid, billing: "year" }), "From $99/yr");
+    assert.equal(launchTablePrice({ ...paid, lowestPaidPriceUsd: null }), "Paid");
+    assert.equal(launchTablePrice(SAMPLE[3]), null);
+  });
+
   it("formats cost, link, traffic, and safe URLs", () => {
     assert.equal(formatLaunchCost(SAMPLE[0]), "Free + paid");
     assert.equal(formatLaunchCost(SAMPLE[1]), "Free");
@@ -307,5 +412,58 @@ describe("launch directories formatting and export helpers", () => {
         `Found em-dash or en-dash in ${path.relative(process.cwd(), file)}`,
       );
     }
+  });
+});
+
+describe("Launch shortlist", () => {
+  const pick = (slugs, overrides = {}) => recommendDirectories(
+    slugs.map(slug => typeof slug === "string" ? {...SAMPLE[0],slug} : slug),
+    {products:["saas"],budget:"free",link:"any",stage:"ready",...overrides}
+  ).map(row => row.slug);
+  it("only includes verified submission pages and applies the budget per listing", () => {
+    const paid = {...SAMPLE[0],slug:"startup-fame",costKind:"paid",lowestPaidPriceUsd:49};
+    const unavailable = {...SAMPLE[0],slug:"uneed",submissionStatus:"unavailable"};
+    const rows=[paid,unavailable,{...paid,slug:"fazier",lowestPaidPriceUsd:50},{...paid,slug:"tinylaunch",lowestPaidPriceUsd:null},{...paid,slug:"launchit",billing:"month"}];
+    assert.deepEqual(pick(rows),[]);
+    assert.deepEqual(pick(rows,{budget:"under50"}),["startup-fame"]);
+    assert.equal(pick(rows,{budget:"any"}).length,4);
+  });
+  it("matches only confirmed link types unless any is selected", () => {
+    const rows = [SAMPLE[0], {...SAMPLE[0], slug:"fazier", linkTypeKind:"nofollow"}, {...SAMPLE[0], slug:"uneed", linkTypeKind:"varies"}, {...SAMPLE[0], slug:"tinylaunch", linkTypeKind:"unknown"}];
+    assert.equal(pick(rows).length,4);
+    assert.deepEqual(pick(rows,{link:"dofollow"}),["startup-fame"]);
+    assert.deepEqual(pick(rows,{link:"nofollow"}),["fazier"]);
+  });
+  it("separates waitlists, launch boards and live product directories",()=>{
+    const rows=["betabound","product-hunt","capterra","startups-lab"];
+    assert.deepEqual(pick(rows,{stage:"early"}),["betabound"]);
+    assert.deepEqual(pick(rows),["product-hunt"]);
+    assert.deepEqual(pick(rows,{stage:"live"}),["capterra","product-hunt"]);
+  });
+  it("combines product types without duplicate recommendations",()=>{
+    const rows=["sourceforge","devhunt","pitchwall","sideprojectors","toolpilot-ai"];
+    assert.deepEqual(pick(rows,{products:["developer","open"]}),["sourceforge","devhunt","sideprojectors"]);
+    assert.deepEqual(pick(rows,{products:["ai","saas"]}),["pitchwall","toolpilot-ai","sideprojectors"]);
+  });
+});
+
+describe("Launch directory comparison", () => {
+  it("opens up to three distinct published picks in link order", () => {
+    const catalog = new Map(SAMPLE.map(row => [row.slug, row]));
+    const [a,b,c,d] = SAMPLE;
+    assert.deepEqual(comparisonPicks(null, catalog), []);
+    assert.deepEqual(comparisonPicks("unknown,,", catalog), []);
+    assert.deepEqual(comparisonPicks([b.slug,"unknown",b.slug,a.slug,c.slug,d.slug].join(","), catalog), [b,a,c]);
+  });
+
+  it("compares displayed prices, hides identical facts and preserves unknowns", () => {
+    const a = {...SAMPLE[0], listingIndexed:false, domainRating:0, backlinkPolicy:null};
+    const b = {...a, costKind:"free", listingIndexed:null, domainRating:null};
+    const all = comparisonRows([a,b], false);
+    assert.deepEqual(all.find(row=>row.label==="Price").values,["Free","Free"]);
+    assert.equal(all.some(row=>row.label==="Backlink"),false);
+    const differing = comparisonRows([a,b], true);
+    assert.deepEqual(differing.map(row=>row.values), [["0",null],["No",null]]);
+    assert.deepEqual(comparisonRows([a,a], true), []);
   });
 });

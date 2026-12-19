@@ -1,4 +1,5 @@
 import {
+  formatLaunchGroupCopy,
   LAUNCH_BASE_PATH,
   LAUNCH_COMPARE_PATH,
   LAUNCH_LIST_PATH,
@@ -34,16 +35,7 @@ export function launchListCopy(total: number): PageCopy {
 }
 
 export function launchGroupCopy(group: LaunchDirectoryGroup, count: number): PageCopy {
-  const countText = count > 0 ? `${count} ` : "";
-  return {
-    title: `${countText}${group.seoLabel} (${year()}): Cost, Link Type & DR`,
-    h1:
-      group.kind === "collection"
-        ? `${countText}<mark>${group.markPhrase}</mark> launch directories`
-        : `${countText}<mark>${group.markPhrase}</mark> directories`,
-    description: group.description,
-    type: "CollectionPage",
-  };
+  return formatLaunchGroupCopy(group, count, year());
 }
 
 export function launchCompareCopy(total: number): PageCopy {

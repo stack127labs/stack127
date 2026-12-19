@@ -11,7 +11,7 @@ type Props = {
   label?: string;
   disabled?: boolean;
 } & (
-  | { kind: "copy"; text: string | (() => string) }
+  | { kind: "copy"; text: string | (() => string); onCopyError?: (text: string) => void }
   | { kind: "share"; title?: string; url?: string }
   | {
       kind: "download";
@@ -46,7 +46,12 @@ export function ActionButton(props: Props) {
     try {
       if (props.kind === "copy") {
         const text = typeof props.text === "function" ? props.text() : props.text;
-        await navigator.clipboard.writeText(text);
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch (error) {
+          props.onCopyError?.(text);
+          throw error;
+        }
       } else if (props.kind === "share") {
         const url = props.url ?? window.location.href;
         const title = props.title ?? document.title;

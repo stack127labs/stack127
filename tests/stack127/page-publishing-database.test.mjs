@@ -961,3 +961,12 @@ test('app category children require their hub, without a synthetic categories la
   const missing = database([]);
   await assert.rejects(executeBatch(missing.pool, [create(child)], { apply: true }), /requires published parent/);
 });
+
+test('launch and platform-fees categories depend directly on their published hub', async () => {
+  for (const directory of ['launch-directories', 'platform-fees']) {
+    const hub = state(directory, 'directory', true);
+    const child = state(`${directory}/categories/example`, 'directory', true);
+    await executeBatch(database([hub]).pool, [create(child)], { apply: true });
+    await assert.rejects(executeBatch(database([]).pool, [create(child)], { apply: true }), /requires published parent/);
+  }
+});

@@ -22,6 +22,10 @@ type DbRow = {
   summary: string;
   best_for: string;
   cost_kind: string;
+  eligibility_label: string;
+  cost_label: string;
+  billing: string | null;
+  tier_count: number;
   cost_tag: string | null;
   lowest_paid_price_usd: number | string | null;
   link_type_kind: string;
@@ -129,6 +133,12 @@ function mapRow(row: DbRow): LaunchDirectoryRecord | null {
     summary: row.summary?.trim() ?? "",
     bestFor: row.best_for?.trim() ?? "",
     costKind,
+    eligibility: ["Couldn't verify", "Not stated on their site"].includes(row.eligibility_label)
+      ? null
+      : row.eligibility_label?.trim() || null,
+    costLabel: row.cost_label?.trim() ?? "",
+    billing: row.billing,
+    tierCount: row.tier_count,
     costTag: row.cost_tag?.trim() || null,
     lowestPaidPriceUsd: toNumber(row.lowest_paid_price_usd),
     linkTypeKind,
@@ -158,6 +168,11 @@ export const getLaunchDirectoryCatalog = memo(async (): Promise<LaunchDirectoryC
       summary,
       best_for,
       cost_kind,
+      eligibility_label,
+      cost_label,
+      (select tier->>'billing' from jsonb_array_elements(price_tiers) tier
+       where tier->'price_usd' = to_jsonb(lowest_paid_price_usd) limit 1) as billing,
+      coalesce(jsonb_array_length(price_tiers), 0) as tier_count,
       cost_tag,
       lowest_paid_price_usd,
       link_type_kind,
@@ -193,7 +208,7 @@ export async function getPublishedLaunchDirectories(): Promise<LaunchDirectoryRe
   return (await getLaunchDirectoryCatalog()).directories;
 }
 
-/** Static site-search entries for the launch directories hub, launch list, collections, and categories. */
+/** Static site-search entries for the launch directories hub, launch list, and categories. */
 export function launchDirectorySearchEntries(): SearchEntry[] {
   return [
     {
@@ -211,7 +226,7 @@ export function launchDirectorySearchEntries(): SearchEntry[] {
     ...ALL_LAUNCH_GROUPS.map((group) => ({
       title: `${group.label} launch directories`,
       href: group.href,
-      kind: group.kind === "collection" ? "Collection" : "Category",
+      kind: "Category",
       keywords: group.keywords,
     })),
   ];

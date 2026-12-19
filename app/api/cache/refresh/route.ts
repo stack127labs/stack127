@@ -7,6 +7,10 @@ import { cacheAuthorized } from "@/lib/cache-auth";
 import { resolveApiRefreshExpected } from "@/lib/cache-refresh-api";
 import { getPool } from "@/lib/db";
 import {
+  findLaunchCategory,
+  LEGACY_LAUNCH_COLLECTION_REDIRECTS,
+} from "@/lib/launch-directories/groups";
+import {
   LAUNCH_DIRECTORY_REVISION_SQL,
   launchDirectoryRevisionMatches,
 } from "@/lib/launch-directories-data";
@@ -155,6 +159,37 @@ export async function POST(request: Request) {
                 published = source.rows.length > 0;
               } else if (kind === "missing") {
                 published = false;
+              }
+            } else if (path.startsWith("/launch-directories/")) {
+              const legacyCollection = LEGACY_LAUNCH_COLLECTION_REDIRECTS.find(
+                (item) => item.source === path,
+              );
+              if (legacyCollection) {
+                redirectTarget = legacyCollection.destination;
+              } else {
+                const parts = path.slice("/launch-directories/".length).split("/").filter(Boolean);
+                if (parts.length === 2 && parts[0] === "categories") {
+                  if (!findLaunchCategory(parts[1])) {
+                    published = false;
+                  } else if (!pageRow) {
+                    const parent = await getPool().query<{
+                      is_published: boolean;
+                      is_indexable: boolean;
+                      row_updated_at: Date;
+                      page_family: string;
+                    }>(
+                      "select is_published, is_indexable, row_updated_at, page_family from public.stack127_pages where slug=$1",
+                      ["launch-directories"],
+                    );
+                    if (parent.rows[0]?.is_published) {
+                      pageRow = { ...parent.rows[0], is_indexable: false };
+                      published = true;
+                      verifyPath = "/launch-directories";
+                    } else {
+                      published = false;
+                    }
+                  }
+                }
               }
             } else if (path.startsWith("/platform-fees/")) {
               const legacyRedirect = LEGACY_FEE_GROUP_REDIRECTS.find(

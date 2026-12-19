@@ -1,6 +1,7 @@
 import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
 import { collectAllowedDevOrigins } from "./lib/allowed-dev-origins";
+import { LEGACY_LAUNCH_COLLECTION_REDIRECTS } from "./lib/launch-directories/groups";
 import { LEGACY_FEE_GROUP_REDIRECTS } from "./lib/platform-fees/section-routes";
 
 const isFrontendExport = process.env.STACK127_BUILD_TARGET === "frontend";
@@ -158,6 +159,11 @@ const nextConfig: NextConfig = {
               destination: "/zfs-padding-calculator",
               permanent: true,
             },
+            ...LEGACY_LAUNCH_COLLECTION_REDIRECTS.map((item) => ({
+              source: item.source,
+              destination: item.destination,
+              permanent: true,
+            })),
             ...LEGACY_FEE_GROUP_REDIRECTS.map((item) => ({
               source: item.source,
               destination: item.destination,

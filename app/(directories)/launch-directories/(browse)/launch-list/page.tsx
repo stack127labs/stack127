@@ -5,12 +5,7 @@ import { PageHeader } from "@/components/layout/page";
 import { MarkedTitle, RegistryJsonLd } from "@/components/layout/registry";
 import { Breadcrumbs } from "@/components/ui/page-parts";
 import { getLaunchDirectoryCatalog } from "@/lib/launch-directories/data";
-import {
-  filterDirectoriesForGroup,
-  findLaunchCollection,
-  LAUNCH_BASE_PATH,
-  LAUNCH_LIST_PATH,
-} from "@/lib/launch-directories/groups";
+import { LAUNCH_BASE_PATH, LAUNCH_LIST_PATH } from "@/lib/launch-directories/groups";
 import { pageStructuredData, registryPageMetadata, updatedDate } from "@/lib/pages/copy";
 import { getPublicationState } from "@/lib/pages/registry";
 import { launchDirectoriesCrumb, launchListCopy } from "../../copy";
@@ -37,13 +32,6 @@ export default async function LaunchListPage() {
     crumbs: [launchDirectoriesCrumb, { label: "My Launch List", href: LAUNCH_LIST_PATH }],
   });
 
-  const freeDofollow = findLaunchCollection("free-dofollow");
-  const starterSlugs = freeDofollow
-    ? filterDirectoriesForGroup(catalog.directories, freeDofollow)
-        .slice(0, 8)
-        .map((dir) => dir.slug)
-    : [];
-
   return (
     <>
       <RegistryJsonLd data={structuredData} />
@@ -56,12 +44,12 @@ export default async function LaunchListPage() {
             ]}
           />
         }
-        description="Open submit links, check off what you applied to, copy the full list, or hand the list and instructions to an AI agent."
+        description="Save directories, track submissions, and export your list."
         icon={<Bookmark aria-hidden strokeWidth={2.2} />}
         title={<MarkedTitle title={copy.h1} />}
       />
 
-      <LaunchListView directories={catalog.directories} starterSlugs={starterSlugs} />
+      <LaunchListView directories={catalog.directories} />
     </>
   );
 }

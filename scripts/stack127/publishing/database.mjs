@@ -113,7 +113,9 @@ function batchEntries(entries, restore) {
 }
 
 function parentSlug(slug) {
-  // categories is a path segment, not a separately published landing page.
+  // These grouping segments have no landing page of their own.
+  if (/^launch-directories\/categories\/[^/]+$/.test(slug)) return "launch-directories";
+  if (/^platform-fees\/categories\/[^/]+$/.test(slug)) return "platform-fees";
   if (/^self-host-apps\/categories\/[^/]+$/.test(slug)) return "self-host-apps";
   return slug.includes("/") ? slug.slice(0, slug.lastIndexOf("/")) : null;
 }

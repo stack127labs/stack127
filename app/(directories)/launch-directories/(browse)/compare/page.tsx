@@ -1,6 +1,6 @@
 import { Scale } from "@/components/icons";
+import { LaunchCompare } from "@/components/launch-directories/launch-compare";
 import { PageHeader } from "@/components/layout/page";
-import { Placeholder } from "@/components/layout/placeholder";
 import { MarkedTitle, RegistryJsonLd } from "@/components/layout/registry";
 import { Breadcrumbs } from "@/components/ui/page-parts";
 import { getLaunchDirectoryCatalog } from "@/lib/launch-directories/data";
@@ -39,12 +39,12 @@ export default async function LaunchComparePage() {
             items={[{ label: "Launch directories", href: LAUNCH_BASE_PATH }, { label: "Compare" }]}
           />
         }
-        description="Compare launch directories side by side on pricing, link type, Domain Rating, and review waits."
+        description="Pick two or three directories to compare prices, links, and submission requirements."
         icon={<Scale aria-hidden strokeWidth={2.2} />}
         title={<MarkedTitle title={copy.h1} />}
       />
 
-      <Placeholder label="Compare launch directories UI coming next" />
+      <LaunchCompare directories={catalog.directories} />
     </>
   );
 }

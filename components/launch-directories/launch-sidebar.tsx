@@ -11,9 +11,9 @@ import { useLaunchList } from "@/lib/launch-directories/launch-list-store";
 import type { LaunchSidebarData } from "@/lib/launch-directories/types";
 
 /**
- * Shared left sidebar for /launch-directories, My Launch List, collections,
- * categories, and compare. Built directly on SectionNav so it stays a clean
- * sticky menu on desktop and folds into one picker on small screens.
+ * Shared left sidebar for /launch-directories, My Launch List, categories,
+ * and compare. Built directly on SectionNav so it stays a clean sticky menu
+ * on desktop and folds into one picker on small screens.
  */
 export function LaunchSidebar({ sidebar }: { sidebar: LaunchSidebarData }) {
   const { saved } = useLaunchList();
@@ -38,14 +38,6 @@ export function LaunchSidebar({ sidebar }: { sidebar: LaunchSidebarData }) {
           note: <span className="tabular">{sidebar.totalCount}</span>,
         },
       ],
-    },
-    {
-      label: "Collections",
-      items: sidebar.collections.map((item) => ({
-        href: item.href,
-        label: item.label,
-        note: <span className="tabular">{item.count}</span>,
-      })),
     },
     {
       label: "Categories",

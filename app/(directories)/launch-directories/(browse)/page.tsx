@@ -53,7 +53,7 @@ export default async function LaunchDirectoriesPage() {
       <PageHeader
         art={siteSpotLaunchDirectoriesArt}
         below={<PageMeta items={metaItems} updated={updated} />}
-        description="Checked for pricing, link type, Domain Rating, and traffic. Click Add on any row to build your own launch checklist."
+        description="Select a directory for details, apply directly, or add it to your launch list."
         icon={<Megaphone aria-hidden strokeWidth={2.2} />}
         title={<MarkedTitle title={copy.h1} />}
       />
@@ -75,12 +75,10 @@ export default async function LaunchDirectoriesPage() {
               traffic tier so you can spend launch week submitting where it counts.
             </p>
             <p>
-              Start with a focused collection in the sidebar like{" "}
-              <Link href="/launch-directories/collections/free-dofollow">Free &amp; dofollow</Link>{" "}
+              Start with a focused category in the sidebar like{" "}
+              <Link href="/launch-directories/categories/free-dofollow">Free &amp; dofollow</Link>{" "}
               or{" "}
-              <Link href="/launch-directories/collections/before-you-launch">
-                Before you launch
-              </Link>
+              <Link href="/launch-directories/categories/before-you-launch">Before you launch</Link>
               , click <strong>Add</strong> beside the sites that fit your product, then open{" "}
               <Link href={LAUNCH_LIST_PATH}>My Launch List</Link> to apply, check off sent
               submissions, or copy a ready-to-paste prompt for an AI agent.
@@ -91,16 +89,20 @@ export default async function LaunchDirectoriesPage() {
             <h2>What each column tells you</h2>
             <ul>
               <li>
-                <strong>Cost:</strong> Whether there is a free listing path, a free tier with paid
-                upgrades, or a paid-only submit fee.
+                <strong>Price:</strong> The lowest listing price we found. Select a directory to see
+                paid upgrades.
               </li>
               <li>
-                <strong>Link:</strong> What kind of link a live listing gives back to your site
+                <strong>Link type:</strong> What kind of link a live listing gives back to your site
                 (dofollow, nofollow, UGC, or varies by plan), checked against real listing pages.
               </li>
               <li>
-                <strong>DR and Traffic:</strong> Ahrefs Domain Rating and broad Tranco traffic tier,
-                so you can separate active high-authority sites from quiet starter boards.
+                <strong>DR:</strong> Ahrefs Domain Rating measures the strength of a site&apos;s
+                backlink profile on a scale of 0 to 100.
+              </li>
+              <li>
+                <strong>Apply</strong> opens the submission page. If we couldn&apos;t verify one,{" "}
+                <strong>Visit</strong> opens the website.
               </li>
             </ul>
           </section>
@@ -127,9 +129,9 @@ export default async function LaunchDirectoriesPage() {
                     "When a site hides its pricing behind a login or we could not confirm its link attribute on a public listing page, we mark it plainly instead of guessing.",
                 },
                 {
-                  question: "Can one directory appear in multiple collections and categories?",
+                  question: "Can one directory appear in multiple categories?",
                   answer:
-                    "Yes. Collections group directories by practical launch traits like free and dofollow or high DR, while categories group by product type, so a directory can appear wherever it genuinely fits.",
+                    "Yes. Categories cover both practical launch traits like free and dofollow or high DR and product types like AI tools or developer directories, so a directory appears wherever it genuinely fits.",
                 },
               ]}
             />

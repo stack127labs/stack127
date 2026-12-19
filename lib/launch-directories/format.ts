@@ -89,7 +89,19 @@ export function formatLaunchPrice(value: number): string {
   return `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
 }
 
-/** Short plain-text cost for tables: "Free", "Free + paid", "From $49", "Paid", or null. */
+/** Show the cheapest way to list. Keep optional upgrades in the drawer. */
+export function launchTablePrice(row: LaunchDirectoryRecord): string | null {
+  if (row.costKind === "free_and_paid") return "Free";
+  if (row.costKind !== "paid" || row.lowestPaidPriceUsd === null) return formatLaunchCost(row);
+  const price = formatLaunchPrice(row.lowestPaidPriceUsd);
+  const unit = row.billing === "month" ? "/mo" : row.billing === "year" ? "/yr" : "";
+  if (row.tierCount === 1 && row.billing === "once" && !/from/i.test(row.costLabel)) {
+    return `${price} once`;
+  }
+  return `From ${price}${unit}`;
+}
+
+/** Short plain-text cost for exports: "Free", "Free + paid", "From $49", "Paid", or null. */
 export function formatLaunchCost(
   directory: Pick<LaunchDirectoryRecord, "costKind" | "lowestPaidPriceUsd">,
 ): string | null {
