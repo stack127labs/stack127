@@ -39,7 +39,7 @@ export function pageMetadata({
 }
 
 /**
- * Metadata for the top-level site pages (`/`, `/about`, `/labs`, `/privacy`, `/terms`),
+ * Metadata for the top-level site pages (`/`, `/about`, `/products`, `/privacy`, `/terms`),
  * reading `row_updated_at` and `is_indexable` from `public.stack127_pages`.
  */
 export async function sitePageMetadata(

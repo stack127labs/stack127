@@ -15,6 +15,7 @@ import {
   launchDirectoryRevisionMatches,
 } from "@/lib/launch-directories-data";
 import { categorySlug, LEGACY_FEE_GROUP_REDIRECTS } from "@/lib/platform-fees/section-routes";
+import { LEGACY_LABS_PATH, PRODUCTS_PATH } from "@/lib/products/data";
 import { loadSelfHostAppCatalog } from "@/lib/self-host-apps/data";
 import { defaultSelfHostAppsSearchParams, selectSelfHostApps } from "@/lib/self-host-apps/search";
 import { loadSelfHostedAppResourcePlannerEntry } from "@/lib/self-hosted-app-resource-planner/data";
@@ -149,7 +150,24 @@ export async function POST(request: Request) {
             let published = Boolean(pageRow?.is_published);
             let verifyPath = path;
             let redirectTarget: string | null = null;
-            if (published && path.startsWith("/ad-networks/")) {
+            if (path === LEGACY_LABS_PATH) {
+              redirectTarget = PRODUCTS_PATH;
+            } else if (path === PRODUCTS_PATH && !pageRow) {
+              // Inherit publication from /labs (as noindex) until the dedicated products row exists.
+              const legacy = await getPool().query<{
+                is_published: boolean;
+                is_indexable: boolean;
+                row_updated_at: Date;
+                page_family: string;
+              }>(
+                "select is_published, is_indexable, row_updated_at, page_family from public.stack127_pages where slug=$1",
+                [LEGACY_LABS_PATH.slice(1)],
+              );
+              if (legacy.rows[0]?.is_published) {
+                pageRow = { ...legacy.rows[0], is_indexable: false };
+                published = true;
+              }
+            } else if (published && path.startsWith("/ad-networks/")) {
               const kind = adNetworkPageKind(path);
               if (kind === "network") {
                 const source = await getPool().query(

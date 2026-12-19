@@ -3,6 +3,7 @@ import { constants, existsSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { routeParameters } from "./assets.mjs";
+import { normalizeExportPages } from "../legacy-routes.mjs";
 
 export function pageRoute(file) {
   return "/" + path.dirname(file).split(path.sep).slice(1)
@@ -38,7 +39,8 @@ export function replaceStaticParameters(source, parameters, file) {
   return `${source}\nexport const dynamicParams = false;\nexport function generateStaticParams() { return ${JSON.stringify(parameters)}; }\n`;
 }
 
-export async function prepareFrontend(source, target, pages) {
+export async function prepareFrontend(source, target, pages, allRegistryPages = pages) {
+  const exportPages = normalizeExportPages(pages, allRegistryPages);
   // Copy only explicit build inputs. No credentials, git state, or server output.
   await mkdir(target, { recursive: true });
   for (const file of ["app", "lib", "public", "next.config.ts", "mdx-components.tsx", "next-env.d.ts", "tsconfig.json", "package.json", "package-lock.json"]) {
@@ -57,7 +59,7 @@ export async function prepareFrontend(source, target, pages) {
   for (const route of ["app/api", "app/vitals", "app/publication-not-found"]) {
     await rm(path.join(target, route), { recursive: true, force: true });
   }
-  const published = new Set(pages.map(page => page.slug ? `/${page.slug}` : "/"));
+  const published = new Set(exportPages.map(page => page.slug ? `/${page.slug}` : "/"));
   const rendered = new Set();
   const staticRoutes = new Set();
   const appRoot = path.join(target, "app");
@@ -80,7 +82,7 @@ export async function prepareFrontend(source, target, pages) {
         const relative = path.relative(target, file);
         const route = pageRoute(relative);
         if (route.includes("[")) {
-          const parameters = routeParameters(route, pages, staticRoutes);
+          const parameters = routeParameters(route, exportPages, staticRoutes);
           if (!parameters.length) {
             await rm(file);
             await rm(path.join(directory, "layout.tsx"), { force: true });

@@ -112,6 +112,44 @@ test("origin sitemap verification uses both publication and indexing flags", () 
   }
 });
 
+test("origin sitemap verification handles legacy /labs redirect before and after products is registered", () => {
+  const preMigration = {
+    path: '/sitemap.xml',
+    canonicalOrigin: 'https://stack127.com',
+    sitemapPages: [
+      { slug: 'about', is_published: true, is_indexable: true },
+      { slug: 'labs', is_published: true, is_indexable: true },
+    ],
+  };
+  const aboutOnly = '<urlset><url><loc>https://stack127.com/about</loc></url></urlset>';
+  inspectOriginIndexing(aboutOnly, preMigration);
+  assert.throws(
+    () => inspectOriginIndexing(aboutOnly.replace('</urlset>', '<url><loc>https://stack127.com/labs</loc></url></urlset>'), preMigration),
+    /sitemap inclusion.*labs/,
+  );
+  assert.throws(
+    () => inspectOriginIndexing(aboutOnly.replace('</urlset>', '<url><loc>https://stack127.com/products</loc></url></urlset>'), preMigration),
+    /sitemap inclusion.*products/,
+  );
+
+  const postMigration = {
+    path: '/sitemap.xml',
+    canonicalOrigin: 'https://stack127.com',
+    sitemapPages: [
+      { slug: 'about', is_published: true, is_indexable: true },
+      { slug: 'labs', is_published: false, is_indexable: false },
+      { slug: 'products', is_published: true, is_indexable: true },
+    ],
+  };
+  const withProducts = '<urlset><url><loc>https://stack127.com/about</loc></url><url><loc>https://stack127.com/products</loc></url></urlset>';
+  inspectOriginIndexing(withProducts, postMigration);
+  assert.throws(() => inspectOriginIndexing(aboutOnly, postMigration), /sitemap inclusion.*products/);
+  assert.throws(
+    () => inspectOriginIndexing(withProducts.replace('</urlset>', '<url><loc>https://stack127.com/labs</loc></url></urlset>'), postMigration),
+    /sitemap inclusion.*labs/,
+  );
+});
+
 test("origin content revision returns null without the meta tag and enforces an exact match when present", () => {
   const updated = new Date("2026-12-10T12:00:00.000Z");
   assert.equal(verifyOriginContentRevision("<html><body><h1>Page</h1></body></html>", "/ad-networks", updated), null);

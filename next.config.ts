@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 import { collectAllowedDevOrigins } from "./lib/allowed-dev-origins";
 import { LEGACY_LAUNCH_COLLECTION_REDIRECTS } from "./lib/launch-directories/groups";
 import { LEGACY_FEE_GROUP_REDIRECTS } from "./lib/platform-fees/section-routes";
+import { LEGACY_LABS_PATH, PRODUCTS_PATH } from "./lib/products/data";
 
 const isFrontendExport = process.env.STACK127_BUILD_TARGET === "frontend";
 
@@ -157,6 +158,11 @@ const nextConfig: NextConfig = {
             {
               source: "/storage-tools/zfs-padding-calculator",
               destination: "/zfs-padding-calculator",
+              permanent: true,
+            },
+            {
+              source: LEGACY_LABS_PATH,
+              destination: PRODUCTS_PATH,
               permanent: true,
             },
             ...LEGACY_LAUNCH_COLLECTION_REDIRECTS.map((item) => ({

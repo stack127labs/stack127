@@ -127,3 +127,12 @@ test("retired cli_apps events resolve to empty targets without stalling the queu
   const targets = targetsForEvents([{ entity_type: "cli_apps", slug: "cli-apps" }]);
   assert.deepEqual(targets, { verifyPaths: [], paths: [], nextTags: [], edgeTags: [], warmPaths: [] });
 });
+
+test("legacy labs page events also refresh /products while publication is inherited", () => {
+  const targets = targetsForEvents([{ entity_type: "page", slug: "labs" }]);
+  assert.ok(targets.paths.includes("/labs"));
+  assert.ok(targets.paths.includes("/products"));
+  assert.ok(targets.edgeTags.includes("page:products"));
+  assert.ok(targets.nextTags.includes(`${PAGE_REGISTRY_TAG}:products`));
+  assert.ok(targets.warmPaths.includes("/products"));
+});

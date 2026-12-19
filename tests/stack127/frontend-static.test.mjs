@@ -5,6 +5,7 @@ import path from "node:path";
 import os from "node:os";
 import { inspectAssets, assertNoPrivateCredentials, routeParameters, freeFileSizeLimit } from "../../scripts/stack127/frontend/assets.mjs";
 import { prepareFrontend, replaceStaticParameters } from "../../scripts/stack127/frontend/prepare.mjs";
+import { normalizeExportPages, normalizeSitemapPages } from "../../scripts/stack127/legacy-routes.mjs";
 import { activateFrontend } from "../../scripts/stack127/frontend/cloudflare.mjs";
 import { verifyFrontend } from "../../scripts/stack127/frontend/deploy.mjs";
 import { buildFrontend, readFrontendSourceRevisions } from "../../scripts/stack127/frontend/build.mjs";
@@ -225,4 +226,82 @@ test("each build revision read checks current publication and guards published a
   token = "after-sync";
   assert.notEqual(await readFrontendSourceRevisions(client), live);
   assert.equal(reads, 3);
+});
+
+test("legacy labs migration maps static export and sitemap checks cleanly before and after Step 4", async t => {
+  const root = await temporary(t);
+  const source = path.join(root, "source");
+  for (const folder of ["app/(site-pages)/products", "app/api", "app/vitals", "app/publication-not-found", "lib", "public", "node_modules"]) {
+    await mkdir(path.join(source, folder), { recursive: true });
+  }
+  for (const filename of ["next.config.ts", "mdx-components.tsx", "next-env.d.ts", "tsconfig.json", "package.json", "package-lock.json"]) {
+    await writeFile(path.join(source, filename), "{}");
+  }
+  await writeFile(path.join(source, "app/(site-pages)/products/page.tsx"), "export default function Page() { return null; }\n");
+
+  // Before Step 4: labs is published, products row does not exist yet.
+  const preExport = normalizeExportPages(
+    [{ slug: "labs", page_family: "site", is_indexable: true, revision: "2026-12-10T00:00:00.000Z" }],
+    [{ slug: "labs", is_published: true, is_indexable: true }],
+  );
+  assert.deepEqual(preExport, [
+    { slug: "products", page_family: "site", is_indexable: false, revision: "2026-12-10T00:00:00.000Z" },
+  ]);
+  const preTarget = path.join(root, "pre-export");
+  assert.deepEqual(await prepareFrontend(source, preTarget, [{ slug: "labs", page_family: "site", is_indexable: true }]), { pages: 1 });
+  assert.match(await readFile(path.join(preTarget, "app/(site-pages)/products/page.tsx"), "utf8"), /Page/);
+
+  // Explicit unpublished products row blocks fallback to labs.
+  const draftExport = normalizeExportPages(
+    [{ slug: "labs", page_family: "site", is_indexable: true }],
+    [
+      { slug: "labs", is_published: true, is_indexable: true },
+      { slug: "products", is_published: false, is_indexable: true },
+    ],
+  );
+  assert.deepEqual(draftExport, []);
+  const draftTarget = path.join(root, "draft-export");
+  assert.deepEqual(
+    await prepareFrontend(
+      source,
+      draftTarget,
+      [{ slug: "labs", page_family: "site", is_indexable: true }],
+      [
+        { slug: "labs", is_published: true, is_indexable: true },
+        { slug: "products", is_published: false, is_indexable: true },
+      ],
+    ),
+    { pages: 0 },
+  );
+  await assert.rejects(readFile(path.join(draftTarget, "app/(site-pages)/products/page.tsx")), { code: "ENOENT" });
+
+  // After Step 4: products is published and indexable, labs is unpublished.
+  const postExport = normalizeExportPages(
+    [{ slug: "products", page_family: "site", is_indexable: true, revision: "2026-12-19T00:00:00.000Z" }],
+    [
+      { slug: "labs", is_published: false, is_indexable: false },
+      { slug: "products", is_published: true, is_indexable: true },
+    ],
+  );
+  assert.deepEqual(postExport, [
+    { slug: "products", page_family: "site", is_indexable: true, revision: "2026-12-19T00:00:00.000Z" },
+  ]);
+
+  // Sitemap normalization stays idempotent across all states.
+  const preSitemap = normalizeSitemapPages([{ slug: "labs", is_published: true, is_indexable: true }]);
+  assert.deepEqual(preSitemap, [
+    { slug: "labs", is_published: true, is_indexable: false },
+    { slug: "products", is_published: true, is_indexable: false },
+  ]);
+  assert.deepEqual(normalizeSitemapPages(preSitemap), preSitemap);
+  assert.deepEqual(
+    normalizeSitemapPages([
+      { slug: "labs", is_published: false, is_indexable: false },
+      { slug: "products", is_published: true, is_indexable: true },
+    ]),
+    [
+      { slug: "labs", is_published: false, is_indexable: false },
+      { slug: "products", is_published: true, is_indexable: true },
+    ],
+  );
 });

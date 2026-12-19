@@ -8,6 +8,7 @@ import loadNextConfig from "next/dist/server/config.js";
 import { inspectIndexingHtml, inspectSitemap } from '../publishing/verify.mjs';
 import { prepareFrontend } from "./prepare.mjs";
 import { inspectAssets, staticHeaders, assertNoPrivateCredentials } from "./assets.mjs";
+import { normalizeExportPages, normalizeSitemapPages } from "../legacy-routes.mjs";
 
 const run = promisify(execFile);
 
@@ -44,6 +45,8 @@ export async function buildFrontend({ output, environment = process.env } = {}) 
         when 'tool' then tool.page_id is not null when 'directory' then directory.page_id is not null
         when 'catalog' then catalog.page_id is not null else true end order by page.slug`);
     const indexingPages = (await pool.query('select slug,is_published,is_indexable from public.stack127_pages')).rows;
+    const exportPages = normalizeExportPages(pages, indexingPages);
+    const sitemapPages = normalizeSitemapPages(indexingPages);
     const canonicalOrigin = environment.NEXT_PUBLIC_SITE_URL || 'https://stack127.com';
     const revisions = () => readFrontendSourceRevisions(pool);
     const before = await revisions();
@@ -53,7 +56,7 @@ export async function buildFrontend({ output, environment = process.env } = {}) 
       throw new Error("next.config.ts must export redirects() when loading static export redirects.");
     }
     const redirects = await config.redirects();
-    await prepareFrontend(process.cwd(), target, pages);
+    await prepareFrontend(process.cwd(), target, exportPages, indexingPages);
     // Use the copied Next runtime so rendering shares its request context.
     // The temporary project never loads local .env files.
     await run(process.execPath, [path.join(target, "node_modules/next/dist/bin/next"), "build"], {
@@ -67,25 +70,25 @@ export async function buildFrontend({ output, environment = process.env } = {}) 
     }).then(result => console.log(result.stdout));
     if (await revisions() !== before) throw new Error("Content changed during the static build. Retry with the current content.");
     const exported = path.join(target, "out");
-    for (const page of pages) {
+    for (const page of exportPages) {
       const html = await readFile(path.join(exported, page.slug ? `${page.slug}.html` : "index.html"), "utf8");
       inspectIndexingHtml(html,page,canonicalOrigin);
       if (!html.includes('name="stack127-content-revision"')) throw new Error(`Publication metadata missing: ${page.slug}`);
       if (!html.includes(`content="${new Date(page.revision).toISOString()}"`)) throw new Error(`Stale exported registry metadata: ${page.slug}`);
     }
-    inspectSitemap(await readFile(path.join(exported,'sitemap.xml'),'utf8'),indexingPages,canonicalOrigin);
+    inspectSitemap(await readFile(path.join(exported,'sitemap.xml'),'utf8'),sitemapPages,canonicalOrigin);
     await writeFile(path.join(exported, "_headers"), staticHeaders(sha));
     await writeFile(path.join(exported, "_redirects"), redirects.map(({ source, destination, permanent }) => {
       if (source.includes(":") || source.includes("*")) throw new Error(`Review non-exact redirect: ${source}`);
       return `${source} ${destination} ${permanent ? 308 : 307}`;
     }).join("\n") + "\n");
-    await writeFile(path.join(exported, "frontend-release.json"), JSON.stringify({ sha, pages: pages.length, builtAt: new Date().toISOString() }) + "\n");
+    await writeFile(path.join(exported, "frontend-release.json"), JSON.stringify({ sha, pages: exportPages.length, builtAt: new Date().toISOString() }) + "\n");
     const limits = await inspectAssets(exported);
     await assertNoPrivateCredentials(exported, environment);
     const resolvedOutput = path.resolve(output);
     await cp(exported, resolvedOutput, { recursive: true, errorOnExist: true, force: false });
-    console.log(JSON.stringify({ frontend: resolvedOutput, sha, pages: pages.length, ...limits }));
-    return { directory: resolvedOutput, sha, pages: pages.length, ...limits };
+    console.log(JSON.stringify({ frontend: resolvedOutput, sha, pages: exportPages.length, ...limits }));
+    return { directory: resolvedOutput, sha, pages: exportPages.length, ...limits };
   } finally {
     await pool.end();
     await rm(target, { recursive: true, force: true });

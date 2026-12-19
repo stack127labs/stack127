@@ -38,7 +38,7 @@ export const sectionBars: Record<string, SectionBar> = {
     href: "/about",
     links: [
       { label: "About", href: "/about" },
-      { label: "Labs", href: "/labs" },
+      { label: "Products", href: "/products" },
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
     ],

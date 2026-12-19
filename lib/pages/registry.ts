@@ -46,10 +46,12 @@ const toPage = (row: Row): RegistryPage => ({
 });
 
 /** One registry row by slug, published or not. */
-const readPage = memo(async (slug: string): Promise<RegistryPage | null> => {
+export const getRegistryPage = memo(async (slug: string): Promise<RegistryPage | null> => {
   const result = await query<Row>(`${select} where slug = $1 limit 1`, [slug]);
   return result.rows[0] ? toPage(result.rows[0]) : null;
 });
+
+const readPage = getRegistryPage;
 
 export const pathFromSlug = (slug: string) => (slug ? `/${slug}` : "/");
 

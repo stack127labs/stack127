@@ -1,4 +1,5 @@
 import { inspectIndexingHtml, inspectSitemap } from '../publishing/verify.mjs';
+import { LEGACY_REDIRECTS, normalizeExportPages, normalizeSitemapPages, PRODUCTS_SLUG } from '../legacy-routes.mjs';
 import { targetsForEvents } from "../cache/targets.mjs";
 import { refreshTargets, cacheBodyDigest } from "../cache/refresh.mjs";
 import { LAUNCH_DIRECTORY_REVISION_SQL, launchDirectoryRevisionMatches } from "../../../lib/launch-directories-data.ts";
@@ -194,6 +195,12 @@ export async function exportProofs(snapshot, directory, {canonicalOrigin='https:
   const { readFile } = await import("node:fs/promises");
   const path = await import("node:path");
   const pages = new Map(snapshot.pages.map(page => [page.slug, page]));
+  const effectivePages = new Map(
+    normalizeExportPages(
+      snapshot.pages.filter(page => page.is_published && page.has_content),
+      snapshot.pages,
+    ).map(page => [page.slug, page]),
+  );
   const removedPages = new Set(snapshot.events.filter(event => event.entity_type === "page" && !pages.get(event.slug)?.is_published).map(event => event.slug));
   const paths = [...new Set(["/", "/robots.txt", "/sitemap.xml", "/frontend-release.json", ...snapshot.targets.verifyPaths.filter(value => !value.startsWith("/api/"))])];
   const proofs = [];
@@ -206,18 +213,33 @@ export async function exportProofs(snapshot, directory, {canonicalOrigin='https:
       try { bytes = await readFile(path.resolve(directory, file)); break; }
       catch (error) { if (error.code !== "ENOENT") throw error; }
     }
-    const page = pages.get(relative);
-    const published = page?.is_published && page.has_content;
+    const redirectTarget = LEGACY_REDIRECTS.get(pathname);
+    if (redirectTarget) {
+      if (bytes) throw new Error(`Static export still serves redirected ${pathname}.`);
+      const redirectsText = await readFile(path.resolve(directory, "_redirects"), "utf8").catch(error => {
+        if (error.code === "ENOENT") return "";
+        throw error;
+      });
+      const redirectLines = redirectsText.split(/\r?\n/).map(line => line.trim());
+      if (!redirectLines.includes(`${pathname} ${redirectTarget} 308`) && !redirectLines.includes(`${pathname} ${redirectTarget} 301`)) {
+        throw new Error(`Static export is missing redirect ${pathname} -> ${redirectTarget}.`);
+      }
+      proofs.push({ path: pathname, status: 308, location: redirectTarget });
+      continue;
+    }
+    const effectivePage = effectivePages.get(relative);
+    const rawPage = pages.get(relative);
+    const published = Boolean(effectivePage);
     if (!bytes) {
       if (published || pathname === "/" || /\.(xml|txt|json)$/.test(pathname)) throw new Error(`Static export is missing ${pathname}.`);
       proofs.push({ path: pathname, status: 404, digest: await bytesDigest(await readFile(path.resolve(directory, "404.html"))) });
       continue;
     }
-    if ((page && !published) || removedPages.has(relative)) throw new Error(`Static export still serves unpublished ${pathname}.`);
+    if (!published && (rawPage || removedPages.has(relative) || relative === PRODUCTS_SLUG)) throw new Error(`Static export still serves unpublished ${pathname}.`);
     const body = bytes.toString("utf8");
-    if (published) inspectIndexingHtml(body,page,canonicalOrigin);
-    if (pathname === '/sitemap.xml') inspectSitemap(body,snapshot.pages.map(page=>({...page,is_published:page.is_published && page.has_content})),canonicalOrigin);
-    if (published && !body.includes(`name="stack127-content-revision" content="${page.revision}"`)) throw new Error(`Exported content revision differs from the snapshot: ${pathname}`);
+    if (published) inspectIndexingHtml(body, effectivePage, canonicalOrigin);
+    if (pathname === '/sitemap.xml') inspectSitemap(body, normalizeSitemapPages(snapshot.pages.map(page => ({ ...page, is_published: page.is_published && page.has_content }))), canonicalOrigin);
+    if (published && !body.includes(`name="stack127-content-revision" content="${effectivePage.revision}"`)) throw new Error(`Exported content revision differs from the snapshot: ${pathname}`);
     if (pathname === "/frontend-release.json" && JSON.parse(body).sha !== snapshot.sha) throw new Error("Exported frontend release SHA differs from main.");
     if (pathname === "/" || pathname === "/launch-directories") {
       const launchPublished = pages.get("launch-directories")?.is_published;
@@ -238,6 +260,22 @@ export async function verifyPublicAssets(snapshot, directory, { site = "https://
         try {
           const response = await siteRequest(site, proof.path, {}, fetchImplementation);
           const observedSha = response.headers.get("x-stack127-frontend-sha");
+          if (proof.location) {
+            const rawLocation = response.headers.get("location") ?? "";
+            let resolvedLocation = rawLocation;
+            if (rawLocation.startsWith("http://") || rawLocation.startsWith("https://")) {
+              const parsed = new URL(rawLocation);
+              resolvedLocation = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+            }
+            if (
+              (response.status !== 301 && response.status !== 308) ||
+              (observedSha !== null && observedSha !== snapshot.sha) ||
+              resolvedLocation !== proof.location
+            ) {
+              throw new Error(`Public frontend differs from the deployed export: ${proof.path}, status ${response.status}, SHA ${observedSha ?? "missing"}, location ${resolvedLocation || "missing"}.`);
+            }
+            return;
+          }
           const contentMatches = await bytesDigest(await response.arrayBuffer()) === proof.digest;
           if (response.status !== proof.status || observedSha !== snapshot.sha || !contentMatches) {
             throw new Error(`Public frontend differs from the deployed export: ${proof.path}, status ${response.status}, SHA ${observedSha ?? "missing"}, content matches ${contentMatches}.`);

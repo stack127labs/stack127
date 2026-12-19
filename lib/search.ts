@@ -28,9 +28,17 @@ export const searchIndex: SearchEntry[] = [
         item.href !== "/kdp-royalty-calculator" &&
         item.href !== "/self-hosting-for-beginners" &&
         item.href !== "/launch-directories" &&
-        item.href !== "/platform-fees",
+        item.href !== "/platform-fees" &&
+        item.href !== "/products",
     )
     .map((item) => ({ title: item.label, href: item.href, kind: "Section" })),
+  {
+    title: "Products",
+    href: "/products",
+    kind: "Section",
+    keywords:
+      "products labs pragnatics basebuddy dns tools datasets awesome-self-hosted-apps open source analytics cms",
+  },
   {
     title: "Ad networks",
     href: "/ad-networks",

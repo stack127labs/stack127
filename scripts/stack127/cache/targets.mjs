@@ -52,6 +52,10 @@ export function targetsForEvents(events, catalogSlugs = [], toolSlugs = []) {
       nextTags.add(HOME_PAGES_TAG);
       nextTags.add(COURSE_PAGES_TAG);
       nextTags.add(SITEMAP_TAG);
+      if (slug === "labs") {
+        addPage("/products");
+        nextTags.add(`${PAGE_REGISTRY_TAG}:products`);
+      }
       if (slug === "self-host-apps" || slug === "self-hosted-app-resource-planner") edgeTags.add("self-host-detail");
       if (slug === "self-hosted-app-resource-planner") addPage("/api/resource-planner-index", false);
       if (slug === "self-host-apps") {

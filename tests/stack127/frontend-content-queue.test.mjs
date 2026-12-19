@@ -1012,3 +1012,59 @@ test("without the hosting secret the Edge Function still calls legacy Next.js re
   assert(result.requests.some(request => request.url.endsWith("/api/cache/revalidate")));
   assert(result.requests.every(request => !request.url.includes("api.github.com")));
 });
+
+test("export proofs and public verification handle legacy /labs redirect and inherited /products before Step 4", async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "stack127-queue-labs-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const labsEvent = { ...event, slug: "labs" };
+  const labsPages = [
+    { slug: "", is_published: true, is_indexable: true, page_family: "site", has_content: true, revision },
+    { slug: "labs", is_published: true, is_indexable: true, page_family: "site", has_content: true, revision },
+  ];
+  const snap = {
+    schema_version: 1,
+    sha,
+    captured_at: revision,
+    build_required: true,
+    events: [labsEvent],
+    pages: labsPages,
+    targets: targetsForEvents([labsEvent]),
+    launch_revision: "unpublished",
+  };
+  const indexHtml = `<!doctype html><html><head><link rel="canonical" href="https://stack127.com/"><meta name="stack127-content-revision" content="${revision}"></head><body><main>home</main></body></html>`;
+  const productsHtml = `<!doctype html><html><head><link rel="canonical" href="https://stack127.com/products"><meta name="robots" content="noindex, follow"><meta name="stack127-content-revision" content="${revision}"></head><body><main>products</main></body></html>`;
+  const sitemapXml = `<urlset><url><loc>https://stack127.com/</loc></url></urlset>`;
+  const robotsTxt = "User-agent: *\nAllow: /\n";
+  const releaseJson = JSON.stringify({ sha });
+  await writeFile(path.join(directory, "index.html"), indexHtml);
+  await writeFile(path.join(directory, "products.html"), productsHtml);
+  await writeFile(path.join(directory, "404.html"), "<html>404</html>");
+  await writeFile(path.join(directory, "sitemap.xml"), sitemapXml);
+  await writeFile(path.join(directory, "robots.txt"), robotsTxt);
+  await writeFile(path.join(directory, "frontend-release.json"), releaseJson);
+  await writeFile(path.join(directory, "_redirects"), "/labs /products 308\n");
+
+  const proofs = await exportProofs(snap, directory);
+  assert.ok(proofs.some(p => p.path === "/labs" && p.status === 308 && p.location === "/products"));
+  assert.ok(proofs.some(p => p.path === "/products" && p.status === 200));
+
+  const bodyByPath = new Map([
+    ["/", indexHtml],
+    ["/products", productsHtml],
+    ["/sitemap.xml", sitemapXml],
+    ["/robots.txt", robotsTxt],
+    ["/frontend-release.json", releaseJson],
+  ]);
+  await verifyPublicAssets(snap, directory, {
+    fetchImplementation: async (url) => {
+      const { pathname } = new URL(url);
+      if (pathname === "/labs") {
+        return new Response(null, { status: 308, headers: { location: "/products" } });
+      }
+      return new Response(bodyByPath.get(pathname) ?? "not found", {
+        status: bodyByPath.has(pathname) ? 200 : 404,
+        headers: { "x-stack127-frontend-sha": sha },
+      });
+    },
+  });
+});

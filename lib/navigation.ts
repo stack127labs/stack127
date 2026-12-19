@@ -7,10 +7,10 @@
 import {
   Bookmark,
   BookOpen,
+  Box,
   ChartColumn,
   Code2,
   CreditCard,
-  FlaskConical,
   Globe,
   GraduationCap,
   HardDrive,
@@ -190,7 +190,7 @@ export const mainNav: NavItem[] = [
     label: "Platform fees",
     icon: CreditCard,
   },
-  { href: "/labs", label: "Labs", icon: FlaskConical },
+  { href: "/products", label: "Products", icon: Box },
 ];
 
 /** Secondary links, at the bottom of the sidebar. */

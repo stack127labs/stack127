@@ -16,7 +16,7 @@ import { TOOL_CATALOG_SLUGS } from "@/lib/tool-catalogs/copy";
 export const dynamic = "force-static";
 export const revalidate = false;
 
-const siteSlugs = ["", "about", "labs", "privacy", "terms"];
+const siteSlugs = ["", "about", "products", "privacy", "terms"];
 
 /** stack127 pages moved over so far. Listed only while the registry has them published and indexable. */
 async function movedSlugs() {

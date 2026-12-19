@@ -88,7 +88,8 @@ export default async function AboutPage() {
             <Link href="/self-host-apps">Self-host apps</Link> for developers and homelabs
           </li>
           <li>
-            <Link href="/labs">Labs</Link>, including BaseBuddy and our open source projects
+            <Link href="/products">Products</Link>, including Pragnatics, BaseBuddy, and our
+            open-source tools and datasets
           </li>
         </ul>
       </section>
