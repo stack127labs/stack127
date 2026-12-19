@@ -7,6 +7,8 @@ import { getLaunchDirectoryCatalog } from "@/lib/launch-directories/data";
 import { ALL_LAUNCH_GROUPS } from "@/lib/launch-directories/groups";
 import { allNav, sitePages } from "@/lib/navigation";
 import { getSitemapPages, pathFromSlug } from "@/lib/pages/registry";
+import { getFeeDirectory, getLatestFeeDateIso } from "@/lib/platform-fees/data";
+import { categoryPath } from "@/lib/platform-fees/section-routes";
 import { getPublishedSelfHostCategories } from "@/lib/self-host-apps/data";
 import { absoluteUrl } from "@/lib/site";
 import { TOOL_CATALOG_SLUGS } from "@/lib/tool-catalogs/copy";
@@ -18,10 +20,11 @@ const siteSlugs = ["", "about", "labs", "privacy", "terms"];
 
 /** stack127 pages moved over so far. Listed only while the registry has them published and indexable. */
 async function movedSlugs() {
-  const [networks, niches, selfHostCategories] = await Promise.all([
+  const [networks, niches, selfHostCategories, feeDirectory] = await Promise.all([
     listAdNetworks(),
     publishedNichePages(),
     getPublishedSelfHostCategories(),
+    getFeeDirectory(),
   ]);
   return [
     ...siteSlugs,
@@ -114,12 +117,22 @@ async function movedSlugs() {
     "launch-directories/launch-list",
     "launch-directories/compare",
     ...ALL_LAUNCH_GROUPS.map((group) => group.href.slice(1)),
+    "platform-fees",
+    ...feeDirectory.sections.map((section) => categoryPath(section).slice(1)),
   ];
 }
 
 /** A data page's last change: its registry date, or its data's last check when newer. Network
  * pages use their own network's check; the rest of the ad-network section uses the whole market's. */
 async function lastChange(slug: string, stored: string) {
+  if (slug === "platform-fees" || slug.startsWith("platform-fees/")) {
+    const directory = await getFeeDirectory();
+    const latest = getLatestFeeDateIso(directory.entries);
+    return [stored, latest]
+      .filter((date): date is string => !!date)
+      .sort()
+      .at(-1);
+  }
   if (slug === "launch-directories" || slug.startsWith("launch-directories/")) {
     const catalog = await getLaunchDirectoryCatalog();
     return [stored, catalog.updatedAt]

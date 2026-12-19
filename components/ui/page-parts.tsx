@@ -11,7 +11,15 @@ import { cx } from "./styles";
 export type Crumb = { label: string; href?: string };
 
 /** The path above a page title. The last item is the current page (no link). Adds breadcrumb data for Google. */
-export function Breadcrumbs({ items, className }: { items: Crumb[]; className?: string }) {
+export function Breadcrumbs({
+  items,
+  includeSchema = true,
+  className,
+}: {
+  items: Crumb[];
+  includeSchema?: boolean;
+  className?: string;
+}) {
   const schema = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -46,7 +54,7 @@ export function Breadcrumbs({ items, className }: { items: Crumb[]; className?: 
           );
         })}
       </ol>
-      <JsonLd data={schema} />
+      {includeSchema ? <JsonLd data={schema} /> : null}
     </nav>
   );
 }

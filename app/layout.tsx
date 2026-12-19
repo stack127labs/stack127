@@ -6,6 +6,7 @@ import { adNetworkSearchEntries } from "@/lib/ad-networks/search";
 import { getPragnaticsConfig, getUmamiConfig } from "@/lib/analytics";
 import { getGoogleAnalyticsConfig } from "@/lib/google-analytics";
 import { launchDirectorySearchEntries } from "@/lib/launch-directories/data";
+import { platformFeesSearchEntries } from "@/lib/platform-fees/data";
 import { preferencesScript } from "@/lib/preferences";
 import { siteDescription, siteIndexing, siteName, siteUrl } from "@/lib/site";
 import "./globals.css";
@@ -77,7 +78,11 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Read when the site is built (once per process, see lib/memo.ts), so search stays static.
-  const searchEntries = [...(await adNetworkSearchEntries()), ...launchDirectorySearchEntries()];
+  const searchEntries = [
+    ...(await adNetworkSearchEntries()),
+    ...launchDirectorySearchEntries(),
+    ...platformFeesSearchEntries(),
+  ];
   const umami = getUmamiConfig();
   const pragnatics = getPragnaticsConfig();
   const googleAnalytics = getGoogleAnalyticsConfig();

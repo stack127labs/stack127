@@ -10,7 +10,7 @@ import {
   LAUNCH_DIRECTORY_REVISION_SQL,
   launchDirectoryRevisionMatches,
 } from "@/lib/launch-directories-data";
-import { getFeeGroup } from "@/lib/platform-fees/groups";
+import { categorySlug, LEGACY_FEE_GROUP_REDIRECTS } from "@/lib/platform-fees/section-routes";
 import { loadSelfHostAppCatalog } from "@/lib/self-host-apps/data";
 import { defaultSelfHostAppsSearchParams, selectSelfHostApps } from "@/lib/self-host-apps/search";
 import { loadSelfHostedAppResourcePlannerEntry } from "@/lib/self-hosted-app-resource-planner/data";
@@ -141,7 +141,10 @@ export async function POST(request: Request) {
               "select is_published, is_indexable, row_updated_at, page_family from public.stack127_pages where slug=$1",
               [slug],
             );
-            let published = Boolean(rows[0]?.is_published);
+            let pageRow = rows[0] ?? null;
+            let published = Boolean(pageRow?.is_published);
+            let verifyPath = path;
+            let redirectTarget: string | null = null;
             if (published && path.startsWith("/ad-networks/")) {
               const kind = adNetworkPageKind(path);
               if (kind === "network") {
@@ -153,31 +156,71 @@ export async function POST(request: Request) {
               } else if (kind === "missing") {
                 published = false;
               }
-            } else if (published && path.startsWith("/platform-fees/")) {
-              const group = getFeeGroup(path.slice("/platform-fees/".length));
-              if (!group) {
-                published = false;
+            } else if (path.startsWith("/platform-fees/")) {
+              const legacyRedirect = LEGACY_FEE_GROUP_REDIRECTS.find(
+                (item) => item.source === path,
+              );
+              if (legacyRedirect) {
+                redirectTarget = legacyRedirect.destination;
               } else {
-                const source = await getPool().query(
-                  "select 1 from public.platform_fee_sections where group_name=$1 limit 1",
-                  [group.name],
-                );
-                published = source.rows.length > 0;
+                const parts = path.slice("/platform-fees/".length).split("/").filter(Boolean);
+                if (parts.length !== 2 || parts[0] !== "categories") {
+                  published = false;
+                } else {
+                  const source = await getPool().query<{ id: string }>(
+                    "select id from public.platform_fee_sections",
+                  );
+                  const exists = source.rows.some((row) => categorySlug(row.id) === parts[1]);
+                  if (!exists) {
+                    published = false;
+                  } else if (!pageRow) {
+                    // Flat category pages inherit publication from /platform-fees when no exact row exists.
+                    const parent = await getPool().query<{
+                      is_published: boolean;
+                      is_indexable: boolean;
+                      row_updated_at: Date;
+                      page_family: string;
+                    }>(
+                      "select is_published, is_indexable, row_updated_at, page_family from public.stack127_pages where slug=$1",
+                      ["platform-fees"],
+                    );
+                    if (parent.rows[0]?.is_published) {
+                      pageRow = { ...parent.rows[0], is_indexable: false };
+                      published = true;
+                      verifyPath = "/platform-fees";
+                    } else {
+                      published = false;
+                    }
+                  }
+                }
               }
             }
-            if (!published) {
+            if (redirectTarget) {
+              const rawLocation = response.headers.get("location") ?? "";
+              let resolvedLocation = rawLocation;
+              if (rawLocation.startsWith("http://") || rawLocation.startsWith("https://")) {
+                const parsed = new URL(rawLocation);
+                resolvedLocation = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+              }
+              if (
+                (response.status !== 301 && response.status !== 308) ||
+                resolvedLocation !== redirectTarget
+              ) {
+                throw new Error(`${path}: expected redirect to ${redirectTarget}`);
+              }
+            } else if (!published || !pageRow) {
               if (response.status !== 404) {
                 throw new Error(`${path}: removed page is still served`);
               }
             } else {
               if (response.status !== 200) throw new Error(`${path}: HTTP ${response.status}`);
               inspectOriginIndexing(html, {
-                path,
-                page: rows[0],
+                path: verifyPath,
+                page: pageRow,
                 published,
                 canonicalOrigin: "https://stack127.com",
               });
-              contentRevision = verifyOriginContentRevision(html, path, rows[0].row_updated_at);
+              contentRevision = verifyOriginContentRevision(html, path, pageRow.row_updated_at);
               if (path === "/launch-directories" || path === "/") {
                 const launchPublished =
                   path === "/launch-directories" ||

@@ -9,6 +9,7 @@ import {
   BookOpen,
   ChartColumn,
   Code2,
+  CreditCard,
   FlaskConical,
   Globe,
   GraduationCap,
@@ -183,6 +184,11 @@ export const mainNav: NavItem[] = [
     href: "/launch-directories",
     label: "Launch directories",
     icon: Megaphone,
+  },
+  {
+    href: "/platform-fees",
+    label: "Platform fees",
+    icon: CreditCard,
   },
   { href: "/labs", label: "Labs", icon: FlaskConical },
 ];

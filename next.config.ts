@@ -1,6 +1,7 @@
 import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
 import { collectAllowedDevOrigins } from "./lib/allowed-dev-origins";
+import { LEGACY_FEE_GROUP_REDIRECTS } from "./lib/platform-fees/section-routes";
 
 const isFrontendExport = process.env.STACK127_BUILD_TARGET === "frontend";
 
@@ -49,6 +50,7 @@ const nextConfig: NextConfig = {
           const assets = [
             "/app-icons/:path*",
             "/install-icons/:path*",
+            "/platform-fees/icons/:path*",
             "/logos/:path*",
             "/favicon.ico",
             "/favicon-:size.png",
@@ -156,6 +158,11 @@ const nextConfig: NextConfig = {
               destination: "/zfs-padding-calculator",
               permanent: true,
             },
+            ...LEGACY_FEE_GROUP_REDIRECTS.map((item) => ({
+              source: item.source,
+              destination: item.destination,
+              permanent: true,
+            })),
           ];
         },
       }),
